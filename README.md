@@ -1,1 +1,163 @@
-# ordiva
+# Ordiva
+
+一个受 Screeps 启发、但不复刻 Screeps 的模拟世界实验台。当前版本是可运行的单进程、确定性 Python MVP，用来观察三件事：
+
+- 嵌套规则如何组合：T1 只控制自己绑定的变量，T3 为整个辖区制定约束，T4 是世界规则的来源；
+- Runtime 如何把约束落实为操作：权限、能量账户、执行预算都由内核结算，DSL 只描述规则数据；
+- 惰性环境如何得到确定结果：用历史扣费记录补算错过的 Tick，而不是简单跳过时间。
+
+> 这是机制实验，不是完整游戏。具体数值、实验开关和内核范围均不代表已经定案的世界设计。
+
+## 快速开始
+
+需要 Python 3.14+。可以使用已安装的包，也可以直接从源码运行。
+
+```powershell
+# 可选：安装项目（依赖只有 hatchling 构建后端，运行本身只用标准库）
+uv sync
+
+# 两种等价入口
+uv run ordiva demo defense
+python main.py demo defense
+```
+
+常用命令：
+
+```powershell
+# 同一内置对照，同时展示默认策略与 T4 任命豁免策略
+python main.py demo defense --ticks 8
+
+# 单独运行采用豁免策略的 JSON 场景
+python main.py run examples/defense_exempt.json --ticks 8
+
+# 惰性环境：在 Tick 20 才激活 cell0
+python main.py demo lazy --ticks 20
+
+# 执行 JSON 场景；--json 输出适合后续处理的完整结果
+python main.py run examples/defense.json --trace
+python main.py run examples/defense_exempt.json --json
+python main.py run examples/defense.json --ticks 6 --policy constraints_bind_writers --lazy
+
+# 查看可用命令
+python main.py --help
+python main.py run --help
+```
+
+JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义校验错误会以非零退出码和说明返回，不会留下半执行状态。整数运算范围不受机器整数宽度限制。
+
+## 这个 MVP 实现了什么
+
+### 空间与规则
+
+- 一个世界恰好包含一个 3×3 大环境，即 9 个同构格子 `0..8`；首版不实现 1×1 的上层结构、跨区、通道或远程操作。
+- 普通变量是每格独立的非负整数，有静态 `max` 和 `initial`。容量上限、每 Tick 生成速率、世界总量上限仍是三个独立概念，本 MVP 没有实现通用变量生成或世界容量。
+- 场景启动时就确定变量、模块和任命，不存在运行时动态创建变量、删除变量、解绑或替换模块。
+- 每个变量最多绑定一个 T1；一个 T1 模块恰好绑定一个变量。没有 T1 的变量正常存在。
+- 一个 T1 模块由 `target`、条件和一次 `add`/`set` 操作组成。它的条件与操作数只能读取自己的目标变量，不能枚举或读取别的变量；也不能写入别的变量。
+- DSL 只有整数表达式（字面量、目标变量、`+ - *`、一元负号）、比较、`and`/`or`/`not`，没有赋值语句、函数调用、循环或递归。规则是冻结的数据对象，只有 Runtime 能执行规则、操作状态。
+
+### Runtime 的强制边界
+
+- 所有普通变量写入都经过同一条路径：检查非负整数和静态上限，再检查该 Tick 生效的协议约束，最后才提交。计算使用 Tick 开始时的一致快照；同一 Tick 内的模块按绑定顺序观察同一份快照，避免顺序依赖产生连锁放大。
+- T1 自己只能修改绑定的变量；T3 的约束通过内核施加，不依赖 T1 自愿遵守。没有 T1 可以绕过 Runtime 直接改字典。
+- `0 <= max_decrease` 时要求每 Tick 单变量净减少不超过该值；`0 <= max_increase` 时同理限制净增加；`None` 表示该方向不限制。协议默认两个方向都为 `0`。
+- T3 协议作用于辖区内所有普通变量、所有格子，不按格挑人。它不会没收或直接改写普通变量；只裁判本 Tick 的写入。先前的历史值或初始值不因协议生效而自动改变。
+- 协议按 Tick 预先扣费，再运行能量生成器。能量账户只允许非负整数余额，费用不足时协议永久失效，且不会透支；失效后本 Tick 的写入不再受它限制。生成器是 T4 授权列表中的唯一增加来源，协议不能从生成器抽走能量。
+- 能量是 Runtime 管理的保留名称，不是普通变量。场景不能定义名为 `energy` 的普通变量，T1 的可见变量集合永远不会包含它；普通 `add`/`set` 碰不到能量账户。目前只有账户入账初始值、T4 生成器入账、T3 协议扣费这三条路径，它们是内核提供的固定试验路径，不是可供 DSL 调用的任意 API。
+- 宿主计算预算与能量无关：注册模块与绑定时静态检查表达式节点数和深度，执行时还有每 Tick 的规则数预算；它们不会因为账户能量多而增加。
+
+### 两个冲突裁决实验开关
+
+`conflict_policy` 只用于对比一个具体问题，不是对整个 T1–T4 权力模型的定论：
+
+| 值 | 效果 |
+|---|---|
+| `constraints_bind_writers`（默认） | T4 任命的 T1 也是写入者；T3 的已生效约束照样约束它，包括用于模拟能量自增的普通变量 T1。 |
+| `t4_appointee_exempt` | `appointed_by` 为 `T4` 的 T1 不受 T3 协议限制；T3 自己任命的 T1 仍受约束。 |
+
+两种策略都仍受静态上限、单目标限制和整数范围检查约束；实验没有给任何模块任意跳步或直接操作能量账户的权限。这种豁免也不是「T4 每日控制它」或优先级排序。
+
+### 惰性模拟
+
+- 默认 eager：每个 Tick 执行全部 9 个格子的绑定规则，产生追踪事件。
+- 开启 `lazy` 后，只有被显式激活的格子才执行局部规则；重新激活同一格不会重放已经算过的 Tick。从未激活的格子保持初始快照。
+- `Runtime.activate(cell_id)`、按格读取状态以及 `state_dict()` / `digest()` 都需要该格的当前逻辑状态，因此会按时间顺序重放该格错过的全部 Tick。
+- 世界级能量生成器与协议费用仍每个 Tick 推进，因为它们是全局规则；局部环境补算时重放的是该格当时的 T1 规则，并读取已记录的历史协议扣费/生效状态。所以补算期间生效的协议和费用不会因激活时刻不同而改变。
+- 补算期间协议是否生效、是否已扣费，一律取历史记录；不因激活时刻不同而改变。
+
+内置 `demo lazy` 的结果（eager / lazy 最终 9 格逻辑状态与 20 Tick 后的值完全相同）：
+
+| 场景 | 实际执行的 T1 绑定次数 |
+|---|---:|
+| eager，20 Tick | 180 |
+| lazy，只在 Tick 11 激活 cell0 | 20（重放 10 Tick，之后正常执行 10 Tick），少 160 次 |
+| lazy 中途读取尚未激活的 cell8 | 额外补算该格所有错过的 Tick，不是近似预测 |
+| 全部格子都已物化后 | 每个已活格子仍要逐 Tick 演算，没有节省 |
+
+因此当前实现不是快进、检查点或符号化简：长时间不活跃只节省「不被观察的格子」的工作；激活时仍可能 O(错过 Tick 数) 补算。复杂规则的长期补算没有解决，且故意只实现了确定可验证的 T1 局部规则。
+
+## 场景 JSON 速览
+
+完整示例与字段请看 [examples/defense.json](examples/defense.json) 和 [examples/defense_exempt.json](examples/defense_exempt.json)。顶层结构：
+
+| 字段 | 含义 |
+|---|---|
+| `name` | 必填的名称。 |
+| `description` | 可选说明。 |
+| `variables` | `{变量名: {type: "int", max: 非负整数, initial: 非负整数}}`；`max` 必填，`initial` 默认 0。 |
+| `modules` | `{模块 id: {target, when, effect}}`；`effect` 为 `{op: "add", amount: 表达式}` 或 `{op: "set", value: 表达式}`。 |
+| `appointments` | 列表，每项 `{id?, cell, variable, module, appointed_by?}`；`cell` 为 `0..8`，`appointed_by` 默认 `T4`，可写 `T3` 做对照。 |
+| `energy` | `{账户名: 初始余额}`，初始余额必须是非负整数。 |
+| `generators` | 列表，每项 `{id, account, amount}`；正数是每个 Tick 增加量，由 T4 授权。 |
+| `protocols` | 列表，每项 `{id, account, cost_per_tick, max_increase?, max_decrease?}`；方向限制默认 0，`null` 为不限。 |
+| `conflict_policy` | 上面两种策略之一。 |
+| `lazy` | 是否惰性执行局部规则，默认 `false`。 |
+| `limits` | 可选 `{max_rules_per_tick: 256, max_expr_nodes: 64, max_expr_depth: 16}`，只影响宿主计算预算。 |
+| `ticks` | 默认运行的 Tick 数，默认 1；CLI 的 `--ticks` 可覆盖它。 |
+
+表达式是 JSON 数据：整数或布尔字面量；`{"var": "变量名"}`；或 `{"op": "...", "args": [...]}`。`+ - *` 是算术，比较需要两个参数，`and`/`or` 可接收多个布尔参数，`not` 接收一个。变量引用只能指向所属 T1 的 `target`。例如 `max 10`、`initial 0`、`energy.renewal` 初始 3 的配置中：
+
+```json
+{
+  "name": "minimum matter",
+  "variables": {"matter": {"max": 10, "initial": 0}},
+  "modules": {
+    "grow_matter": {
+      "target": "matter",
+      "when": {"op": "<", "args": [{"var": "matter"}, 5]},
+      "effect": {"op": "add", "amount": 1}
+    }
+  },
+  "appointments": [{"cell": 0, "variable": "matter", "module": "grow_matter"}],
+  "energy": {"renewal": 3},
+  "generators": [{"id": "sun", "account": "renewal", "amount": 1}],
+  "protocols": [{"id": "freeze", "account": "renewal", "cost_per_tick": 2}],
+  "ticks": 5
+}
+```
+
+`demo defense` 的数值（能量初始 3、每 Tick 生成 1、协议每 Tick 费用 2、每格一个能量自增模块）只用于展示机制：默认策略下协议第 3 Tick 失效后，能量自增才开始；豁免策略下自增从一开始就可能发生。它们不是最终经济平衡数值。
+
+## 代码结构
+
+- [src/ordiva/dsl.py](src/ordiva/dsl.py)：DSL 节点、静态校验、受限整数/布尔求值、T1 模块定义。
+- [src/ordiva/scenario.py](src/ordiva/scenario.py)：场景 dataclass、JSON 解码与形状校验；不执行规则。
+- [src/ordiva/kernel.py](src/ordiva/kernel.py)：`Runtime`、`build_runtime`、格子快照、规则执行、权限检查、账本、历史记录、惰性重放与追踪事件。
+- [src/ordiva/presets.py](src/ordiva/presets.py)：防御与经济对比的示意场景。
+- [src/ordiva/experiments.py](src/ordiva/experiments.py)：防御、豁免对照和惰性环境实验报告。
+- [src/ordiva/cli.py](src/ordiva/cli.py)、[main.py](main.py)：命令行入口和文本/JSON输出。
+- [tests](tests)：标准库 `unittest` 测试。
+
+运行测试（已在当前环境通过 61 项）：
+
+```powershell
+python -m unittest discover -s tests -t . -v
+# 或使用已同步的本地环境
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
+```
+
+## 边界与未实现
+
+参见 [TODO.md](TODO.md) 的待讨论问题。当前明确**没有**实现：T2 自主智能体/插件/卡牌能力、跨格或远程操作、运行时动态任命与撤权、普通防御与绝对防御的完整区分、战斗、变量类型系统与动态创建、结构化物品与使用/交换/战略价值、基础价值账本与转换/拆解/多阶段生产链的耗散审计、世界总量上限、经济推导出的防御成本、删除依赖关系、通用惰性增量调度。当前「能量」也只是单一受控整数账户；并没有给木材、工具或生产链建模。不要把这个内核的简化当成那些设计问题的答案。
+
+版本记录见 [CHANGELOG.md](CHANGELOG.md)。
