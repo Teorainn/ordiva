@@ -1,6 +1,6 @@
 import unittest
 
-from ordiva.dsl import (
+from ordiva.core.dsl import (
     BinOp,
     BoolLit,
     BoolOp,
@@ -16,7 +16,7 @@ from ordiva.dsl import (
     validate_int_expr,
     validate_module,
 )
-from ordiva.errors import DslError
+from ordiva.core.errors import DslError
 
 
 class ExpressionEvaluationTests(unittest.TestCase):

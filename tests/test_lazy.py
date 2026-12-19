@@ -2,11 +2,11 @@ import json
 import unittest
 from collections import Counter
 
-from ordiva.dsl import IntLit, Limits
-from ordiva.errors import OrdError
-from ordiva.kernel import Runtime
-from ordiva.presets import defense_scenario
-from ordiva.scenario import ProtocolSpec
+from ordiva.core.dsl import IntLit, Limits
+from ordiva.core.errors import OrdError
+from ordiva.core.kernel import Runtime
+from ordiva.core.presets import defense_scenario
+from ordiva.core.scenario import ProtocolSpec
 from tests.test_runtime import one_cell
 
 

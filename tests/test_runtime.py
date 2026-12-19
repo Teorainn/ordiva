@@ -1,11 +1,11 @@
 import unittest
 from collections import Counter
 
-from ordiva.dsl import BinOp, BoolLit, Compare, IntLit, Limits, T1Module, Var
-from ordiva.errors import AppointmentError, BudgetError, DslError, OrdError
-from ordiva.kernel import Runtime, build_runtime
-from ordiva.presets import defense_scenario
-from ordiva.scenario import (
+from ordiva.core.dsl import BinOp, BoolLit, Compare, IntLit, Limits, T1Module, Var
+from ordiva.core.errors import AppointmentError, BudgetError, DslError, OrdError
+from ordiva.core.kernel import Runtime, build_runtime
+from ordiva.core.presets import defense_scenario
+from ordiva.core.scenario import (
     AppointmentSpec,
     ConflictPolicy,
     GeneratorSpec,

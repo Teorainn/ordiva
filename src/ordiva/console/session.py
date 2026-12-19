@@ -11,11 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .dsl import BinOp, BoolLit, BoolOp, Compare, Expr, IntLit, Neg, T1Module, Var
-from .errors import OrdError
-from .kernel import CellPreview, ProtocolSnapshot, Runtime, TraceEvent
-from .presets import defense_scenario
-from .scenario import AppointmentSpec, ConflictPolicy
+from ..core.dsl import BinOp, BoolLit, BoolOp, Compare, Expr, IntLit, Neg, T1Module, Var
+from ..core.errors import OrdError
+from ..core.kernel import CellPreview, ProtocolSnapshot, Runtime, TraceEvent
+from ..core.presets import defense_scenario
+from ..core.scenario import AppointmentSpec, ConflictPolicy
 
 
 @dataclass(frozen=True)

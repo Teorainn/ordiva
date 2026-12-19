@@ -17,7 +17,7 @@ from typing import Any
 
 from nicegui import ui
 
-from .dashboard import (
+from .session import (
     PRESET_ORDER,
     PRESETS,
     EventView,
@@ -28,9 +28,9 @@ from .dashboard import (
     format_int_expr,
     format_module_action,
 )
-from .errors import OrdError
+from ..core.errors import OrdError
 
-_CSS = Path(__file__).with_name("console.css").read_text(encoding="utf-8")
+_CSS = (Path(__file__).parent / "assets" / "console.css").read_text(encoding="utf-8")
 _AUTO_LIMIT = 100
 _FEED_LIMIT = 80
 

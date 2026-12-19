@@ -1,5 +1,13 @@
 # 更新记录
 
+## 未发布
+
+### 整理
+
+- 源码按职责重组为 `ordiva.core`（世界模型、Runtime、预置与实验）和 `ordiva.console`（会话、NiceGUI 页面与静态样式资源）；两层之间保持单向依赖，顶层公共导出与 CLI 入口不变。
+- 移除 `core/core.py` 占位兼容文件；控制台会话改名为 `console/session.py`，页面改名为 `console/app.py`，样式移入 `console/assets/`。
+- 测试同步更名为 `test_console_session.py` / `test_console_app.py`，并更新导入路径；README 增补目录树与分层说明。
+
 ## 0.1.0 — 2026-12-19
 
 首个可运行实验版本。范围是机制验证，不是完整模拟游戏。

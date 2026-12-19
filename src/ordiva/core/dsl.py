@@ -2,10 +2,10 @@
 
 The DSL is deliberately a small data tree of integer expressions and bounded
 boolean expressions.  It has no function calls, assignment, loops, or
-recursion.  Rules are *data*; only :mod:`ordiva.kernel` can turn a rule into a
+recursion.  Rules are *data*; only :mod:`ordiva.core.kernel` can turn a rule into a
 state change.
 
-Scenario authors normally build modules through :mod:`ordiva.scenario`, which
+Scenario authors normally build modules through :mod:`ordiva.core.scenario`, which
 also accepts a JSON encoding of the same trees.
 """
 

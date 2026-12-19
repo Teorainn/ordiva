@@ -8,7 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from ordiva.cli import main
-from ordiva.experiments import defense_uniformity, lazy_equivalence
+from ordiva.core.experiments import defense_uniformity, lazy_equivalence
 from tests import workspace_tmpdir
 
 

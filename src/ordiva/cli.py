@@ -9,10 +9,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .errors import OrdError
-from .experiments import defense_uniformity, lazy_equivalence
-from .kernel import Runtime
-from .scenario import ConflictPolicy, Scenario, load_scenario_file
+from .core.errors import OrdError
+from .core.experiments import defense_uniformity, lazy_equivalence
+from .core.kernel import Runtime
+from .core.scenario import ConflictPolicy, Scenario, load_scenario_file
 
 
 def _positive_int(text: str) -> int:
@@ -207,7 +207,7 @@ def _command_demo(args: argparse.Namespace) -> int:
 
 def _command_gui(args: argparse.Namespace) -> int:
     # Imported lazily so ``run``/``demo`` do not pay for NiceGUI imports.
-    from .gui import launch
+    from .console.app import launch
 
     launch(host=args.host, port=args.port, show=not args.no_open, reload=args.reload)
     return 0

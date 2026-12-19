@@ -176,15 +176,38 @@ JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义
 
 ## 代码结构
 
-- [src/ordiva/dsl.py](src/ordiva/dsl.py)：DSL 节点、静态校验、受限整数/布尔求值、T1 模块定义。
-- [src/ordiva/scenario.py](src/ordiva/scenario.py)：场景 dataclass、JSON 解码与形状校验；不执行规则。
-- [src/ordiva/kernel.py](src/ordiva/kernel.py)：`Runtime`、`build_runtime`、格子快照、规则执行、权限检查、账本、历史记录、惰性重放与追踪事件。
-- [src/ordiva/presets.py](src/ordiva/presets.py)：防御与经济对比的示意场景。
-- [src/ordiva/experiments.py](src/ordiva/experiments.py)：防御、豁免对照和惰性环境实验报告。
-- [src/ordiva/cli.py](src/ordiva/cli.py)、[main.py](main.py)：命令行入口、文本/JSON 输出和 `gui` 启动入口。
-- [src/ordiva/dashboard.py](src/ordiva/dashboard.py)：无 NiceGUI 依赖的展示状态层；每个标签页的 `WorldSession`、预置场景、事件文案与不激活环境的预览。
-- [src/ordiva/gui.py](src/ordiva/gui.py)、[src/ordiva/console.css](src/ordiva/console.css)：NiceGUI 页面、响应式布局、内联 SVG 图标、图表与样式；不依赖外部 CDN。
-- [tests](tests)：标准库 `unittest` 测试。
+源码按职责分成 **世界内核**与**交互控制台**两个子包，依赖方向只有 `console → core`；命令行和根目录入口只负责解析参数与启动：
+
+```text
+ordiva/
+├── main.py                     # 从源码直接运行：python main.py ...
+├── pyproject.toml / uv.lock    # 打包元数据与锁定依赖
+├── README.md / CHANGELOG.md / TODO.md / LICENSE
+├── examples/                   # 可运行的内置 JSON 场景
+├── docs/screenshots/           # README 引用的实际界面截图
+├── tests/                      # 标准库 unittest，按被测职责命名
+└── src/ordiva/
+    ├── __init__.py             # 包级公共导出：Runtime、Scenario 等
+    ├── cli.py                  # run / demo / gui 命令及文本/JSON 展示
+    ├── core/                   # 世界模型与实验；不依赖 NiceGUI
+    │   ├── __init__.py         # 内核公共导出
+    │   ├── dsl.py              # DSL 节点、静态校验、受限求值、T1Module
+    │   ├── scenario.py         # 场景 dataclass、JSON 解码与形状校验
+    │   ├── kernel.py           # Runtime、规则执行、账本、惰性重放、事件
+    │   ├── presets.py          # 内置示意场景
+    │   ├── experiments.py      # 防御、豁免对照与惰性实验报告
+    │   └── errors.py           # DSL、场景、任命、预算错误
+    └── console/                # 交互控制台
+        ├── __init__.py         # 仅导出无界面依赖的会话对象
+        ├── session.py          # WorldSession、事件文案、非激活预览
+        ├── app.py              # NiceGUI 页面、组件、图表、启动函数
+        └── assets/console.css  # 随包分发的响应式样式
+```
+
+- **`core` 不认识界面**：规则、能量、协议、惰性环境都能独立于 NiceGUI 被 CLI 和测试直接调用；实验与预置场景也集中在这里，不在页面代码里另写规则。
+- **`console` 只做会话与展示**：`session.py` 负责每标签页的实验状态和观察动作，不导入 NiceGUI；`app.py` 才导入 NiceGUI，并从同包的 `assets/` 读取样式。顶层 `ordiva` 与 `ordiva.console.session` 都不需要加载 GUI 依赖。
+- **稳定入口留在外层**：`ordiva/__init__.py` 继续导出 `Runtime`、`build_runtime`、`Scenario` 等公共对象；脚本入口仍是 `ordiva.cli:main`。内核实现位于 `ordiva.core.*`，界面实现位于 `ordiva.console.*`。
+- **测试与实现对应**：`tests/test_console_session.py` 和 `tests/test_console_app.py` 分别覆盖会话语义与渲染回归，其余测试分别覆盖 DSL、场景、Runtime、惰性与 CLI。运行方式不变，详见下方。
 
 运行测试（已在当前环境通过 76 项）：
 

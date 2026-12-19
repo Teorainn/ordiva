@@ -1,7 +1,6 @@
 import unittest
 
-from ordiva.dashboard import WorldSession
-from ordiva.gui import (
+from ordiva.console.app import (
     _CSS,
     _cell_status,
     _feed,
@@ -10,9 +9,10 @@ from ordiva.gui import (
     _tone_class,
     icon,
 )
+from ordiva.console.session import WorldSession
 
 
-class GuiPresentationTests(unittest.TestCase):
+class ConsolePresentationTests(unittest.TestCase):
     def test_icons_are_inline_svg_without_external_assets(self):
         for name in ("clock", "energy", "shield", "cpu", "terminal", "wake"):
             markup = icon(name, 15)

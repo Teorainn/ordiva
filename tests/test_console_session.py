@@ -1,6 +1,6 @@
 import unittest
 
-from ordiva.dashboard import (
+from ordiva.console.session import (
     PRESET_ORDER,
     PRESETS,
     WorldSession,
@@ -10,11 +10,11 @@ from ordiva.dashboard import (
     format_module_action,
     format_module_condition,
 )
-from ordiva.errors import OrdError
-from ordiva.kernel import TraceEvent
+from ordiva.core.errors import OrdError
+from ordiva.core.kernel import TraceEvent
 
 
-class DashboardSessionTests(unittest.TestCase):
+class ConsoleSessionTests(unittest.TestCase):
     def test_initial_state_is_a_non_activating_preview(self):
         session = WorldSession()
         self.assertEqual(session.preset_id, "defense")

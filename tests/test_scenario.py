@@ -3,10 +3,10 @@ import json
 import unittest
 from pathlib import Path
 
-from ordiva.dsl import BinOp, BoolLit, BoolOp, Compare, IntLit, Limits, Neg, Var
-from ordiva.errors import ScenarioError
-from ordiva.presets import defense_scenario
-from ordiva.scenario import (
+from ordiva.core.dsl import BinOp, BoolLit, BoolOp, Compare, IntLit, Limits, Neg, Var
+from ordiva.core.errors import ScenarioError
+from ordiva.core.presets import defense_scenario
+from ordiva.core.scenario import (
     ConflictPolicy,
     ProtocolSpec,
     load_scenario_file,
