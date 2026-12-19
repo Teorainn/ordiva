@@ -1,6 +1,13 @@
 """Ordiva: a small, deterministic laboratory for DSL-governed simulated worlds."""
 
-from .kernel import CellSnapshot, Runtime, TraceEvent, build_runtime
+from .kernel import (
+    CellPreview,
+    CellSnapshot,
+    ProtocolSnapshot,
+    Runtime,
+    TraceEvent,
+    build_runtime,
+)
 from .scenario import (
     ConflictPolicy,
     ProtocolSpec,
@@ -11,8 +18,10 @@ from .scenario import (
 
 __all__ = [
     "CellSnapshot",
+    "CellPreview",
     "ConflictPolicy",
     "ProtocolSpec",
+    "ProtocolSnapshot",
     "Runtime",
     "Scenario",
     "TraceEvent",

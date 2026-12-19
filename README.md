@@ -10,15 +10,20 @@
 
 ## 快速开始
 
-需要 Python 3.14+。可以使用已安装的包，也可以直接从源码运行。
+需要 Python 3.14+。交互控制台使用 NiceGUI，`uv sync` 会安装锁定的依赖；也可以直接从源码运行。
 
 ```powershell
-# 可选：安装项目（依赖只有 hatchling 构建后端，运行本身只用标准库）
+# 安装项目与依赖（直接运行依赖是 NiceGUI，构建后端是 hatchling）
 uv sync
 
 # 两种等价入口
 uv run ordiva demo defense
 python main.py demo defense
+
+# 启动交互式世界控制台（自动打开浏览器）
+uv run ordiva gui
+# 只启动服务，不打开浏览器
+python main.py gui --no-open --port 8080
 ```
 
 常用命令：
@@ -44,6 +49,37 @@ python main.py run --help
 ```
 
 JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义校验错误会以非零退出码和说明返回，不会留下半执行状态。整数运算范围不受机器整数宽度限制。
+
+## 交互式世界控制台
+
+![Ordiva 世界控制台：受协议约束的 Tick](docs/screenshots/02-console-tick1-blocked.png)
+
+`gui` 在 `http://127.0.0.1:8080/` 启动一个单页控制台。它不是一套另写的演示逻辑：按钮调用与 CLI 相同的 `Runtime`，界面只是观察和操作它。每个浏览器标签页拥有独立的 `WorldSession`；刷新、切换场景或 Reset 都会回到该场景的初始状态，不做持久化。
+
+画面中的四个 KPI、九格地图、局部检查器和事件流都来自同一份 Runtime 状态：
+
+- **World Clock / EAGER · LAZY**：当前 Tick 与局部执行模式。
+- **Energy Reserve**：真实账户余额、本 Tick 实际扣费与 T4 生成量，以及随历史变化的迷你曲线。
+- **Defense Protocol**：T3 协议是否仍在持续付费、余额不足后是否失效；失效后的行为由 Runtime 决定，不是界面按钮开关。
+- **Rule Evaluations**：实际执行的 T1 次数，以及 applied / rejected 裁定计数。
+- **地图与检查器**：九格的值、容量进度、绑定的 T1 与最新裁定。点击格子会明确观察它；普通重绘只读取 `CellPreview`，不会意外提前触发惰性补算。
+- **Event Stream**：显示最新 80 条完整追踪记录（最新在前），运行时保留完整轨迹；超长列表在固定高度的面板中滚动。
+
+### 三个可操作的实验
+
+界面顶部的实验页签直接切换场景（并重置世界）。数值是机制示意，不是最终经济平衡。
+
+| 实验 | 操作与结果 |
+|---|---|
+| **Frozen Growth**（默认） | T3 的绝对防御协议每 Tick 从前置扣费 2 点，T4 的生成器随后补入 1 点。Tick 1 扣费后余额 2，9 条由 T4 任命的 `grow` T1 仍被约束，全部被拒绝；Tick 2 后余额 1，第 3 Tick 无法续费时协议失效。到 Tick 6，余额 5，9 格各累计增长到 4。 |
+| **Appointee Exemption** | 同一个世界、同样的扣费与失效，只把 `conflict_policy` 换成待讨论的 `t4_appointee_exempt`。Tick 1 协议仍在生效、仍扣 2 点能量，但 9 条 T4 任命规则全部通过，格子变为 1；到 Tick 6 各格为 6。这个场景只用于对比问题，不是已经采纳的裁定。 |
+| **Sleeping Sector** | 切换到 `lazy`。推进 Tick 只更新全局账本与协议，局部规则暂不求值，地图显示 `STALE −n`、Runtime 工作量不增加。点击某格是一次显式观测，只补算那一格错过的 Tick；选中后可按「保持唤醒」把该格加入未来 Tick 的唤醒集，再按「让它休眠」移出。全局时钟仍继续走，其他未观测格子保持陈旧，之后点击它们才按其历史扣费记录补齐。 |
+
+操作条提供 **Step +1 Tick**、**+5 Ticks**、**Reset** 和 **Autoplay**。自动推进每 0.9 秒调用一次单 Tick，达到 Tick 100 会自动暂停，避免页面里无界累积事件；暂停不会暂停已经推进过的世界。唤醒操作与自动播放都只是这个实验台的观察控制，不代表给 T2 增加了自治行为或新的世界机制。
+
+更多实际渲染：[初始世界](docs/screenshots/01-console-home.png) · [协议失效后增长](docs/screenshots/03-console-lapsed-growth.png) · [豁免对照](docs/screenshots/04-console-appointee-exempt.png) · [惰性唤醒](docs/screenshots/06-console-lazy-awake.png) · [430px 窄屏](docs/screenshots/08-console-mobile.png)。
+
+内核仍需通过环境和费用来兑现规则；控制台没有为任何 T1 增加绕过 Runtime 的入口，也没有实现新的资源、生产链或价值规则。
 
 ## 这个 MVP 实现了什么
 
@@ -145,10 +181,12 @@ JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义
 - [src/ordiva/kernel.py](src/ordiva/kernel.py)：`Runtime`、`build_runtime`、格子快照、规则执行、权限检查、账本、历史记录、惰性重放与追踪事件。
 - [src/ordiva/presets.py](src/ordiva/presets.py)：防御与经济对比的示意场景。
 - [src/ordiva/experiments.py](src/ordiva/experiments.py)：防御、豁免对照和惰性环境实验报告。
-- [src/ordiva/cli.py](src/ordiva/cli.py)、[main.py](main.py)：命令行入口和文本/JSON输出。
+- [src/ordiva/cli.py](src/ordiva/cli.py)、[main.py](main.py)：命令行入口、文本/JSON 输出和 `gui` 启动入口。
+- [src/ordiva/dashboard.py](src/ordiva/dashboard.py)：无 NiceGUI 依赖的展示状态层；每个标签页的 `WorldSession`、预置场景、事件文案与不激活环境的预览。
+- [src/ordiva/gui.py](src/ordiva/gui.py)、[src/ordiva/console.css](src/ordiva/console.css)：NiceGUI 页面、响应式布局、内联 SVG 图标、图表与样式；不依赖外部 CDN。
 - [tests](tests)：标准库 `unittest` 测试。
 
-运行测试（已在当前环境通过 61 项）：
+运行测试（已在当前环境通过 76 项）：
 
 ```powershell
 python -m unittest discover -s tests -t . -v

@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "A deterministic laboratory for DSL-governed simulated worlds"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "nicegui>=4.2.0",
+]
 
 [project.scripts]
 ordiva = "ordiva.cli:main"

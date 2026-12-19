@@ -46,6 +46,37 @@ class CellSnapshot:
     variables: Mapping[str, int]
 
 
+@dataclass(frozen=True)
+class CellPreview:
+    """A non-activating view of a cell, for dashboards and diagnostics.
+
+    Unlike :meth:`Runtime.cell`, reading a preview never runs a lazy rule.
+    ``variables`` therefore describes the last materialized local snapshot,
+    not what the cell would become after catch-up.
+    """
+
+    cell: int
+    variables: Mapping[str, int]
+    tick: int
+    last_synced_tick: int
+
+    @property
+    def pending_ticks(self) -> int:
+        return max(0, self.tick - self.last_synced_tick)
+
+
+@dataclass(frozen=True)
+class ProtocolSnapshot:
+    """A non-mutating readout of one T3 standing protocol."""
+
+    id: str
+    account: str
+    cost_per_tick: int
+    max_increase: int | None
+    max_decrease: int | None
+    enabled: bool
+
+
 @dataclass
 class _Cell:
     variables: dict[str, int]
@@ -327,6 +358,42 @@ class Runtime:
             "tick_visits": self._stats.tick_visits,
             "evaluations_by_cell": list(self._stats.evaluations_by_cell),
         }
+
+    def peek_cell(self, cell_id: int) -> CellPreview:
+        """Read a cell's materialized snapshot without running pending rules.
+
+        This is the observing side of laziness: it is safe for a periodic UI
+        refresh to call it.  Use :meth:`cell` to deliberately catch the cell up.
+        """
+
+        cell = _check_cell_id(cell_id)
+        state = self._cells[cell]
+        return CellPreview(
+            cell=cell,
+            variables=MappingProxyType(dict(state.variables)),
+            tick=self._tick,
+            last_synced_tick=state.last_synced_tick,
+        )
+
+    def peek_cells(self) -> tuple[CellPreview, ...]:
+        """Return every cell preview without materializing any environment."""
+
+        return tuple(self.peek_cell(cell_id) for cell_id in range(CELL_COUNT))
+
+    def protocol_snapshots(self) -> tuple[ProtocolSnapshot, ...]:
+        """Return protocol status without materializing local environments."""
+
+        return tuple(
+            ProtocolSnapshot(
+                id=protocol.id,
+                account=protocol.account,
+                cost_per_tick=protocol.cost_per_tick,
+                max_increase=protocol.max_increase,
+                max_decrease=protocol.max_decrease,
+                enabled=protocol.enabled,
+            )
+            for protocol in self._protocols
+        )
 
     def cell(self, cell_id: int) -> CellSnapshot:
         """Read one cell, materializing its pending lazy Ticks if necessary."""

@@ -25,6 +25,16 @@ def _positive_int(text: str) -> int:
     return value
 
 
+def _port(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an integer") from exc
+    if not 1 <= value <= 65535:
+        raise argparse.ArgumentTypeError("must be between 1 and 65535")
+    return value
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ordiva",
@@ -52,6 +62,13 @@ def _parser() -> argparse.ArgumentParser:
     demo.add_argument("--ticks", type=_positive_int)
     demo.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     demo.set_defaults(handler=_command_demo)
+
+    gui = commands.add_parser("gui", help="launch the interactive NiceGUI world console")
+    gui.add_argument("--host", default="127.0.0.1", help="interface to bind (default: 127.0.0.1)")
+    gui.add_argument("--port", type=_port, default=8080, help="port to bind (default: 8080)")
+    gui.add_argument("--no-open", action="store_true", help="do not open a browser window")
+    gui.add_argument("--reload", action="store_true", help="reload the server when source files change")
+    gui.set_defaults(handler=_command_gui)
     return parser
 
 
@@ -185,6 +202,14 @@ def _command_demo(args: argparse.Namespace) -> int:
     else:
         report = lazy_equivalence(ticks=args.ticks or 20)
         print(_json_dump(report) if args.json else _format_lazy(report))
+    return 0
+
+
+def _command_gui(args: argparse.Namespace) -> int:
+    # Imported lazily so ``run``/``demo`` do not pay for NiceGUI imports.
+    from .gui import launch
+
+    launch(host=args.host, port=args.port, show=not args.no_open, reload=args.reload)
     return 0
 
 
