@@ -14,7 +14,7 @@ from ordiva.core.template import (
 )
 
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+EXAMPLES = Path(__file__).resolve().parent / "fixtures"
 
 
 class WorldTemplateTests(unittest.TestCase):

@@ -64,13 +64,13 @@ class ColonyViewTests(unittest.TestCase):
         self.colony.advance(15)
         self.snap = self.colony.snapshot()
 
-    def test_header_reports_the_same_tick_and_link_context(self):
-        header = gui._topbar(self.snap, False, lab_available=True)
+    def test_header_reports_the_same_tick_and_runtime_status(self):
+        header = gui._topbar(self.snap, False)
         self.assertIn("TICK 015", header)
-        self.assertIn('href="/"', header)
+        self.assertIn("16 × 16 WORLD", header)
         self.assertIn("RUNTIME ONLINE", header)
-        self.assertIn("AUTOPLAY RUNNING", gui._topbar(self.snap, True, lab_available=False))
-        self.assertNotIn('href="/"', gui._topbar(self.snap, False, lab_available=False))
+        self.assertNotIn('href="/"', header)
+        self.assertIn("AUTOPLAY RUNNING", gui._topbar(self.snap, True))
 
     def test_kpis_render_controller_and_base_accounts_separately(self):
         cards = gui._kpis(self.snap)

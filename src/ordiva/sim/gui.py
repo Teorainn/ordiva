@@ -103,12 +103,7 @@ def _entity_position(snapshot: dict[str, Any], selected_id: str | None) -> tuple
     return None
 
 
-def _topbar(snapshot: dict[str, Any], playing: bool, *, lab_available: bool) -> str:
-    back = (
-        '<a class="c-backlink" href="/">← RULE LAB</a>'
-        if lab_available
-        else '<span class="c-backlink">16 × 16 WORLD</span>'
-    )
+def _topbar(snapshot: dict[str, Any], playing: bool) -> str:
     status = "AUTOPLAY RUNNING" if playing else "RUNTIME ONLINE"
     return (
         '<div class="c-top-inner">'
@@ -117,7 +112,7 @@ def _topbar(snapshot: dict[str, Any], playing: bool, *, lab_available: bool) -> 
         '<span class="c-wordmark">ORDIVA</span><span class="c-slash">/</span>'
         '<span class="c-product">CREDIT COLONY</span></div>'
         '<div class="c-topmeta">'
-        f"{back}"
+        '<span class="c-worldtag">16 × 16 WORLD</span>'
         '<span class="c-status"><i></i>'
         f"{status}</span>"
         f'<span class="c-tickchip">TICK {snapshot["tick"]:03d}</span>'
@@ -326,7 +321,7 @@ def _inspector_html(snapshot: dict[str, Any], selected_id: str | None, selected_
             + _kv("CURRENT TASK", _clean(task_text), tone="cyan", wide=True)
             + _kv("CONTROLLER", _clean(entity["controller_id"]), wide=True)
             + "</div>"
-            + '<p class="insp-note">Position, cargo and task are committed by one Tick, after the three phases finish. '
+            + '<p class="insp-note">Position, cargo and task are committed by one Tick, after all phases finish. '
             "A harvested batch leaves the Node before it reaches Base; watch the conservation figures above.</p>"
         )
         icon_name, label, tag, title = "creep", entity["name"], "AGENT", "Creep"
@@ -508,7 +503,7 @@ def _colony_page(path: str) -> None:
         selected_pos = _entity_position(snap, selected_id) if selected_id is not None else state["selected_pos"]
         tile_px = _ZOOM_SIZES[state["zoom"]]
         with ui.column().classes("c-root"):
-            ui.html(_topbar(snap, playing, lab_available=path != "/"), tag="header", sanitize=False).classes("c-topbar")
+            ui.html(_topbar(snap, playing), tag="header", sanitize=False).classes("c-topbar")
             with ui.element("main").classes("c-main"):
                 with ui.element("div").classes("c-hero"):
                     ui.html(_hero_html(), sanitize=False)
@@ -573,11 +568,7 @@ def _colony_page(path: str) -> None:
                 with ui.element("div").classes("c-footbar"):
                     ui.html(
                         "<span>ONE SHARED WORLD PER TAB · SIMULATION COMMITTED BEFORE THE PICTURE IS REDRAWN</span>"
-                        + (
-                            '<span><a href="/">← Nine-cell laboratory</a></span>'
-                            if path != "/"
-                            else "<span>ORDIVA / CREDIT COLONY</span>"
-                        ),
+                        "<span>ORDIVA / CREDIT COLONY</span>",
                         sanitize=False,
                     ).classes("c-footrow")
 
@@ -586,7 +577,7 @@ def _colony_page(path: str) -> None:
 
 
 def register_colony_page(path: str = "/colony") -> None:
-    """Register the isolated colony view; never imports the nine-cell app."""
+    """Register the colony page at ``path`` in the NiceGUI application."""
 
     if path in _REGISTERED:
         return

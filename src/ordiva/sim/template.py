@@ -1,8 +1,8 @@
 """Declarative definitions for the first Credit world.
 
-Everything in this module is ordinary template JSON, validated by the same
-parser as ``frontier-v1``.  The native Runtime may only move entities, create
-an empty Creep, and decide *when* to offer a rule an opportunity to run.  The
+Everything in this module is ordinary template JSON, checked by the generic
+template parser.  The native Runtime may only move entities, create an empty
+Creep, and decide *when* to offer a rule an opportunity to run.  The
 rules below decide whether a Creep is spawned, charged, assigned, harvesting,
 returning, or depositing, and perform every economic transfer themselves.
 """
@@ -68,9 +68,9 @@ def _var(
 def colony_template_dict() -> dict[str, Any]:
     """Return a fresh JSON-serializable template.
 
-    State codes are integers because the existing template language is
-    deliberately scalar.  ``STATE_LABELS`` in :mod:`.runtime` is the single
-    presentation mapping; the persisted data remains version-1 compatible.
+    State codes are integers because the template language is deliberately
+    scalar.  ``STATE_LABELS`` in :mod:`.runtime` is the single presentation
+    mapping; persisted worlds remain version-1 compatible.
     """
 
     # The Controller moves savings from its managed Base into its own treasury

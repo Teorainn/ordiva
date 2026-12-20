@@ -130,7 +130,7 @@ class ColonyRuntime:
 
     @property
     def trace(self) -> list[dict[str, Any]]:
-        """The interpreter's audit trail (not persisted, just like core Runtime)."""
+        """The interpreter's audit trail; kept in memory and not saved with the world."""
 
         return self._engine.trace
 

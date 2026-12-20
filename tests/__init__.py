@@ -14,12 +14,7 @@ if str(_SRC) not in sys.path:
 
 @contextmanager
 def workspace_tmpdir():
-    """Yield a short-lived directory inside the workspace.
-
-    The suite writes scenario fixtures.  A plain uniquely named directory is
-    used instead of ``tempfile.TemporaryDirectory`` so the tests do not depend
-    on the operating system's temporary directory being writable.
-    """
+    """Yield a short-lived directory inside the workspace for test files."""
 
     path = ROOT / f".test-tmp-{uuid.uuid4().hex}"
     path.mkdir()

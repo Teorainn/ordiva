@@ -1,7 +1,7 @@
 [project]
 name = "ordiva"
 version = "0.1.0"
-description = "A deterministic laboratory for DSL-governed simulated worlds"
+description = "A deterministic 16x16 Credit Colony simulation and console"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

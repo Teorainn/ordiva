@@ -19,7 +19,7 @@ from ordiva.core.world import (
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLES = ROOT / "examples"
+EXAMPLES = ROOT / "tests" / "fixtures"
 
 
 class WorldRuntimeTests(unittest.TestCase):
