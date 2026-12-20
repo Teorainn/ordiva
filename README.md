@@ -8,6 +8,8 @@
 
 > 这是机制实验，不是完整游戏。具体数值、实验开关和内核范围均不代表已经定案的世界设计。
 
+仓库里有两套并存的实现：原有的九格实验控制台与 `run` 场景；以及新增的**模板世界**引擎。后者把规则蓝图、具体世界的持久化数据和临时的求值运行时分开，提供 `world` 命令；它尚未接入 GUI，也不会改动原有实验数据。
+
 ## 快速开始
 
 需要 Python 3.14+。交互控制台使用 NiceGUI，`uv sync` 会安装锁定的依赖；也可以直接从源码运行。
@@ -39,9 +41,9 @@ python main.py run examples/defense_exempt.json --ticks 8
 python main.py demo lazy --ticks 20
 
 # 执行 JSON 场景；--json 输出适合后续处理的完整结果
-python main.py run examples/defense.json --trace
+python main.py run examples/frozen_growth.json --trace
 python main.py run examples/defense_exempt.json --json
-python main.py run examples/defense.json --ticks 6 --policy constraints_bind_writers --lazy
+python main.py run examples/frozen_growth.json --ticks 6 --policy constraints_bind_writers --lazy
 
 # 查看可用命令
 python main.py --help
@@ -49,6 +51,31 @@ python main.py run --help
 ```
 
 JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义校验错误会以非零退出码和说明返回，不会留下半执行状态。整数运算范围不受机器整数宽度限制。
+
+## 模板世界：先有蓝图，再实例化，最后调用规则
+
+[examples/defense.template.json](examples/defense.template.json) 是可读伪代码整理后的静态**模板**：它声明实体类型、变量、规则和开局树形布局，不包含任何真实世界的 UUID 或运行值。`init` 才把蓝图实例化为 [examples/defense.data.json](examples/defense.data.json) 这样的一份**世界数据**（1 个根、1 个 T4 控制器、1 个 T3 控制器、9 个辖区和 256 个最末级变量容器，共 268 个实体）。
+
+```powershell
+# 只做静态校验：不创建世界，不改写模板
+python main.py world validate examples/defense.template.json
+
+# 在你自己的临时路径创建新世界；不要为了试命令而覆盖示例数据
+$world = Join-Path $env:TEMP "ordiva-readme-world.json"
+python main.py world init examples/defense.template.json $world
+python main.py world show examples/defense.template.json $world
+
+# 规则不会随时钟自动运行。显式调用才会求值；成功才保存，不变量被拒绝时退出码为 1
+python main.py world call examples/defense.template.json $world set_negentropy --param value=true
+python main.py world call examples/defense.template.json $world add_credit --param x=100 --trace
+python main.py world call examples/defense.template.json $world add_credit --param x=900
+
+# 只推进持久化时钟，不调用任何规则；可查看临时世界当前的值
+python main.py world advance examples/defense.template.json $world 1
+python main.py world show examples/defense.template.json $world --json
+```
+
+这里最重要的三个概念是：**类型定义规则，实例持有身份和值，Runtime 负责检查、执行与提交**。调用 `add_credit(x=100)` 成功，是因为同一调用里 `negentropy` 已打开、余额在范围内；之后 `add_credit(x=900)` 的条件为假，Runtime 返回 `REJECTED`，整个调用不写入，数据文件保持原样。`transfer_credit` 还会演示作用域（source/target）、内部规则调用和两步一起回滚。[模板世界指南](docs/world-engine.md) 逐层解释蓝图格式、三档权限、作用域、事务和 Python API；完整示例见 [examples/defense.template.json](examples/defense.template.json)。最初的需求伪代码原样保存在 [docs/defense-draft.jsonc](docs/defense-draft.jsonc)，仅作来源记录，不是可直接加载的 JSON。
 
 ## 交互式世界控制台
 
@@ -134,7 +161,7 @@ JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义
 
 ## 场景 JSON 速览
 
-完整示例与字段请看 [examples/defense.json](examples/defense.json) 和 [examples/defense_exempt.json](examples/defense_exempt.json)。顶层结构：
+这一节描述原有 `run` 的旧场景格式，它仍用于九格实验。完整示例与字段请看 [examples/frozen_growth.json](examples/frozen_growth.json) 和 [examples/defense_exempt.json](examples/defense_exempt.json)。新增的可持久化世界使用另一套模板/数据格式，见上文。顶层结构：
 
 | 字段 | 含义 |
 |---|---|
@@ -176,7 +203,7 @@ JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义
 
 ## 代码结构
 
-源码按职责分成 **世界内核**与**交互控制台**两个子包，依赖方向只有 `console → core`；命令行和根目录入口只负责解析参数与启动：
+源码按职责分成 **世界内核**与**交互控制台**两个子包，依赖方向只有 `console → core`；命令行和根目录入口只负责解析参数与启动。模板引擎是内核中的独立模块，不依赖控制台：
 
 ```text
 ordiva/
@@ -184,13 +211,17 @@ ordiva/
 ├── pyproject.toml / uv.lock    # 打包元数据与锁定依赖
 ├── README.md / CHANGELOG.md / TODO.md / LICENSE
 ├── examples/                   # 可运行的内置 JSON 场景
+├── docs/world-engine.md        # 模板世界的运行方法、权限语义与 Python API
 ├── docs/screenshots/           # README 引用的实际界面截图
 ├── tests/                      # 标准库 unittest，按被测职责命名
 └── src/ordiva/
     ├── __init__.py             # 包级公共导出：Runtime、Scenario 等
     ├── cli.py                  # run / demo / gui 命令及文本/JSON 展示
+    ├── world_cli.py            # world validate / init / show / call / advance
     ├── core/                   # 世界模型与实验；不依赖 NiceGUI
     │   ├── __init__.py         # 内核公共导出
+    │   ├── template.py         # 静态模板解析、服务端类型校验、规范摘要
+    │   ├── world.py            # 模板实例化、WorldRuntime、事务持久化
     │   ├── dsl.py              # DSL 节点、静态校验、受限求值、T1Module
     │   ├── scenario.py         # 场景 dataclass、JSON 解码与形状校验
     │   ├── kernel.py           # Runtime、规则执行、账本、惰性重放、事件
@@ -209,7 +240,7 @@ ordiva/
 - **稳定入口留在外层**：`ordiva/__init__.py` 继续导出 `Runtime`、`build_runtime`、`Scenario` 等公共对象；脚本入口仍是 `ordiva.cli:main`。内核实现位于 `ordiva.core.*`，界面实现位于 `ordiva.console.*`。
 - **测试与实现对应**：`tests/test_console_session.py` 和 `tests/test_console_app.py` 分别覆盖会话语义与渲染回归，其余测试分别覆盖 DSL、场景、Runtime、惰性与 CLI。运行方式不变，详见下方。
 
-运行测试（已在当前环境通过 76 项）：
+运行测试（已在当前环境通过 109 项：原有九格实验 76 项，模板世界 33 项）：
 
 ```powershell
 python -m unittest discover -s tests -t . -v
@@ -219,6 +250,6 @@ python -m unittest discover -s tests -t . -v
 
 ## 边界与未实现
 
-参见 [TODO.md](TODO.md) 的待讨论问题。当前明确**没有**实现：T2 自主智能体/插件/卡牌能力、跨格或远程操作、运行时动态任命与撤权、普通防御与绝对防御的完整区分、战斗、变量类型系统与动态创建、结构化物品与使用/交换/战略价值、基础价值账本与转换/拆解/多阶段生产链的耗散审计、世界总量上限、经济推导出的防御成本、删除依赖关系、通用惰性增量调度。当前「能量」也只是单一受控整数账户；并没有给木材、工具或生产链建模。不要把这个内核的简化当成那些设计问题的答案。
+参见 [TODO.md](TODO.md) 的待讨论问题。当前明确**没有**实现：T2 自主智能体/插件/卡牌能力、跨格或远程操作、运行时动态任命与撤权、普通防御与绝对防御的完整区分、战斗、通用变量类型系统与动态创建、结构化物品与使用/交换/战略价值、基础价值账本与转换/拆解/多阶段生产链的耗散审计、世界总量上限、经济推导出的防御成本、删除依赖关系、通用惰性增量调度。模板世界目前只支持受约束的 `int` / `bool` 变量和显式规则调用，也没有把能量账户接入它；规则必须显式调用，`world advance` 不自动触发规则。当前「能量」也只是原有实验内核的单一受控整数账户；并没有给木材、工具或生产链建模。不要把这些内核的简化当成那些设计问题的答案。
 
 版本记录见 [CHANGELOG.md](CHANGELOG.md)。

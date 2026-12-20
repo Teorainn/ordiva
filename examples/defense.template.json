@@ -1,0 +1,128 @@
+{
+  "format": "ordiva.world-template",
+  "version": 1,
+  "id": "frontier-v1",
+  "name": "Frontier Credit — 可持久化规则实验室",
+  "description": "由最初保存在 docs/defense-draft.jsonc 的可读伪代码整理而来。template 只保存类型、规则与开局蓝图；真实实体 UUID 和运行值在 world init 时写入独立的 data 文件。",
+  "defaults": {"ticks": 1},
+  "entity_types": {
+    "t4v": {
+      "tier": 4,
+      "description": "世界根实体。negentropy 是铸币开关；credit 是根账户余额。",
+      "vars": {
+        "negentropy": {
+          "tier": 4,
+          "type": "bool",
+          "initial": false,
+          "description": "为 true 时才允许正增量信用生成。"
+        },
+        "credit": {
+          "tier": 4,
+          "type": "int",
+          "initial": 0,
+          "min": 0,
+          "max": 999,
+          "description": "根账户余额；只能经 tier 4 规则修改。"
+        }
+      },
+      "rules": {
+        "set_negentropy": {
+          "tier": 4,
+          "scopes": [],
+          "params": ["value"],
+          "when": [],
+          "effects": [[{"var": "negentropy"}, "=", "value"]],
+          "description": "由 tier 4 调用者打开或关闭正增量铸币。"
+        },
+        "set_credit": {
+          "tier": 4,
+          "scopes": [],
+          "params": ["x"],
+          "when": [
+            "and",
+            {"var": "negentropy"},
+            [">=", "x", 0],
+            ["<", "x", 1000]
+          ],
+          "effects": [[{"var": "credit"}, "=", "x"]],
+          "description": "铸币开启时，由 tier 4 调用者直接设定余额。"
+        },
+        "add_credit": {
+          "tier": 4,
+          "scopes": [],
+          "params": ["x"],
+          "when": [
+            "and",
+            [">=", ["+", {"var": "credit"}, "x"], 0],
+            ["<", ["+", {"var": "credit"}, "x"], 1000],
+            ["or", ["not", [">", "x", 0]], {"var": "negentropy"}]
+          ],
+          "effects": [[{"var": "credit"}, "+=", "x"]],
+          "description": "刻意的内部入口：x>0 消耗 negentropy；负增量是扣款，不要求开启铸币。作用对象取决于调用它的 scope。"
+        },
+        "transfer_credit": {
+          "tier": 1,
+          "scopes": ["source", "target"],
+          "params": ["x"],
+          "when": [">=", "x", 0],
+          "effects": [
+            "all",
+            [{"var": "credit", "scope": "source"}, "add_credit", ["-", "x"]],
+            [{"var": "credit", "scope": "target"}, "add_credit", "x"]
+          ],
+          "description": "从 source 扣 x、向 target 加 x；两步同成同败。source 不受铸币开关限制，target 的入账必须合法。"
+        },
+        "spend_credit": {
+          "tier": 1,
+          "scopes": [],
+          "params": ["x"],
+          "when": [
+            "and",
+            [">=", "x", 0],
+            [">=", {"var": "credit"}, "x"]
+          ],
+          "effects": [[{"var": "credit"}, "add_credit", ["-", "x"]]],
+          "description": "消耗当前作用实体（默认是根）的 credit；余额不足时不扣款。"
+        }
+      }
+    },
+    "t3v": {
+      "tier": 3,
+      "description": "tier 3 辖区实体，也是一个可持有本地 credit 的账户。",
+      "vars": {
+        "credit": {
+          "tier": 4,
+          "type": "int",
+          "initial": 0,
+          "min": 0,
+          "max": 999,
+          "description": "本地信用余额，仍只允许经 tier 4 规则修改。"
+        }
+      }
+    },
+    "t4": {
+      "tier": 4,
+      "description": "开局实例化的 tier 4 控制器；controller_id 指向此实体。"
+    },
+    "t3": {
+      "tier": 3,
+      "description": "开局实例化的 tier 3 控制器；目前仅有类型与身份，没有额外能力。"
+    }
+  },
+  "root": {
+    "type": "t4v",
+    "name": "test_env",
+    "controller": "t4",
+    "children": [
+      {"type": "t3v", "name": "t3_0", "controller": "t3", "lattice": [16, 16], "meta": {"cell": 0}},
+      {"type": "t3v", "name": "t3_1", "meta": {"cell": 1}},
+      {"type": "t3v", "name": "t3_2", "meta": {"cell": 2}},
+      {"type": "t3v", "name": "t3_3", "meta": {"cell": 3}},
+      {"type": "t3v", "name": "t3_4", "meta": {"cell": 4}},
+      {"type": "t3v", "name": "t3_5", "meta": {"cell": 5}},
+      {"type": "t3v", "name": "t3_6", "meta": {"cell": 6}},
+      {"type": "t3v", "name": "t3_7", "meta": {"cell": 7}},
+      {"type": "t3v", "name": "t3_8", "meta": {"cell": 8}}
+    ]
+  }
+}

@@ -131,7 +131,7 @@ class ExperimentTests(unittest.TestCase):
 
 class CliRunTests(unittest.TestCase):
     def test_run_json_defaults_match_illustrative_defense_rows(self):
-        code, out, err = invoke("run", str(EXAMPLES / "defense.json"), "--json")
+        code, out, err = invoke("run", str(EXAMPLES / "frozen_growth.json"), "--json")
         self.assertEqual((code, err), (0, ""))
         payload = json.loads(out)
         self.assertEqual(payload["scenario"], "frozen_growth")
@@ -201,7 +201,7 @@ class CliRunTests(unittest.TestCase):
 
         code, out, err = invoke(
             "run",
-            str(EXAMPLES / "defense.json"),
+            str(EXAMPLES / "frozen_growth.json"),
             "--ticks",
             "2",
             "--policy",
@@ -216,10 +216,10 @@ class CliRunTests(unittest.TestCase):
         self.assertEqual(payload["stats"]["rules_rejected"], 0)
 
     def test_lazy_cli_flag_materializes_for_output_and_matches_eager_state(self):
-        code, eager_out, err = invoke("run", str(EXAMPLES / "defense.json"), "--json")
+        code, eager_out, err = invoke("run", str(EXAMPLES / "frozen_growth.json"), "--json")
         self.assertEqual((code, err), (0, ""))
         eager = json.loads(eager_out)
-        code, lazy_out, err = invoke("run", str(EXAMPLES / "defense.json"), "--lazy", "--json")
+        code, lazy_out, err = invoke("run", str(EXAMPLES / "frozen_growth.json"), "--lazy", "--json")
         self.assertEqual((code, err), (0, ""))
         lazy = json.loads(lazy_out)
         self.assertEqual(lazy["mode"], "lazy")
@@ -233,7 +233,7 @@ class CliRunTests(unittest.TestCase):
         self.assertEqual(Counter(e["kind"] for e in eager["trace"])["cell.catchup"], 0)
 
     def test_eager_flag_overrides_lazy_scenario_file(self):
-        data = json.loads((EXAMPLES / "defense.json").read_text(encoding="utf-8"))
+        data = json.loads((EXAMPLES / "frozen_growth.json").read_text(encoding="utf-8"))
         data["lazy"] = True
         with workspace_tmpdir() as tmp:
             path = tmp / "lazy.json"
@@ -252,7 +252,7 @@ class CliRunTests(unittest.TestCase):
             self.assertEqual(Counter(e["kind"] for e in payload["trace"])["cell.catchup"], 0)
 
     def test_run_text_and_optional_trace(self):
-        code, out, err = invoke("run", str(EXAMPLES / "defense.json"), "--ticks", "3")
+        code, out, err = invoke("run", str(EXAMPLES / "frozen_growth.json"), "--ticks", "3")
         self.assertEqual((code, err), (0, ""))
         self.assertIn("Scenario: frozen_growth", out)
         self.assertIn("Mode: eager  Tick: 3", out)
@@ -263,7 +263,7 @@ class CliRunTests(unittest.TestCase):
         self.assertNotIn("Trace (seq", out)
         self.assertNotIn("rule.rejected", out)
 
-        code, out, err = invoke("run", str(EXAMPLES / "defense.json"), "--ticks", "3", "--trace")
+        code, out, err = invoke("run", str(EXAMPLES / "frozen_growth.json"), "--ticks", "3", "--trace")
         self.assertEqual((code, err), (0, ""))
         self.assertIn("Trace (seq | tick | kind | data):", out)
         self.assertIn("protocol.lapsed", out)
@@ -321,7 +321,7 @@ class CliDemoAndErrorTests(unittest.TestCase):
             self.assertIn(str(malformed), err)
             self.assertNotIn("Traceback", err)
 
-            data = json.loads((EXAMPLES / "defense.json").read_text(encoding="utf-8"))
+            data = json.loads((EXAMPLES / "frozen_growth.json").read_text(encoding="utf-8"))
             data["conflict_policy"] = "not_a_policy"
             invalid_policy = directory / "invalid-policy.json"
             invalid_policy.write_text(json.dumps(data), encoding="utf-8")
@@ -331,7 +331,7 @@ class CliDemoAndErrorTests(unittest.TestCase):
             self.assertTrue(err.startswith("error: "))
             self.assertNotIn("Traceback", err)
 
-            data = json.loads((EXAMPLES / "defense.json").read_text(encoding="utf-8"))
+            data = json.loads((EXAMPLES / "frozen_growth.json").read_text(encoding="utf-8"))
             data["appointments"][0]["variable"] = "unknown"
             invalid_target = directory / "invalid-target.json"
             invalid_target.write_text(json.dumps(data), encoding="utf-8")

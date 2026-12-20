@@ -13,6 +13,7 @@ from .core.errors import OrdError
 from .core.experiments import defense_uniformity, lazy_equivalence
 from .core.kernel import Runtime
 from .core.scenario import ConflictPolicy, Scenario, load_scenario_file
+from .world_cli import register_world_commands
 
 
 def _positive_int(text: str) -> int:
@@ -69,6 +70,7 @@ def _parser() -> argparse.ArgumentParser:
     gui.add_argument("--no-open", action="store_true", help="do not open a browser window")
     gui.add_argument("--reload", action="store_true", help="reload the server when source files change")
     gui.set_defaults(handler=_command_gui)
+    register_world_commands(commands)
     return parser
 
 

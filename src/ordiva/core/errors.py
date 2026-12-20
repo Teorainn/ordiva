@@ -19,3 +19,15 @@ class AppointmentError(OrdError, RuntimeError):
 
 class BudgetError(OrdError, RuntimeError):
     """A configured execution budget would be exceeded."""
+
+
+class TemplateError(OrdError, ValueError):
+    """A template-backed world definition is malformed."""
+
+
+class WorldDataError(OrdError, ValueError):
+    """Persisted world data is malformed or incompatible with its template."""
+
+
+class RuleCallError(OrdError, ValueError):
+    """A rule invocation is malformed (unknown rule, bad arguments or scope)."""

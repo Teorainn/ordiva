@@ -35,7 +35,7 @@ def raw_scenario():
 
 class JsonScenarioTests(unittest.TestCase):
     def test_shipped_examples_match_code_presets(self):
-        constraints = load_scenario_file(ROOT / "examples" / "defense.json")
+        constraints = load_scenario_file(ROOT / "examples" / "frozen_growth.json")
         preset = defense_scenario()
         self.assertEqual(constraints.but(description=preset.description), preset)
 

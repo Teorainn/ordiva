@@ -2,6 +2,15 @@
 
 ## 未发布
 
+### 新增
+
+- 新增模板世界引擎：严格 JSON 的静态模板描述实体类型、受约束的整数/布尔变量、数据式规则和布局；`initialize_world` 将蓝图物化为独立 UUID 和初始值的持久化世界数据，模板摘要把实例绑定到其规则版本。
+- 新增 `WorldRuntime`：外部调用权限、规则直接写入权限、有限表达式、作用域和内部规则调用；每次调用统一以全实体快照回滚，成功才追加追踪并原子保存。规则只能显式调用，`advance` 只移动 Tick，不自动求值。
+- 新增 `world validate` / `init` / `show` / `call` / `advance` 命令行入口，可初始化、只读检查、调用规则并保存结果，以及独立推进持久化时钟。
+- 新增 `frontier-v1` 模板和初始化数据作为示例：268 个实体、`set_negentropy`、`set_credit`、`add_credit`、`transfer_credit`、`spend_credit`，展示铸币门控、跨实体转账的原子性和 T1 规则经 T4 规则写入受保护变量。文档见 [docs/world-engine.md](docs/world-engine.md)。
+- 新增模板静态校验、实例化/运行时/事务/CLI 的单元测试；原有九格实验继续使用旧场景格式和独立运行时，GUI 未接入新模板世界。
+- 将原先误放在 `examples/defense.json` 的伪代码原样保留为 [docs/defense-draft.jsonc](docs/defense-draft.jsonc)，原九格可运行场景更名为 [examples/frozen_growth.json](examples/frozen_growth.json)，同步其测试与 README 引用。
+
 ### 整理
 
 - 源码按职责重组为 `ordiva.core`（世界模型、Runtime、预置与实验）和 `ordiva.console`（会话、NiceGUI 页面与静态样式资源）；两层之间保持单向依赖，顶层公共导出与 CLI 入口不变。
