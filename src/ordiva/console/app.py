@@ -176,6 +176,7 @@ def _topbar(session: WorldSession) -> str:
         '<span class="brand-name">ORDIVA</span><span class="brand-slash">/</span>'
         '<span class="brand-sub">WORLD CONSOLE</span></div>'
         '<div class="top-meta">'
+        '<a class="top-link" href="/colony">CREDIT COLONY <span aria-hidden="true">↗</span></a>'
         '<span class="meta-chip">RULE LABORATORY</span>'
         '<span class="online"><span class="pulse-dot"></span>RUNTIME ONLINE</span>'
         f'<span class="top-tick">TICK <b>{session.tick:03d}</b></span>'
@@ -715,6 +716,9 @@ def world_console() -> None:
 def launch(*, host: str = "127.0.0.1", port: int = 8080, show: bool = True, reload: bool = False) -> None:
     """Start the NiceGUI development server for the Ordiva console."""
 
+    from ..sim.gui import register_colony_page
+
+    register_colony_page("/colony")
     ui.run(
         host=host,
         port=port,

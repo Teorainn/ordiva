@@ -123,6 +123,18 @@ svg { display: block; flex: none; }
   50% { opacity: 0.55; box-shadow: 0 0 0 6px rgba(100, 226, 180, 0.035); }
 }
 .top-tick { padding-left: 16px; border-left: 1px solid var(--line); color: #bed0e2; }
+.top-link {
+  color: #88ccd8 !important;
+  text-decoration: none;
+  font: 600 9px var(--mono);
+  letter-spacing: 0.08em;
+  padding: 5px 8px;
+  border: 1px solid rgba(103, 217, 233, 0.2);
+  border-radius: 6px;
+  white-space: nowrap;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.top-link:hover { background: rgba(103, 217, 233, 0.08); border-color: rgba(103, 217, 233, 0.42); }
 .top-tick b { color: var(--cyan); font-weight: 600; }
 
 /* -------------------------------------------------------------------- main */

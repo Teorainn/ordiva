@@ -8,7 +8,7 @@ current variable values.  ``WorldRuntime`` never writes a template file.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
 import json
@@ -281,14 +281,62 @@ class _Rollback(Exception):
 class WorldRuntime:
     """A materialized world plus an atomic, on-demand interpreter for its rules."""
 
-    def __init__(self, template: Template, data: WorldData) -> None:
+    def __init__(
+        self,
+        template: Template,
+        data: WorldData,
+        *,
+        extension_types: Collection[str] = (),
+    ) -> None:
         self.template = template
         self.data = data
         self.last_error: str | None = None
         self.trace: list[dict[str, Any]] = []
+        # Ordinary worlds contain exactly the layout materialized from their
+        # template.  A simulation may declare a small, explicit set of native
+        # entity types that its own scheduler creates later (for example a
+        # Creep).  Those are the only records allowed outside the blueprint.
+        if isinstance(extension_types, (str, bytes)):
+            raise WorldDataError("extension_types must be a collection of type names")
+        self.extension_types = frozenset(extension_types)
+        for type_name in sorted(self.extension_types):
+            if not isinstance(type_name, str) or type_name not in template.entity_types:
+                raise WorldDataError(f"unknown extension entity type {type_name!r}")
         self._validate_bindings()
 
     # --------------------------------------------------------------- bindings
+
+    def _static_blueprint(self) -> dict[str, tuple[str, str | None, str | None]]:
+        """Describe every entity ``initialize_world`` creates, without ids.
+
+        Keys are display names (unique in a valid world).  Values are
+        ``(type, parent display name, controller type or None)``.  Controller
+        entities are roots too; their entry has no controller.
+        """
+
+        expected: dict[str, tuple[str, str | None, str | None]] = {}
+
+        def visit(node: LayoutNode, path: str, parent: str | None, index: int) -> None:
+            display = node.name if node.name is not None else f"{node.type}_{index}"
+            name = f"{path}/{display}" if path else display
+            if node.controller is not None:
+                expected[f"controller:{node.controller}"] = (
+                    node.controller,
+                    None,
+                    None,
+                )
+            expected[name] = (node.type, parent, node.controller)
+            if node.lattice is not None:
+                rows, columns = node.lattice
+                for row in range(rows):
+                    for column in range(columns):
+                        cell = LayoutNode(type=node.type)
+                        visit(cell, name, name, row * columns + column)
+            for child_index, child in enumerate(node.children):
+                visit(child, name, name, child_index)
+
+        visit(self.template.root, "", None, 0)
+        return expected
 
     def _validate_bindings(self) -> None:
         data = self.data
@@ -304,7 +352,26 @@ class WorldRuntime:
         if data.root_id not in data.entities:
             raise WorldDataError(f"root entity {data.root_id!r} does not exist")
         root = data.entities[data.root_id]
-        if root.type != self.template.root.type or root.parent_id is not None:
+        blueprint = self._static_blueprint()
+        static_types = {item[0] for item in blueprint.values()}
+        controller_types = {
+            controller_type
+            for _, _, controller_type in blueprint.values()
+            if controller_type is not None
+        }
+        if self.extension_types & static_types:
+            raise WorldDataError(
+                "extension types cannot also be materialized by the template layout"
+            )
+        root_node = self.template.root
+        expected_root_name = (
+            root_node.name if root_node.name is not None else f"{root_node.type}_0"
+        )
+        if (
+            root.type != self.template.root.type
+            or root.parent_id is not None
+            or root.name != expected_root_name
+        ):
             raise WorldDataError("root entity does not match the template root")
         names: set[str] = set()
         for entity in data.entities.values():
@@ -329,6 +396,77 @@ class WorldRuntime:
                 if entity.controller_id == entity.id:
                     raise WorldDataError(f"entity {entity.id!r} cannot control itself")
             self._validate_vars(entity)
+
+        # The serialized parent/controller ids must still describe the same
+        # forest the template would materialize.  Missing or extra blueprint
+        # entities are corruption, not harmless spare rows.
+        by_name = {entity.name: entity for entity in data.entities.values()}
+        for name, (type_name, parent_name, controller_type) in blueprint.items():
+            entity = by_name.get(name)
+            if entity is None:
+                raise WorldDataError(
+                    f"template layout entity {name!r} ({type_name}) is missing"
+                )
+            if entity.type != type_name:
+                raise WorldDataError(
+                    f"template layout entity {name!r} must have type {type_name!r}"
+                )
+            actual_parent = (
+                None if entity.parent_id is None else data.entities[entity.parent_id].name
+            )
+            if actual_parent != parent_name:
+                raise WorldDataError(
+                    f"template layout entity {name!r} has the wrong parent"
+                )
+            expected_controller_name = (
+                None if controller_type is None else f"controller:{controller_type}"
+            )
+            actual_controller = (
+                None
+                if entity.controller_id is None
+                else data.entities[entity.controller_id].name
+            )
+            if actual_controller != expected_controller_name:
+                raise WorldDataError(
+                    f"template layout entity {name!r} has the wrong controller"
+                )
+
+        for entity in data.entities.values():
+            if entity.name in blueprint:
+                continue
+            if entity.type not in self.extension_types:
+                raise WorldDataError(
+                    f"entity {entity.id!r} ({entity.name!r}) is not present in the "
+                    "template layout and its type is not a declared extension"
+                )
+            if entity.controller_id is not None:
+                controller = data.entities[entity.controller_id]
+                if (
+                    controller.name not in blueprint
+                    or controller.name not in {
+                        f"controller:{name}" for name in controller_types
+                    }
+                    or controller.type != controller.name.removeprefix("controller:")
+                ):
+                    raise WorldDataError(
+                        f"entity {entity.id!r} is not controlled by a controller entity"
+                    )
+
+        # A parent cycle passes the "parent exists" check above but leaves no
+        # path to the root.  Follow every chain once so deep corruption cannot
+        # become unbounded recursion later.
+        for start in data.entities.values():
+            seen: set[str] = set()
+            current: EntityData | None = start
+            while current is not None:
+                if current.id in seen:
+                    raise WorldDataError(
+                        f"entity parent cycle involves {current.id!r}"
+                    )
+                seen.add(current.id)
+                current = (
+                    None if current.parent_id is None else data.entities[current.parent_id]
+                )
 
     def _validate_vars(self, entity: EntityData) -> None:
         definition = self.template.entity_types[entity.type]

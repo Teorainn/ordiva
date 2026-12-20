@@ -69,8 +69,16 @@ def _parser() -> argparse.ArgumentParser:
     gui.add_argument("--port", type=_port, default=8080, help="port to bind (default: 8080)")
     gui.add_argument("--no-open", action="store_true", help="do not open a browser window")
     gui.add_argument("--reload", action="store_true", help="reload the server when source files change")
+    gui.add_argument(
+        "--colony",
+        action="store_true",
+        help="open the Credit Colony simulation directly instead of the nine-cell laboratory",
+    )
     gui.set_defaults(handler=_command_gui)
     register_world_commands(commands)
+    from .sim.cli import register_colony_commands
+
+    register_colony_commands(commands)
     return parser
 
 
@@ -209,6 +217,12 @@ def _command_demo(args: argparse.Namespace) -> int:
 
 def _command_gui(args: argparse.Namespace) -> int:
     # Imported lazily so ``run``/``demo`` do not pay for NiceGUI imports.
+    if args.colony:
+        from .sim.gui import launch as launch_colony
+
+        launch_colony(host=args.host, port=args.port, show=not args.no_open, reload=args.reload)
+        return 0
+
     from .console.app import launch
 
     launch(host=args.host, port=args.port, show=not args.no_open, reload=args.reload)

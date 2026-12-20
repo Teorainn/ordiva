@@ -4,6 +4,10 @@
 
 ### 新增
 
+- 新增可运行的 **Credit Colony**（`ordiva.sim`）：16×16 世界中的真实 Controller、Base、四个 Resource Node 与运行时创建的 Creep；每条规则保留为模板数据，运行时负责固定 Tick 阶段、移动、身份/归属守卫、原子回滚和存档恢复。Controller 用 Base 的资金支付 8 Credit 创建 Creep；Creep 实际采集节点库存、携带 6 容量背包、返航交付。完整运行说明、经济守恒核对与边界见 [docs/credit-colony.md](docs/credit-colony.md)。
+- 新增 `ordiva colony` 命令行：新世界默认推进 30 Tick，可指定 `--ticks`、`--save`、`--load` 续跑、`--trace` 查看本次真实事件、`--json` 输出快照/事件。新增独立 `ordiva gui --colony` 页面：真实 16×16 地图、缩放、Creep/节点/Controller 检查器、实体索引、真实事件流及 Step/+5/Autoplay/Reset；每个标签页独立内存世界，刷新或 Reset 回到新世界。
+- 新增 `tests/test_colony_runtime.py` 与 `tests/test_colony_interface.py`，覆盖真实出生与拒绝、坏身份拒绝、失败整 Tick/出生命令回滚、回滚不泄漏拨款事件、采收/返航/交付的逐笔余额与账本、状态机、恢复、UUID/位置/库存存读一致、确定性、CLI 与页面渲染；全量标准库 unittest 现为 136 项通过。另以真实 Edge 浏览器脚本完成桌面/窄屏、点击、缩放、自动推进暂停、Reset、+5 和错误监听验收，并保存实际 Tick 15 截图 [docs/screenshots/09-credit-colony-tick15.png](docs/screenshots/09-credit-colony-tick15.png)。
+- 模板世界加固：布局实体类型不能同时作为控制器类型；WorldRuntime 可声明有限的原生扩展实体类型，并核对持久化数据仍符合模板布局的实体、父子关系、Controller 归属与无环；普通模板世界仍拒绝布局外的记录。为上述校验补充回归测试。
 - 新增模板世界引擎：严格 JSON 的静态模板描述实体类型、受约束的整数/布尔变量、数据式规则和布局；`initialize_world` 将蓝图物化为独立 UUID 和初始值的持久化世界数据，模板摘要把实例绑定到其规则版本。
 - 新增 `WorldRuntime`：外部调用权限、规则直接写入权限、有限表达式、作用域和内部规则调用；每次调用统一以全实体快照回滚，成功才追加追踪并原子保存。规则只能显式调用，`advance` 只移动 Tick，不自动求值。
 - 新增 `world validate` / `init` / `show` / `call` / `advance` 命令行入口，可初始化、只读检查、调用规则并保存结果，以及独立推进持久化时钟。
@@ -32,4 +36,4 @@
 - 内置防御协议与惰性实验、JSON 场景格式、两个示例场景，以及 `run` / `demo` 命令行入口。
 - 交互式 NiceGUI 世界控制台：`gui` 子命令、每标签页独立的 `WorldSession`、实时 KPI、九格地图与变量检查器、最新 80 条事件流、单步/五步/自动推进/重置、三个可切换实验、惰性格子的显式观测和唤醒集。
 - 深色响应式控制台样式、离线内联 SVG 与能量历史曲线；附带桌面各实验状态和 430px 窄屏的实际渲染截图。
-- 标准库 `unittest` 自动化测试扩充到 76 项，新增展示状态、事件文案、惰性观察语义与渲染回归测试；另以独立无头浏览器完成 102 项交互与布局断言。
+- 当时的标准库 `unittest` 自动化测试为 76 项，新增展示状态、事件文案、惰性观察语义与渲染回归测试；另以独立无头浏览器完成 102 项交互与布局断言。未发布分支后续已扩充至 136 项。

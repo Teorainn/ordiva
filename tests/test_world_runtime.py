@@ -218,6 +218,102 @@ class WorldRuntimeTests(unittest.TestCase):
                 with self.assertRaises(WorldDataError):
                     WorldData.from_dict(payload)
 
+    def test_binding_checks_layout_identity_tree_and_controller_type(self):
+        base = self.runtime.data.to_dict()
+        controller_name = "controller:t4"
+
+        def entity(payload, name):
+            return next(e for e in payload["entities"] if e["name"] == name)
+
+        def changed(label, mutate, message):
+            payload = copy.deepcopy(base)
+            mutate(payload)
+            with self.subTest(label=label):
+                with self.assertRaisesRegex(WorldDataError, message):
+                    WorldRuntime(self.template, WorldData.from_dict(payload))
+
+        changed(
+            "controller entity is itself controlled",
+            lambda p: entity(p, controller_name).update(controller_id=self.root_id),
+            "wrong controller",
+        )
+        changed(
+            "controller_id points at a non-controller type",
+            lambda p: entity(p, "test_env/t3_0").update(
+                controller_id=entity(p, "test_env")["id"]
+            ),
+            "wrong controller",
+        )
+        def reparent(payload):
+            child = entity(payload, "test_env/t3_0")
+            cell = next(e for e in payload["entities"] if e["parent_id"] == child["id"])
+            child["parent_id"] = cell["id"]
+
+        changed("parent cycle", reparent, "wrong parent")
+
+        def detach(payload):
+            entity(payload, "test_env/t3_1")["parent_id"] = None
+
+        changed("non-root detached from its parent", detach, "wrong parent")
+
+        def omit(payload):
+            payload["entities"].remove(entity(payload, "test_env/t3_8"))
+
+        changed("blueprint entity omitted", omit, "is missing")
+
+        def extra(payload):
+            payload["entities"].append({
+                "id": "extra-layout-row",
+                "name": "test_env/t3_extra",
+                "type": "t3v",
+                "vars": {"credit": 0},
+                "parent_id": self.root_id,
+                "controller_id": None,
+            })
+
+        changed("undeclared extra entity", extra, "not a declared extension")
+
+        raw_with_worker = copy.deepcopy(self.raw)
+        raw_with_worker["entity_types"]["worker"] = {"tier": 1, "vars": {}}
+        extended_template = template_from_dict(raw_with_worker)
+        payload = initialize_world(
+            extended_template, name="extensions", id_factory=lambda: str(uuid.uuid4())
+        ).to_dict()
+        root = next(e for e in payload["entities"] if e["id"] == payload["root_id"])
+        controller_id = root["controller_id"]
+        payload["entities"].append({
+            "id": "dynamic-entity",
+            "name": "worker-1",
+            "type": "worker",
+            "vars": {},
+            "parent_id": payload["root_id"],
+            "controller_id": controller_id,
+        })
+        runtime = WorldRuntime(
+            extended_template,
+            WorldData.from_dict(payload),
+            extension_types=("worker",),
+        )
+        self.assertEqual(runtime.entity("dynamic-entity").name, "worker-1")
+
+        payload["entities"][-1]["controller_id"] = None
+        payload["entities"][-1]["parent_id"] = None
+        WorldRuntime(
+            extended_template, WorldData.from_dict(payload), extension_types=("worker",)
+        )
+        payload["entities"][-1]["controller_id"] = payload["root_id"]
+        with self.assertRaisesRegex(WorldDataError, "not controlled by a controller"):
+            WorldRuntime(
+                extended_template,
+                WorldData.from_dict(payload),
+                extension_types=("worker",),
+            )
+        # A declared extension type cannot quietly double as blueprint data.
+        with self.assertRaisesRegex(WorldDataError, "extension types cannot also"):
+            WorldRuntime(self.template, self.runtime.data, extension_types=("t3v",))
+        with self.assertRaisesRegex(WorldDataError, "unknown extension"):
+            WorldRuntime(self.template, self.runtime.data, extension_types=("ghost",))
+
     def test_malformed_data_file_is_reported_with_its_path(self):
         with workspace_tmpdir() as folder:
             path = folder / "broken.data.json"

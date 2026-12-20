@@ -193,6 +193,10 @@ class WorldTemplateTests(unittest.TestCase):
         bad_cell["root"]["children"][0]["meta"]["cell"] = -1
         # cell is not used for world addressing yet; arbitrary metadata stays JSON-safe.
         self.assertEqual(template_from_dict(bad_cell).root.children[0].meta["cell"], -1)
+        ambiguous = self.raw_copy()
+        ambiguous["root"]["controller"] = "t4v"
+        with self.assertRaisesRegex(TemplateError, "both layout nodes and controllers"):
+            template_from_dict(ambiguous)
 
     def test_bad_operator_shape_and_json_file_errors_are_readable(self):
         malformed = self.raw_copy()

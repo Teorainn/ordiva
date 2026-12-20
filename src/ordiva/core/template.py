@@ -656,6 +656,25 @@ def template_from_dict(raw: Any) -> Template:
     root = _parse_layout_node(raw_root, type_names=set(raw_types), where="template.root")
     if root.type != root_type_name:
         raise TemplateError("template.root.type no longer matches the root entity type")
+    # A controller reference names a role, not an ordinary blueprint instance.
+    # Keeping the two namespaces disjoint makes it possible to verify later
+    # that every ``controller_id`` points at an actual controller entity and
+    # that no controller is itself managed by another entity.
+    layout_types: set[str] = set()
+    controller_types: set[str] = set()
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        layout_types.add(node.type)
+        if node.controller is not None:
+            controller_types.add(node.controller)
+        pending.extend(node.children)
+    ambiguous = sorted(layout_types & controller_types)
+    if ambiguous:
+        raise TemplateError(
+            "entity types cannot be both layout nodes and controllers: "
+            + ", ".join(repr(name) for name in ambiguous)
+        )
     canonical = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return Template(

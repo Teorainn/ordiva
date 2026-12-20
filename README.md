@@ -1,6 +1,6 @@
 # Ordiva
 
-一个受 Screeps 启发、但不复刻 Screeps 的模拟世界实验台。当前版本是可运行的单进程、确定性 Python MVP，用来观察三件事：
+一个受 Screeps 启发、但不复刻 Screeps 的模拟世界实验台。当前版本是可运行的单进程、确定性 Python MVP，既可以研究规则内核，也能看到一个会自己生产、采矿、运输和交付的 **Credit Colony**。原有九格实验用来观察三件事：
 
 - 嵌套规则如何组合：T1 只控制自己绑定的变量，T3 为整个辖区制定约束，T4 是世界规则的来源；
 - Runtime 如何把约束落实为操作：权限、能量账户、执行预算都由内核结算，DSL 只描述规则数据；
@@ -8,7 +8,7 @@
 
 > 这是机制实验，不是完整游戏。具体数值、实验开关和内核范围均不代表已经定案的世界设计。
 
-仓库里有两套并存的实现：原有的九格实验控制台与 `run` 场景；以及新增的**模板世界**引擎。后者把规则蓝图、具体世界的持久化数据和临时的求值运行时分开，提供 `world` 命令；它尚未接入 GUI，也不会改动原有实验数据。
+仓库里有三个相系但互不干扰的运行入口：原有的九格实验控制台与 `run` 场景；通用的**模板世界**引擎，把规则蓝图、持久化世界数据和求值运行时分开，提供 `world` 命令（通用 `world` 世界仍不自动运行规则，也尚未接入 GUI）；以及建立在模板引擎上的 **Credit Colony**，提供真实 16×16 经济模拟、`colony` / `gui --colony` 入口和存档续跑。三套入口都保留，旧实验的数据和语义没有被替换。
 
 ## 快速开始
 
@@ -26,6 +26,12 @@ python main.py demo defense
 uv run ordiva gui
 # 只启动服务，不打开浏览器
 python main.py gui --no-open --port 8080
+
+# Credit Colony：运行 30 Tick，打印摘要和本次事件
+python main.py colony --ticks 30 --trace
+
+# Credit Colony 的独立交互页面（自动打开浏览器）
+python main.py gui --colony
 ```
 
 常用命令：
@@ -51,6 +57,30 @@ python main.py run --help
 ```
 
 JSON 场景只接受明确的字段，拼错字段会报错；执行器的语义校验错误会以非零退出码和说明返回，不会留下半执行状态。整数运算范围不受机器整数宽度限制。
+
+## Credit Colony：能自己生产、采矿、运输、交付的小世界
+
+![Credit Colony 在真实浏览器中推进到 Tick 15](docs/screenshots/09-credit-colony-tick15.png)
+
+`colony` 推进的不是脚本动画，而是真实存在的实体和账户。默认世界有 1 个 Controller、1 个 Base、4 个 Resource Node；Controller 花费 8 Credit 后，运行时才创建带新 UUID 的 Creep。Creep 从空地出生，走向库存最多的资源点，逐点采收并增加自己的背包，满载后返航，在 Base 逐点减少背包并增加 Base 金库。默认运行到 Tick 30 的实际结果是：出生 4 个 Creep、累计采收 18 并交付 18、Base 金库 10、Controller 金库 0，`issued 126 = global 94 + burned 32`。这 126 初始 Credit 分布为 Controller 24、四个资源点 30/24/18/30，Base 起初为 0；全程没有凭空复制，也没有用前端数字装作扣费。
+
+```powershell
+# 运行 20 Tick 并原子写盘
+python main.py colony --ticks 20 --save .\colony.json
+
+# 读取同一世界继续 20 Tick；不加 --ticks 只查看、不推进
+python main.py colony --load .\colony.json --ticks 20 --trace
+
+# 直接获得 snapshot 与事件的 JSON
+python main.py colony --ticks 5 --json
+
+# 启动独立的 Credit Colony GUI；--no-open 只启动服务
+python main.py gui --colony --no-open --port 8080
+```
+
+**职责分开。** 11 条真实模板规则（`refill_treasury`、`charge_spawn`、`assign_harvest_task`、`begin_harvest`、`harvest_once`、`finish_harvest`、`resource_unavailable`、`mark_blocked`、`begin_delivery`、`deposit_credit`、`finish_empty_delivery`）决定是否收付款、改状态和转移库存；`ColonyRuntime` 提供调度、贪心移动、原生 Creep 创建/身份与事务回滚，本身不替代规则的收支判断。Controller 是有 UUID 并被 Base 的 `controller_id` 绑定的真实实体，不是名为 `"Controller"` 的字符串。每 Tick 固定按「Controller 生产 → 分派任务 → 移动 → 现场工作 → 提交」执行；任意步骤失败，整个 Tick 的世界和追踪恢复。持久化保存 UUID、坐标、状态、背包、节点库存、金库与累计账目；测试验证存盘后加载继续与连续运行等价。
+
+`gui --colony` 与旧的 `gui` 是独立页面：中心是可缩放 16×16 真实地图，青色编号点是 Creep、琥珀色节点显示实际库存，点地图或实体索引可在中间检查真实 UUID、坐标、任务、货舱和目标 Controller；右侧是最新在前的真实事件流。Step / +5 / Autoplay / Reset 都调用同一个 `ColonyRuntime.advance()`，没有浏览器端第二套模拟。每个标签页有独立内存世界，刷新或 Reset 恢复新世界；GUI 不存盘，持久化走 CLI/Python API。完整运行方法、逐 Tick 实例、账目核对、设计取舍和已知限制见 **[Credit Colony 指南](docs/credit-colony.md)**。
 
 ## 模板世界：先有蓝图，再实例化，最后调用规则
 
@@ -212,12 +242,19 @@ ordiva/
 ├── README.md / CHANGELOG.md / TODO.md / LICENSE
 ├── examples/                   # 可运行的内置 JSON 场景
 ├── docs/world-engine.md        # 模板世界的运行方法、权限语义与 Python API
+├── docs/credit-colony.md       # Credit Colony 的运行、经济核算、边界与接口
 ├── docs/screenshots/           # README 引用的实际界面截图
 ├── tests/                      # 标准库 unittest，按被测职责命名
 └── src/ordiva/
     ├── __init__.py             # 包级公共导出：Runtime、Scenario 等
     ├── cli.py                  # run / demo / gui 命令及文本/JSON 展示
     ├── world_cli.py            # world validate / init / show / call / advance
+    ├── sim/                    # Credit Colony：模板数据、殖民运行时、CLI、独立 GUI
+    │   ├── template.py         # 模板世界上的 11 条信用经济规则
+    │   ├── runtime.py          # 实体身份/守卫、固定 Tick 阶段、移动、存档
+    │   ├── cli.py              # colony 新世界/续跑/存档/输出
+    │   ├── gui.py              # 独立的 NiceGUI 世界视图
+    │   └── assets/colony.css   # 随包分发的殖民地样式
     ├── core/                   # 世界模型与实验；不依赖 NiceGUI
     │   ├── __init__.py         # 内核公共导出
     │   ├── template.py         # 静态模板解析、服务端类型校验、规范摘要
@@ -240,7 +277,7 @@ ordiva/
 - **稳定入口留在外层**：`ordiva/__init__.py` 继续导出 `Runtime`、`build_runtime`、`Scenario` 等公共对象；脚本入口仍是 `ordiva.cli:main`。内核实现位于 `ordiva.core.*`，界面实现位于 `ordiva.console.*`。
 - **测试与实现对应**：`tests/test_console_session.py` 和 `tests/test_console_app.py` 分别覆盖会话语义与渲染回归，其余测试分别覆盖 DSL、场景、Runtime、惰性与 CLI。运行方式不变，详见下方。
 
-运行测试（已在当前环境通过 109 项：原有九格实验 76 项，模板世界 33 项）：
+运行测试（已在当前环境通过 136 项，包含原有九格与模板世界回归，以及 16 项殖民运行时和 10 项殖民界面/CLI 测试）：
 
 ```powershell
 python -m unittest discover -s tests -t . -v
@@ -250,6 +287,6 @@ python -m unittest discover -s tests -t . -v
 
 ## 边界与未实现
 
-参见 [TODO.md](TODO.md) 的待讨论问题。当前明确**没有**实现：T2 自主智能体/插件/卡牌能力、跨格或远程操作、运行时动态任命与撤权、普通防御与绝对防御的完整区分、战斗、通用变量类型系统与动态创建、结构化物品与使用/交换/战略价值、基础价值账本与转换/拆解/多阶段生产链的耗散审计、世界总量上限、经济推导出的防御成本、删除依赖关系、通用惰性增量调度。模板世界目前只支持受约束的 `int` / `bool` 变量和显式规则调用，也没有把能量账户接入它；规则必须显式调用，`world advance` 不自动触发规则。当前「能量」也只是原有实验内核的单一受控整数账户；并没有给木材、工具或生产链建模。不要把这些内核的简化当成那些设计问题的答案。
+参见 [TODO.md](TODO.md) 的待讨论问题。当前明确**没有**实现：T2 自主智能体/插件/卡牌能力、跨格或远程操作、运行时动态任命与撤权、普通防御与绝对防御的完整区分、战斗、通用变量类型系统与动态创建、结构化物品与使用/交换/战略价值、基础价值账本与转换/拆解/多阶段生产链的耗散审计、世界总量上限、经济推导出的防御成本、删除依赖关系、通用惰性增量调度。模板世界目前只支持受约束的 `int` / `bool` 变量和显式规则调用，也没有把能量账户接入它；规则必须显式调用，`world advance` 不自动触发规则。当前「能量」也只是原有实验内核的单一受控整数账户。Credit Colony 是另一层可运行的单资源 MVP：它使用模板规则和原生运行时的明确分工，有真实持久化的实体、位置与库存，但只有一种 Credit、一个固定辖区、一个 Controller/Base 和四资源点；没有地形碰撞、A* 寻路、战斗、多资源生产链或通用价值系统。不要把这些内核或示意数值的简化当成那些设计问题的答案。
 
 版本记录见 [CHANGELOG.md](CHANGELOG.md)。
