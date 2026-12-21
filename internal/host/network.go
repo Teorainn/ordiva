@@ -14,11 +14,13 @@ import (
 
 type Lobby struct {
 	ID, Address string
+	LocalOnly   bool
 	Occupied    map[string]bool
 	Codes       map[string]string `json:",omitempty"`
 }
 type Party struct {
 	World, ID, Address string
+	LocalOnly          bool
 	Codes              map[string]string
 	Seats              map[string]string
 	server             *http.Server
@@ -45,7 +47,7 @@ func privateIP() string {
 }
 func (s *Server) lobby(host bool) *Lobby {
 	p := s.LAN
-	l := &Lobby{ID: p.ID, Address: p.Address, Occupied: map[string]bool{"p1": true}}
+	l := &Lobby{ID: p.ID, Address: p.Address, LocalOnly: p.LocalOnly, Occupied: map[string]bool{"p1": true}}
 	for player := range p.Seats {
 		l.Occupied[player] = true
 	}
@@ -80,7 +82,11 @@ func (s *Server) partyCommand(u *Session, c sim.Command) sim.Result {
 		if s.LAN != nil {
 			return sim.No("已有联机会话。请先从原存档结束联机")
 		}
+		localOnly := c.Mode == "loopback"
 		ip := privateIP()
+		if localOnly {
+			ip = "127.0.0.1"
+		}
 		if ip == "" {
 			return sim.No("没有可用的私有 IPv4 网卡。连接到可信局域网后重试")
 		}
@@ -88,7 +94,7 @@ func (s *Server) partyCommand(u *Session, c sim.Command) sim.Result {
 		if err != nil {
 			return sim.No("局域网监听失败，请检查网卡和防火墙")
 		}
-		l := &Party{ID: uid(8), World: u.World, Address: "http://" + ln.Addr().String(), Codes: map[string]string{}, Seats: map[string]string{}}
+		l := &Party{ID: uid(8), World: u.World, LocalOnly: localOnly, Address: "http://" + ln.Addr().String(), Codes: map[string]string{}, Seats: map[string]string{}}
 		for id := range s.worlds[u.World].World.Players {
 			if id != "p1" {
 				l.Codes[id] = strings.ToUpper(uid(6))
@@ -107,6 +113,9 @@ func (s *Server) partyCommand(u *Session, c sim.Command) sim.Result {
 			}
 		}()
 		s.signal("*")
+		if localOnly {
+			return sim.Yes("已开启同机双端预检，仅限本机")
+		}
 		return sim.Yes("已开启可信局域网联机")
 	case "renewLAN":
 		if s.LAN == nil || s.LAN.World != u.World || c.Target == "p1" || s.worlds[u.World].World.Players[c.Target] == nil {

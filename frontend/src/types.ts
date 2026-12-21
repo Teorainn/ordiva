@@ -26,7 +26,7 @@ export type Game = {
 export type Mark = {Tick:number,Seq:number}
 export type Snapshot = {
  Game:Game,Host:boolean,Running:boolean,Speed:number,Backlog:number,Worlds:{ID:string,Name:string,Mode:string,Running:boolean,Updated:number}[]|null,
- Marks:Mark[]|null,Session:string,Device:string,Error:string,Model:string,Lobby?:{ID:string,Address:string,Occupied:Record<string,boolean>,Codes?:Record<string,string>}
+ Marks:Mark[]|null,Session:string,Device:string,Error:string,Model:string,Lobby?:{ID:string,Address:string,LocalOnly:boolean,Occupied:Record<string,boolean>,Codes?:Record<string,string>}
 }
 export type Cmd = {Op:string,Actor?:string,Target?:string,Kind?:string,Name?:string,Item?:string,Card?:string,Mode?:string,Goal?:string,Fault?:string,At?:Pos,Amount?:number,Value?:number,Goods?:Stock,Cards?:string[],Targets?:Pos[],Variable?:Variable,Recipe?:Recipe,Draft?:Card,Enable?:boolean}
 export type More = {Spec?:Partial<Spec>,Viewer?:Viewer,Mark?:Mark}

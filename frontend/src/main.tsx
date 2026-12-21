@@ -86,7 +86,7 @@ function GameUI({client,snap}:{client:Net,snap:Snapshot}){
    <Rail/>
    <footer>
     <button className="ticker" onClick={()=>open('logs')}><span className="feed-title"><Box/>事件</span>{recent&&<><span className="mono">#{pad(recent.Seq)}</span><b className={!recent.OK?'warn':''}>{recent.Action}</b><span className="ellipsis">{recent.Reason}</span></>}<ArrowUpRight/></button>
-    <button className="connect" onClick={()=>open('network')}>{status==='online'?<Signal/>:<WifiOff/>}<span>{status!=='online'?'正在重连':snap.Lobby?'局域网':title?'本机演练':'本机世界'}</span><i/> {g.Me.Name}{g.View.Debug&&' · DEBUG'}</button>
+    <button className="connect" onClick={()=>open('network')}>{status==='online'?<Signal/>:<WifiOff/>}<span>{status!=='online'?'正在重连':snap.Lobby?snap.Lobby.LocalOnly?'同机预检':'局域网':title?'本机演练':'本机世界'}</span><i/> {g.Me.Name}{g.View.Debug&&' · DEBUG'}</button>
    </footer>
    </div>
    {!!snap.Backlog&&<div className="banner">正在恢复离线进度，尚余 {snap.Backlog} 步</div>}

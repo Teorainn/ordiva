@@ -235,7 +235,8 @@ export async function startScene(canvas:HTMLCanvasElement,data:()=>Picture){
   const key=g.ID+'|'+JSON.stringify(v)+'|'+oldSubject
   if(vis!==key){geo=region(g,v);baseline(b.c,p,geo);b.tx.source.update();vis=key}
   activity(m.c,p,geo,reduce?0:performance.now()/1000,points);m.tx.source.update()
+  if(!canvas.dataset.ready){pixi.render();canvas.dataset.ready='true'}
  }
  pixi.ticker.maxFPS=reduce?12:30;pixi.ticker.add(draw);draw();pixi.start()
- return ()=>{pixi.stop();pixi.destroy({removeView:false},{children:true,texture:true,textureSource:true})}
+ return ()=>{delete canvas.dataset.ready;pixi.stop();pixi.destroy({removeView:false},{children:true,texture:true,textureSource:true})}
 }

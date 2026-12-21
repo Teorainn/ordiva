@@ -70,13 +70,13 @@ function NetworkPanel(){
  const join=()=>{
   try{
    const u=new URL(address)
-   if(u.protocol!=='http:'||!u.port||u.username||u.password||!/^((192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(u.hostname))throw Error('private')
+   if(u.protocol!=='http:'||!u.port||u.username||u.password||!/^((127\.0\.0\.1)|(192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(u.hostname))throw Error('private')
    window.open(u.origin,'_blank','noopener,noreferrer')
   }catch{alert('请输入 Host 提供的完整局域网地址，例如 http://192.168.1.8:32100')}
  }
  if(creating)return <Worlds preferred="network"/>
  return <div className="stack">
-  <div className="well"><h3 className="row"><Wifi/>{lobby?'已连接 · '+lobby.ID:'仅在本机运行'}</h3>
+  <div className="well"><h3 className="row"><Wifi/>{lobby?(lobby.LocalOnly?'同机预检 · ':'已连接 · ')+lobby.ID:'仅在本机运行'}</h3>
    <Pair label="世界标识">{g.ID}</Pair><Pair label="当前身份">{g.Me.Name} · {g.Me.ID}</Pair>
    <Pair label="会话 / 设备">{snap.Session} / {snap.Device}</Pair><Pair label="规则">{g.RuleVersion} · {g.DSLVersion}</Pair>
   </div>
@@ -95,11 +95,13 @@ function NetworkPanel(){
     <span className="flex">{id==='p1'?'主机':lobby.Occupied[id]?'已入席':'等待加入'}</span>
     {lobby.Codes?.[id]&&<><code>{lobby.Codes[id]}</code><Clipboard value={lobby.Codes[id]}/></>}
     {snap.Host&&id!=='p1'&&<button onClick={()=>{if(!lobby.Occupied[id]||confirm('旧连接将失效，确认重发邀请码？'))void run({Op:'renewLAN',Target:id})}}>重发</button>}</div>)}
-   <Tip>在另一台设备打开加入地址并输入对应席位的一次性邀请码。已入席包含暂时断线的设备，可通过原浏览器重连。</Tip>
+   <Tip>{lobby.LocalOnly?'仅供这台电脑的另一个浏览器或无痕窗口验证。不能作为跨设备局域网通过证据。':'在另一台设备打开加入地址并输入对应席位的一次性邀请码。'}已入席包含暂时断线的设备，可通过原浏览器重连。</Tip>
    <div className="row wrap"><Export/>{snap.Host?<button className="warn" onClick={()=>run({Op:'endLAN'})}>结束联机会话</button>:<button onClick={()=>leave()}><LogOut/>退出席位</button>}</div>
   </>:<>
    <Tip>只在可信局域网开启。使用机内私有网卡与明文 HTTP，适用于互通的家庭或测试网络。两台设备需要允许本机端口通讯。主机密钥和模型设置不会分享。</Tip>
-   {snap.Host&&(g.Mode==='network'?<button disabled={working} className="primary" onClick={()=>run({Op:'startLAN'})}><Wifi/>开启局域网联机</button>:<button className="primary" onClick={()=>setCreate(true)}><Plus/>新建联机世界</button>)}
+   {snap.Host&&(g.Mode==='network'?<><button disabled={working} className="primary" onClick={()=>run({Op:'startLAN'})}><Wifi/>开启局域网联机</button>
+     <details className="well"><summary>只有一台电脑</summary><Tip>单独的临时回环入口。使用另一个浏览器或无痕窗口扮演来宾，不会开放给局域网内其他设备。</Tip>
+     <button disabled={working} onClick={()=>run({Op:'startLAN',Mode:'loopback'})}>开启同机双端预检</button></details></>:<button className="primary" onClick={()=>setCreate(true)}><Plus/>新建联机世界</button>)}
    <button onClick={()=>open('worlds')}>打开已有联机存档</button>
   </>}
   <hr/><Field label="作为客户端加入另一台主机"><div className="row"><input type="url" className="flex" placeholder="Host 提供的局域网地址" value={address} onChange={e=>setAddress(e.target.value)}/><button onClick={join}>前往加入</button></div></Field>
