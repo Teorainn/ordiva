@@ -1,5 +1,6 @@
 import {useState} from 'react'
-import {Boxes,Check,CornerDownRight,FlaskConical,Layers,MapPin,Play,Plus,Scan,ShieldCheck,Truck,Waypoints,Wrench} from 'lucide-react'
+import PricePreview from './PricePreview'
+import {Boxes,Check,CornerDownRight,FlaskConical,Layers,MapPin,Play,Plus,Scan,ShieldCheck,Truck,Waypoints,Wrench} from './icons'
 import {Field,NumberField,Pair,Switch,Tip,usePlay} from './context'
 import type {Card,Entity,Game,Pos,Result} from './types'
 import {xy,tileValues,owned,at,dist,idx,eq,roomId,stock,credits,unitsLabel,explain,hasFamily,upper,posKey,keyPos} from './types'
@@ -99,6 +100,7 @@ function Resources(){
    </div>
    <Feedback value={result}/>
    <button disabled={working} className="primary" onClick={async()=>report(await run({Op:'craft',Actor:base,Name:r.Name}))}><Wrench/>执行配方 · {r.Name}</button></>:<Tip>还没有可用配方。可提交原料与配方定义。</Tip>}
+  <PricePreview/>
   <div className="row wrap"><button onClick={()=>open('variables')}><FlaskConical/>新资源与配方</button><button onClick={()=>open('production')}><Boxes/>返回生产台</button></div>
  </div>
 }

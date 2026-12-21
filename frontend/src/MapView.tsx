@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef,useLayoutEffect} from 'react'
 import type {PointerEvent} from 'react'
-import {Grid2X2,Map as MapIcon,Layers3,ChevronDown,Check,Plus,Minus,LocateFixed,Eye,EyeOff,Clock3,Pause,Play,StepForward,Globe2,X,Diamond,Hexagon,Boxes,Waypoints,Focus} from 'lucide-react'
+import {Grid2X2,Map as MapIcon,Layers3,ChevronDown,Check,Plus,Minus,LocateFixed,Eye,EyeOff,Clock3,Pause,Play,StepForward,Globe2,X,Diamond,Hexagon,Boxes,Waypoints,Focus} from './icons'
 import {IconButton,usePlay} from './context'
 import {at,idx,inside,roomId,origin,tileValues,xy,pad,eq,dist} from './types'
 import type {Pos} from './types'

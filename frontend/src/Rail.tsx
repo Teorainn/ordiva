@@ -1,4 +1,4 @@
-import {ArrowRight,ArrowLeft,Check,Play,Pause,RotateCcw,Boxes,CircuitBoard,Anvil,Route,ChevronRight,ShieldCheck,Crosshair,Diamond,MapPin,Layers,ScrollText,BookOpen,SlidersHorizontal,Truck,Target,Globe2,ListTree,ChevronDown,MousePointer2,Factory} from 'lucide-react'
+import {ArrowRight,ArrowLeft,Check,Play,Pause,RotateCcw,Boxes,CircuitBoard,Anvil,Route,ChevronRight,ShieldCheck,Crosshair,Diamond,MapPin,Layers,ScrollText,BookOpen,SlidersHorizontal,Truck,Target,Globe2,ListTree,ChevronDown,MousePointer2,Factory} from './icons'
 import {IconButton,Pair,Tip,usePlay,XY,labelScope} from './context'
 import type {Panel} from './context'
 import type {Entity} from './types'

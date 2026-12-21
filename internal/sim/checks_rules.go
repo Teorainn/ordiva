@@ -197,7 +197,7 @@ func init() {
 	cases[60] = func(p *probe) {
 		w := p.start(Spec{Mode: "practice"})
 		h := w.Core(0)
-		for _, test := range [][6]int{{150, 1, 2, 2, 1, 1}, {150, 100, 2, 3, 1, 0}, {1000, 1, 10, 11, 10, 9}, {300, 1, 3, 4, 3, 2}} {
+		for _, test := range [][6]int{{150, 1, 2, 2, 1, 1}, {150, 60, 2, 3, 1, 0}, {150, 100, 2, 3, 1, 0}, {1000, 1, 10, 11, 10, 9}, {300, 1, 3, 4, 3, 2}} {
 			a, b, c, d := Price(test[0], test[1])
 			p.require(slices.Equal([]int{a, b, c, d}, test[2:]), "价格 %d 分，损耗 %d 分 · 理论进出 %d / %d，严格进出 %d / %d", test[0], test[1], a, c, b, d)
 		}

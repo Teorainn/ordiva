@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {X,ArrowRight,MapPin,Download,Check,CircleHelp,Play,ShieldCheck,ArrowLeft,Copy} from 'lucide-react'
+import {X,ArrowRight,MapPin,Download,Check,CircleHelp,Play,ShieldCheck,ArrowLeft,Copy} from './icons'
 import {usePlay,IconButton,Pair,Tip,Field} from './context'
 import type {Panel} from './context'
 import {api,saveFile,evidence} from './net'

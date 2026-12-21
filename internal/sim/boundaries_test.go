@@ -107,3 +107,31 @@ func TestBlockedDeliveryWakesWithoutDuplicateCharges(t *testing.T) {
 		t.Fatal("didn't resume exact order")
 	}
 }
+
+func TestNewWorldParametersNeverLeak(t *testing.T) {
+	a, err := New("exp", Spec{Mode: "practice", Initial: 500, Fee: 2, Amount: 25, Period: 7, Upkeep: 3, MaintainEvery: 14, GrantEvery: 35, Grant: 11, GenFee: 5, LoadFee: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := a.produce(Intent{Player: "p1", Cmd: Command{Op: "produce", Actor: "h1", Kind: "courier", At: Pos{7, 6}, Amount: 18}})
+	if !res.OK || res.Cost != 2 || res.Quota != 6 || a.Core(0).Bag[Money] != 420 {
+		t.Fatal(res)
+	}
+	a.Advance(6, true)
+	if a.Units["u1"].Bag[Money] != 6 || a.Core(0).Bag[Money] != 470 {
+		t.Fatal("custom fee ignored")
+	}
+	a.Advance(14, true)
+	if a.Config.GrantEvery != 35 || a.Config.GenFee != 5 || a.Config.Grant != 11 || a.Units["world"].Bag[Money] != 897 {
+		t.Fatal(a.Config)
+	}
+	other := fixture(t, "tutorial")
+	if other.Config != Defaults() {
+		t.Fatal("experiment leaked")
+	}
+	for _, spec := range []Spec{{Mode: "lab", Fee: 6}, {Mode: "lab", Amount: 1, Upkeep: 50}, {Mode: "tutorial", LoadFee: 11}, {Mode: "network", GrantEvery: -1}} {
+		if _, err := New("bad", spec); err == nil {
+			t.Fatal("invalid parameters", spec)
+		}
+	}
+}

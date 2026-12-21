@@ -167,6 +167,8 @@ class Client:
         assert "#host=" not in self.page.url
         if self.button("关闭提示").count():
             self.click("关闭提示")
+        # Wait for the next application repaint after a camera/scale change.
+        self.page.wait_for_timeout(180)
         self.page.screenshot(path=OUTPUT / (name + ".png"), animations="disabled")
 
     def save_export(self, name, btn="导出记录"):

@@ -1,11 +1,12 @@
 import {useState} from 'react'
-import {Eye,FolderClock,Code2,ClipboardCheck,FlaskConical,Download,Play,ChevronRight,Database,RotateCw,ShieldCheck,Plus,BookOpen} from 'lucide-react'
+import {Eye,FolderClock,Code2,ClipboardCheck,FlaskConical,Download,Play,ChevronRight,Database,RotateCw,ShieldCheck,Plus,BookOpen} from './icons'
 import {api,saveFile} from './net'
 import {usePlay,Pair,Tip,NumberField,Field,Switch,labelScope} from './context'
 import {owned,credits,xy,unitsLabel,explain,stock} from './types'
 import type {Check,Clause,Variable,Card,Result,Recipe,Stock} from './types'
 import {Export} from './Dialogs'
 import {Feedback} from './Workshop'
+import {AmountField} from './PricePreview'
 import {Worlds} from './Management'
 
 function TestCenter(){
@@ -101,7 +102,7 @@ function Variables(){
     <NumberField label="下界" value={v.Min} min={-1000000} set={Min=>patch({Min})}/><NumberField label="上界" value={v.Max} set={Max=>patch({Max})}/>
     <Switch label="包含下界" value={v.IncludeMin} set={IncludeMin=>patch({IncludeMin})}/><Switch label="包含上界" value={v.IncludeMax} set={IncludeMax=>patch({IncludeMax})}/>
     <NumberField label="默认值" value={v.Default} set={Default=>patch({Default})}/>
-    {v.Scope==='stock'&&<NumberField label="登记单价（credit）" value={v.Cents/100} set={n=>patch({Cents:Math.round(n*100)})} step={.01}/>}
+    {v.Scope==='stock'&&<AmountField label="登记单价（credit）" cents={v.Cents} set={Cents=>patch({Cents})}/>}
     {['cell','global'].includes(v.Scope)&&<Switch label="定时线性自增" value={!!v.Evolution} set={on=>patch({Evolution:on?{Mode:'linear',Delta:1,Start:0,Period:1,Limit:v.Max-(v.IncludeMax?0:1)}:null})}/>}
     {v.Evolution&&<><NumberField label="周期" min={1} value={v.Evolution.Period} set={Period=>patch({Evolution:{...v.Evolution!,Period}})}/><NumberField label="周期增量" value={v.Evolution.Delta} set={Delta=>patch({Evolution:{...v.Evolution!,Delta}})}/></>}
    </div>
@@ -115,7 +116,7 @@ function Variables(){
    {stocks.map(s=><div className="row recipe-input" key={s.Name}><div className="flex"><h4>{s.Name}</h4><small>单价 {credits(s.Cents)}</small></div>
     <NumberField label="投入" value={draft.In[s.Name]||0} set={n=>changeRecipe('In',s.Name,n)}/>
     <NumberField label="产出" value={draft.Out[s.Name]||0} set={n=>changeRecipe('Out',s.Name,n)}/></div>)}
-   <NumberField label="最低损耗（credit）" value={draft.Loss/100} min={.01} step={.01} set={n=>update({...draft,Loss:Math.round(n*100)})}/>
+   <AmountField label="最低损耗（credit）" cents={draft.Loss} set={Loss=>update({...draft,Loss})}/>
    <div className="well"><Pair label="输入">{stock(draft.In)}</Pair><Pair label="全部产物">{stock(draft.Out)}</Pair><Pair label="估值变化">{credits(cost(draft.In))} → {credits(cost(draft.Out))}</Pair>
     <Pair label="净损耗">{credits(cost(draft.In)-cost(draft.Out))}</Pair></div>
    <button className="primary" onClick={async()=>report(await run({Op:'registerRecipe',Actor:home?.ID,Recipe:draft}))}>校验并注册配方</button>

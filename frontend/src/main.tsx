@@ -1,6 +1,6 @@
 import {useState,useEffect,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ChevronDown,Box,Settings2,Layers2,AlertTriangle,Check,RotateCw,WifiOff,Signal,FlaskConical,Menu,Bookmark,Network,Diamond,Boxes,X,ArrowRight,ArrowUpRight} from 'lucide-react'
+import {ChevronDown,Box,Settings2,Layers2,AlertTriangle,Check,RotateCw,WifiOff,Signal,FlaskConical,Menu,Bookmark,Network,Diamond,Boxes,X,ArrowRight,ArrowUpRight} from './icons'
 import {useServer} from './net'
 import type {Panel,Play,Selection} from './context'
 import {GameContext,IconButton} from './context'

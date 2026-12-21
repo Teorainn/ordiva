@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {BookOpen,Gamepad2,HardDrive,Network,Play,Plus,Power,Save,Users,FlaskConical,Wifi,LogOut,Globe2} from 'lucide-react'
+import {BookOpen,Gamepad2,HardDrive,Network,Play,Plus,Power,Save,Users,FlaskConical,Wifi,LogOut,Globe2} from './icons'
 import {usePlay,Field,NumberField,Pair,Switch,Tip} from './context'
 import {modes} from './types'
 import type {Spec} from './types'
@@ -15,7 +15,7 @@ const choices=[
 export function Worlds({preferred}:{preferred?:string}){
  const {snap,g,run,open,working}=usePlay()
  const [mode,setMode]=useState(preferred||'saves')
- const [spec,setSpec]=useState<Spec>({Mode:'',Seed:731,Name:'',Players:3,Initial:0,Cap:1000,Period:12,TickMS:1000,Blank:false,Extra:true,Scenario:''})
+ const [spec,setSpec]=useState<Spec>({Mode:'',Seed:731,Name:'',Players:3,Initial:0,Cap:1000,Period:12,TickMS:1000,Fee:1,Upkeep:1,MaintainEvery:12,GrantEvery:30,Grant:8,GenFee:3,LoadFee:2,Amount:100,Blank:false,Extra:true,Scenario:''})
  const [crossing,setCrossing]=useState(false)
  const patch=(data:Partial<Spec>)=>setSpec(s=>({...s,...data}))
  const single=mode==='tutorial'||mode==='practice'
@@ -49,12 +49,21 @@ export function Worlds({preferred}:{preferred?:string}){
     </>}
    </div>
    {mode==='network'&&<div className="well"><Switch label="附加双人争格演练" value={crossing} set={setCrossing}/>
-    {crossing&&<Tip>第 1、2 席各从生产点支付 102 credit 和 10 额度。先锋机用 5 步抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。</Tip>}</div>}
+    {crossing&&<Tip>第 1、2 席各从生产点支付 {101+spec.Fee} credit 和 {5*spec.LoadFee} 额度。先锋机用 5 步抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。</Tip>}</div>}
    <details className="well"><summary>试验参数</summary>
     <div className="cols"><NumberField label="初始 credit（0 使用预设）" value={spec.Initial} set={Initial=>patch({Initial})}/>
      <NumberField label="整数库存上界（不含）" value={spec.Cap} set={Cap=>patch({Cap})} min={128}/>
      <NumberField label="发行周期（步）" value={spec.Period} set={Period=>patch({Period})} min={2}/>
-     <NumberField label="每步毫秒" value={spec.TickMS} set={TickMS=>patch({TickMS})} min={200} max={10000}/></div>
+     <NumberField label="每期最多发行" value={spec.Amount} set={Amount=>patch({Amount})} min={1}/>
+     <NumberField label="每步毫秒" value={spec.TickMS} set={TickMS=>patch({TickMS})} min={200} max={10000}/>
+     <NumberField label="每次行动费" value={spec.Fee} set={Fee=>patch({Fee})} min={1} max={5}/>
+     <NumberField label="防御维护周期（步）" value={spec.MaintainEvery} set={MaintainEvery=>patch({MaintainEvery})} min={1} max={10000}/>
+     <NumberField label="每期维护费" value={spec.Upkeep} set={Upkeep=>patch({Upkeep})} min={1} max={50}/>
+     <NumberField label="补发额度周期（步）" value={spec.GrantEvery} set={GrantEvery=>patch({GrantEvery})} min={1} max={10000}/>
+     <NumberField label="每期补发额度" value={spec.Grant} set={Grant=>patch({Grant})} min={1} max={80}/>
+     <NumberField label="单次生成额度" value={spec.GenFee} set={GenFee=>patch({GenFee})} min={1} max={80}/>
+     <NumberField label="每张装载额度" value={spec.LoadFee} set={LoadFee=>patch({LoadFee})} min={1} max={80}/></div>
+     <Tip>建局后固定。高费率需要更多启动资金，预设教程请先用默认值。新档不会影响已存在的世界。</Tip>
    </details>
    <button className="primary" onClick={create} disabled={working}><Play/>{mode==='tutorial'?'新建单房间演练':mode==='practice'?'新建独立练习':'创建'+modes[mode]}</button>
   </>}

@@ -6,7 +6,7 @@ export type Player = {ID:string,Name:string,Quota:number,Spent:number,Generated:
 export type Room = {ID:number,Mine:boolean,Core:string,Policy:string,Known:number,Units:number,Last?:number,Next?:number,Sources?:string[]}
 export type Clause = {Op:string,Field?:string,N?:number,Args?:Clause[]}
 export type Card = {ID:string,Name:string,Desc:string,Scope:string,Do:string,Source:string,Owner:string,Family:string,Version:number,When:Clause,Uses?:string[],Amount:number}
-export type Spec = {Name:string,Mode:string,Scenario:string,Seed:number,Players:number,Cap:number,Initial:number,Period:number,TickMS:number,Blank:boolean,Extra:boolean}
+export type Spec = {Name:string,Mode:string,Scenario:string,Seed:number,Players:number,Cap:number,Initial:number,Period:number,TickMS:number,Blank:boolean,Extra:boolean,Fee:number,Upkeep:number,MaintainEvery:number,GrantEvery:number,Grant:number,GenFee:number,LoadFee:number,Amount:number}
 export type Plan = {Kind:string,Name:string,BOM:Stock,Value:number,Fuel:number,HP:number,Cards:string[]}
 export type Entity = {
  ID:string,Name:string,Kind:string,Level:string,Owner:string,Home:string,At:Pos,Source:Pos,Destination:Pos,Bag:Stock|null,Cards:string[]|null,

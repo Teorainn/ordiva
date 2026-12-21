@@ -4,6 +4,23 @@ import re
 from gui_support import Client, expect, host, suite
 
 
+def price_limits(c):
+    c.click("制造")
+    c.dialog.get_by_text("估值试算 · 生产与回收", exact=True).click()
+    details = c.dialog.locator("details").filter(has_text="理论单价")
+    expect(details).to_contain_text("2 / 1")
+    expect(details).to_contain_text("3 / 0")
+    c.field("试算件数").fill("2")
+    expect(details).to_contain_text("4 / 2")
+    expect(details).to_contain_text("6 / 0")
+    c.field("每次额外损耗").fill("0.01")
+    c.field("理论单价").fill("10")
+    expect(details).to_contain_text("21 / 19")
+    expect(details).to_contain_text("22 / 18")
+    c.close_dialog()
+    print("Integer and fractional batch, split and salvage price preview passed")
+
+
 def layers(c):
     for scene, quantities, expected in [
         ("layers", [(3, True)], [15, 2]), ("capacity", [(400, False), (300, False), (299, True)], [999, 101])
@@ -131,7 +148,7 @@ def visibility(c):
 if __name__ == "__main__":
     with suite() as (browser, directory), host(directory) as (app, launcher):
         client = Client(browser, launcher.read_text()).startup()
-        for case in (layers, registry, visibility):
+        for case in (price_limits, layers, registry, visibility):
             case(client)
         client.end(app)
         client.finish()

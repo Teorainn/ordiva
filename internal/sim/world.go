@@ -44,6 +44,32 @@ func New(id string, s Spec) (*World, error) {
 	}
 	s.Players = n
 	cfg := Defaults()
+	for _, param := range []struct {
+		value int
+		dst   *int
+		limit int
+		name  string
+	}{
+		{s.Fee, &cfg.Fee, 5, "行动费"},
+		{s.Upkeep, &cfg.Upkeep, 50, "每期维护费"},
+		{s.MaintainEvery, &cfg.MaintainEvery, 10000, "维护周期"},
+		{s.GrantEvery, &cfg.GrantEvery, 10000, "额度补给周期"},
+		{s.Grant, &cfg.Grant, cfg.QuotaMax, "每期补给额度"},
+		{s.GenFee, &cfg.GenFee, cfg.QuotaMax, "生成费"},
+		{s.LoadFee, &cfg.LoadFee, cfg.QuotaMax, "单卡装载费"},
+		{s.Amount, &cfg.Amount, 1000000, "每期发行量"},
+	} {
+		if param.value == 0 {
+			continue
+		}
+		if param.value < 1 || param.value > param.limit {
+			return nil, fmt.Errorf("%s应为 1 至 %d 的整数", param.name, param.limit)
+		}
+		*param.dst = param.value
+	}
+	if cfg.Amount < cfg.Upkeep {
+		return nil, errors.New("中枢每期发行上限不足以支付防守维护费")
+	}
 	if s.Cap != 0 {
 		if s.Cap < 128 || s.Cap > 1000000 {
 			return nil, errors.New("库存上界应为 128 到 1000000")
