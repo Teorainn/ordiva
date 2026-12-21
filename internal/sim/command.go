@@ -58,6 +58,25 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			u.Hold = false
 			u.Order = &Command{Op: "invade", Target: w.Core(0).ID, At: w.Core(0).At}
 			return Yes("已启动本房攻防训练，训练机正在接近本体")
+		case "trial":
+			if c.Draft == nil || !w.Units[c.Actor].Owns(player) || !w.Units[c.Actor].Active() {
+				return No("请选择兼容的本方实体")
+			}
+			trial := w.Clone()
+			draft := *c.Draft
+			draft.Source = "试验"
+			p := trial.publish(Intent{Player: player, Cmd: c}, draft, false)
+			if !p.OK {
+				return p
+			}
+			entity := trial.Units[c.Actor]
+			cards := replaceCards(trial, entity.Cards, []string{p.Card})
+			if _, err := trial.loadCost(player, entity.Level, entity.Kind, cards); err != nil {
+				return No(err.Error())
+			}
+			entity.Cards = cards
+			trial.Advance(trial.Tick+8, false)
+			return Yes(fmt.Sprintf("隔离试跑 8 步 · %s %s · 余额 %d · %s", entity.Name, entity.At, entity.Bag[Money], entity.Why))
 		case "publish":
 			if c.Draft == nil {
 				return No("缺少预设")

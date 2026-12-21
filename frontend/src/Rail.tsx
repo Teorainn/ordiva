@@ -1,0 +1,135 @@
+import {ArrowRight,ArrowLeft,Check,Play,Pause,RotateCcw,Boxes,CircuitBoard,Anvil,Route,ChevronRight,ShieldCheck,Crosshair,Diamond,MapPin,Layers,ScrollText,BookOpen,SlidersHorizontal,Truck,Target,Globe2,ListTree,ChevronDown,MousePointer2,Factory} from 'lucide-react'
+import {IconButton,Pair,Tip,usePlay,XY,labelScope} from './context'
+import type {Panel} from './context'
+import type {Entity} from './types'
+import {eq,idx,owned,pad,tileValues,upper} from './types'
+
+export const lessons:{title:string,body:string,action:string,panel:Panel}[]=[
+ {title:'完成首次交付',body:'启动默认策略。采运机会前往金色的负熵点，采集 credit 并送回生产点。',action:'运行默认策略',panel:''},
+ {title:'生产预设单位',body:'打开生产台，检查配方、启动资金和出生格。推荐先用预设采运机。',action:'选择预设机型',panel:'production'},
+ {title:'组装新策略',body:'在生产台自选策略卡，组合一台新单位。给生产点装载「保留再生产」后，还能让它自己生产。',action:'自由组装',panel:'production'},
+ {title:'创建一张回运卡',body:'选择采运机，用模拟模型描述回运条件，校验后装载。已装好的卡不会再次请求模型。',action:'模拟生成与装载',panel:'cards'},
+ {title:'打通受阻路线',body:'先造工程机或全能机，选中它后指定岩石。每次破障都会扣费，耐久归零时恢复通行和视线。',action:'下达破障指令',panel:'send'},
+ {title:'建造与交接',body:'在不同空格建造墙、塔与 credit 库。移动单位抵达相邻位置后，才可存取和补给。',action:'建造固定设施',panel:'production'},
+ {title:'制造与再加工',body:'制造木材、石材，再将两份木材加工成一份木板。打开地图图层核对库存位置。',action:'查看资源与配方',panel:'resources'},
+ {title:'封锁与放行',body:'封锁生产点的外部写入，观察运输员停在哪里。只放行它的交付。布防后再发起投放训练。',action:'配置本体防御',panel:'defense'},
+ {title:'独立完成两轮',body:'进入独立练习，亲手生产、选卡和派遣。完成两次交付后，用本地收入生产下一台单位。',action:'新建独立练习',panel:'worlds'}
+]
+function Coach(){
+ const {g,snap,run,guide,lesson,open,working,select,setInspect}=usePlay()
+ const l=lessons[guide]||lessons[0]
+ const me=owned(g),first=me.find(u=>u.Kind==='courier'),trips=me.reduce((a,u)=>a+u.Trips,0)
+ const done=trips>0
+ const state=[!!first&&(first.Cargo>0||done),done||!!first?.Returning&&first.At.X===7,done]
+ const advance=()=>lesson(Math.min(8,guide+1))
+ const runLesson=()=>{
+  if(guide===0){
+   if(done){advance();return}
+   if(!first){open('production');return}
+   void run({Op:snap.Running?'pause':'play'})
+  }else if(guide===3&&first){select(first.At,first.ID,false);open(l.panel)}
+  else if(guide===8&&g.Mode==='practice'){open('production')}
+  else open(l.panel)
+ }
+ const reset=async()=>{const r=await run({Op:'reset'});if(r.OK)setInspect(false)}
+ return <>
+  <section className="coach">
+   <div className="guide-top"><button className="eyebrow" onClick={()=>open('guide')}><BookOpen/> {g.Mode==='practice'?'独立练习':'单房间教程'} <ChevronDown/></button><span className="fraction"><b>{pad(guide+1)}</b> / 09</span></div>
+   <div className="steps">{lessons.map((l,i)=><button aria-label={'第'+(i+1)+'课 '+l.title} onClick={()=>lesson(i)} key={i} className={i===guide?'current':i<guide?'prev':''}/>)}</div>
+   <h1>{l.title}</h1>
+   <p>{l.body}</p>
+   {guide===0&&<div className="checkpoints">{['采集','返回','交付'].map((name,i)=><div className={state[i]?'done':i===state.indexOf(false)?'next':''} key={i}>
+    <i>{state[i]?<Check/>:i+1}</i>{name}</div>)}</div>}
+   {guide===8&&g.Mode==='practice'&&<p>自主交付 {trips} / 2 次 · 当前单位 {me.filter(u=>u.Level==='T2').length}</p>}
+   <div className="row guide-buttons">
+    {guide>0&&<IconButton label="上一步" onClick={()=>lesson(guide-1)}><ArrowLeft/></IconButton>}
+    <button disabled={working} className="primary flex" onClick={runLesson}>
+     {guide===0?!first?<><Factory/>先生产采运机</>:done?<>下一课 · 生产 <ArrowRight/></>:snap.Running?<><Pause fill="currentColor"/>暂停演练</>:<><Play fill="currentColor"/>{g.Tick?'继续策略':'运行默认策略'}</>:guide===8&&g.Mode==='practice'?'生产第一台':l.action}</button>
+    {guide>0&&guide<8?<IconButton label="下一步" onClick={advance}><ArrowRight/></IconButton>:<IconButton label="重开演练并保留旧档" onClick={reset}><RotateCcw/></IconButton>}
+   </div>
+  </section>
+ </>
+}
+function Machine({u}:{u:Entity}){
+ const {g,open,select,run}=usePlay()
+ const me=u.Owner===g.Me.ID
+ return <div className="machine-card">
+  <div className="row machine-name">
+   <div className={'unit-icon '+(me?'':'foe')}>{u.Level==='T3'?<Factory/>:u.Fixed?<Target/>:u.Kind==='courier'?<Truck/>:<Crosshair/>}</div>
+   <div className="flex"><h3>{u.Name}</h3><span className="muted">{u.Level} · {u.Disabled?'已失能':u.Fixed?'固定':u.Hold?'待命':u.Returning?'回运中':'移动单位'}</span></div>
+   <button className="plain small" onClick={()=>select(u.At,u.ID)}><MapPin/><XY p={u.At}/></button>
+  </div>
+  {u.VisibleInfo?<><div className="pair-line">
+    <div><span>{u.Fixed?'本地库存':'随身余额'}</span><b><Diamond/>{u.Bag?.credit??0} <small>credit</small></b></div>
+    {u.Level==='T2'&&!u.Fixed?<div><span>已交付</span><b>{u.Trips} <small>次</small></b></div>:<div><span>耐久</span><b>{u.HP} <small>/ {u.MaxHP}</small></b></div>}
+   </div>
+   {u.Cargo>0&&<Pair label="随身余额中待交货物">{u.Cargo} credit</Pair>}
+   <div className="next-task"><Route/><div><small>下一步</small><strong>{u.Hint}</strong></div></div>
+   {u.Why&&<div className={'reason '+(g.Events.slice().reverse().find(x=>x.Actor===u.ID)?.OK===false?'warn':'')}>{u.Why}</div>}
+   {me&&!u.Disabled&&u.Level!=='T1'&&<div className="row compact-actions">
+    {!u.Fixed&&<button onClick={()=>run({Op:'assign',Actor:u.ID,Mode:u.Hold||u.Order?'auto':'hold'})}>{u.Hold||u.Order?'恢复自动':'原地待命'}</button>}
+    {u.Level==='T3'&&<button onClick={()=>open('defense')}><ShieldCheck/>防御</button>}
+    <button className="flex" onClick={()=>open(u.Level==='T3'?'production':u.Fixed?'cards':'send')}>{u.Level==='T3'?'生产单位':u.Fixed?'装载策略':'调整指令'}<ChevronRight/></button>
+   </div>}
+  </>:<Tip>只能观察外观，库存和规则未获授权。</Tip>}
+ </div>
+}
+function Inspect(){
+ const {g,focus,unit,select,open,setLayer,setInventory}=usePlay()
+ const here=Object.values(g.Units).filter(e=>eq(e.At,focus)),cell=g.Cells[idx(g,focus)]
+ const clock=eq(g.Clock?.At,focus)
+ const vars=tileValues(g,'entity').filter(d=>d.Name!=='核心稳定度'||unit?.Level==='T4')
+ return <section className="inspector">
+  <div className="section-head"><h3><MousePointer2/>小格检查</h3><XY p={focus}/></div>
+  {!cell?<Tip>此格在当前视野以外，无法读取。</Tip>:<>
+  <div className="chips">{here.map(e=><button key={e.ID} className={unit?.ID===e.ID?'selected':''} onClick={()=>select(e.At,e.ID)}>{e.Level} · {e.Name}</button>)}{clock&&<button onClick={()=>open('globals')}>T1 · 时钟</button>}</div>
+  {unit&&<Machine u={unit}/>}
+  {unit?.VisibleInfo&&<>
+   <details open><summary>实体变量与已装卡</summary>
+    {vars.map(d=><Pair key={d.Name} label={d.Name}>{unit.Bag?.[d.Name]??d.Default}</Pair>)}
+    <Pair label="归属">{g.Seats[unit.Owner]||unit.Owner||'世界'}</Pair>
+    <Pair label="内含价值">{unit.Value}</Pair>
+    <Pair label="物理位置">{unit.Fixed?'不可移动':'可移动'}</Pair>
+    {unit.Binding&&<Pair label="绑定">{unit.Binding}</Pair>}
+    <div className="chips">{unit.Cards?.map(k=><button onClick={()=>open('cards')} key={k}>{g.Cards[k]?.Name||'受限策略'} v{g.Cards[k]?.Version||'–'}</button>)}</div>
+   </details>
+  </>}
+  <details open><summary>地面变量</summary>
+   {tileValues(g).map(d=><button className="value-tile" key={d.Name} onClick={()=>{setLayer(d.Name);setInventory(false)}} title={d.Use}>
+    <div><strong>{d.Name}</strong><small>{d.Owner} · {labelScope[d.Scope]} · {d.IncludeMin?'[':'('}{d.Min}, {d.Max}{d.IncludeMax?']':')'} · 默认 {d.Default}</small></div>
+    <span>{d.Type==='bool'?cell[d.Name]?'是':'否':cell[d.Name]??d.Default}</span><Layers/>
+   </button>)}
+   <Tip>实物单格最高 {upper(g.Defs.credit)} credit。地面与随身各自计量。</Tip>
+   <button className="plain" onClick={()=>open('globals')}><Globe2/>{g.Clock?'查看时间引用与全局变量':'时间受限 · 查看全局变量'}</button>
+  </details>
+  </>}
+ </section>
+}
+export default function Rail(){
+ const {g,room,unit,home,inspect,setInspect,open,select}=usePlay()
+ const tutorial=g.Mode==='tutorial'||g.Mode==='practice'
+ const focus=unit||home
+ return <aside className="rail">
+  <div className="rail-scroll">
+   <nav className="rail-nav">
+    <button className={!inspect?'on':''} onClick={()=>setInspect(false)}>{tutorial?<BookOpen/>:<ListTree/>}{tutorial?'引导':'概览'}</button>
+    <button className={inspect?'on':''} onClick={()=>setInspect(true)}><SlidersHorizontal/>检查器</button>
+    <button onClick={()=>open('logs')}><ScrollText/>账本</button>
+   </nav>
+   {!inspect&&tutorial&&<Coach/>}
+   {!inspect&&!tutorial&&<section className="coach"><div className="guide-top"><span className="eyebrow">{g.Me.Name} · {g.Me.ID}</span><span>房间 {pad(room+1)}</span></div><h1>{g.Name}</h1>
+    <p>管理 {g.Rooms.filter(r=>r.Mine).length} 间房。生产点只使用已送达本地的物资。</p>
+    <div className="chips">{owned(g).filter(u=>u.Level==='T3').map(u=><button key={u.ID} onClick={()=>select(u.At,u.ID)}>{u.Name} · {u.Bag?.credit||0}</button>)}</div>
+    <button className="primary full" onClick={()=>open('entities')}><Boxes/>查看我的单位</button>
+   </section>}
+   {!inspect&&focus&&<section className="actor"><div className="section-head"><span className="eyebrow">当前选中</span><button className="link" onClick={()=>setInspect(true)}>查看详情 <ArrowRight/></button></div><Machine u={focus}/></section>}
+   {inspect&&<Inspect/>}
+  </div>
+  <nav className="dock">
+   <button onClick={()=>open('production')}><Factory/>生产</button>
+   <button onClick={()=>open('cards')}><CircuitBoard/>策略</button>
+   <button onClick={()=>open('resources')}><Anvil/>制造</button>
+   <button onClick={()=>open('defense')}><ShieldCheck/>防御</button>
+  </nav>
+ </aside>
+}

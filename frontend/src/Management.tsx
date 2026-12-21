@@ -1,0 +1,106 @@
+import {useState} from 'react'
+import {BookOpen,Gamepad2,HardDrive,Network,Play,Plus,Power,Save,Users,FlaskConical,Wifi,LogOut,Globe2} from 'lucide-react'
+import {usePlay,Field,NumberField,Pair,Switch,Tip} from './context'
+import {modes} from './types'
+import type {Spec} from './types'
+import {Clipboard,Export} from './Dialogs'
+const choices=[
+ {mode:'tutorial',Icon:BookOpen,text:'一间房、一条采运路线，跟随引导体验。'},
+ {mode:'practice',Icon:Gamepad2,text:'单房空白练习，自己生产第一台采运机。'},
+ {mode:'live',Icon:Globe2,text:'持续运行。自己组合策略，无教学配给继承。'},
+ {mode:'bots',Icon:Users,text:'模拟玩家各自采运、生产、接敌。可以暂停。'},
+ {mode:'network',Icon:Network,text:'创建持续世界，再为每个席位分发邀请码。'},
+ {mode:'lab',Icon:FlaskConical,text:'与正式存档隔离，可复制、对照或回放。'}
+]
+export function Worlds({preferred}:{preferred?:string}){
+ const {snap,g,run,open,working}=usePlay()
+ const [mode,setMode]=useState(preferred||'saves')
+ const [spec,setSpec]=useState<Spec>({Mode:'',Seed:731,Name:'',Players:3,Initial:0,Cap:1000,Period:12,TickMS:1000,Blank:false,Extra:true,Scenario:''})
+ const patch=(data:Partial<Spec>)=>setSpec(s=>({...s,...data}))
+ const single=mode==='tutorial'||mode==='practice'
+ const create=async()=>{
+  const setup:Spec={...spec,Mode:mode,Players:single?1:spec.Players,Extra:!single&&spec.Extra,Blank:mode==='lab'&&spec.Blank,Scenario:mode==='lab'?spec.Scenario:''}
+  const result=await run({Op:'create'},{Spec:setup})
+  if(result.OK)open('')
+ }
+ return <div className="stack">
+  <div className="seg"><button className={mode==='saves'?'selected':''} onClick={()=>setMode('saves')}><HardDrive/>存档</button>
+   <button className={mode!=='saves'?'selected':''} onClick={()=>setMode(preferred||'tutorial')}><Plus/>新建世界</button></div>
+  {mode==='saves'?<>
+   <div className="row wrap"><button className="primary" onClick={()=>run({Op:'save'})}><Save/>保存当前进度</button>
+    {g.Sandbox&&g.Tick!==undefined&&<button onClick={()=>run({Op:'copy'})}>复制试验存档</button>}</div>
+   <Tip>每次结算自动保存。后台会继续推进运行中的世界。复现和重置会创建一份独立存档。</Tip>
+   {snap.Worlds?.map(s=><button key={s.ID} className={'list-choice '+(s.ID===g.ID?'selected':'')} onClick={async()=>{if(s.ID!==g.ID)await run({Op:'open',Target:s.ID});open('')}}>
+    <div className="flex"><h3>{s.Name}</h3><p>{modes[s.Mode]} · {s.Running?'运行中':'暂停'} · {new Date(s.Updated).toLocaleString('zh-CN')}</p><small>{s.ID}</small></div>
+    {s.ID===g.ID?'当前世界':'打开'}</button>)}
+   {g.Sandbox&&g.Tick!==undefined&&!!snap.Marks?.length&&<details className="well"><summary>选择复现点 · 复制为暂停存档</summary>
+    <div className="chips">{snap.Marks.map(m=><button key={m.Seq+'_'+m.Tick} onClick={()=>run({Op:'restore'},{Mark:m})}>t{m.Tick} · #{m.Seq}</button>)}</div></details>}
+  </>:<>
+   <div className="cols">{choices.map(({mode:key,text,Icon})=><button key={key} className={'list-choice '+(key===mode?'selected':'')} onClick={()=>setMode(key)}><Icon/><div className="flex"><h4>{modes[key]}</h4><p>{text}</p></div></button>)}</div>
+   <div className="cols">
+    <Field label="世界名称"><input placeholder="留空自动命名" maxLength={30} value={spec.Name} onChange={e=>patch({Name:e.target.value})}/></Field>
+    <NumberField label="地图种子" value={spec.Seed} set={Seed=>patch({Seed})} min={1} max={2147483647}/>
+    {!single&&<><NumberField label="玩家人数" value={spec.Players} min={2} max={6} set={Players=>patch({Players})}/>
+     <Switch label="首名玩家多管一间房" value={spec.Extra} set={Extra=>patch({Extra})}/></>}
+    {mode==='lab'&&<>
+     <Field label="隔离场景"><select value={spec.Scenario} onChange={e=>patch({Scenario:e.target.value})}><option value="">自由场景</option><option value="capacity">独立库存上限</option><option value="breach">T3 本体攻入</option><option value="root">T4 隔离撤防</option><option value="duel">等距跨界对战</option><option value="race">同步争格</option></select></Field>
+     <Switch label="空白资源注册表" value={spec.Blank} set={Blank=>patch({Blank})}/>
+    </>}
+   </div>
+   <details className="well"><summary>试验参数</summary>
+    <div className="cols"><NumberField label="初始 credit（0 使用预设）" value={spec.Initial} set={Initial=>patch({Initial})}/>
+     <NumberField label="整数库存上界（不含）" value={spec.Cap} set={Cap=>patch({Cap})} min={128}/>
+     <NumberField label="发行周期（步）" value={spec.Period} set={Period=>patch({Period})} min={2}/>
+     <NumberField label="每步毫秒" value={spec.TickMS} set={TickMS=>patch({TickMS})} min={200} max={10000}/></div>
+   </details>
+   <button className="primary" onClick={create} disabled={working}><Play/>{mode==='tutorial'?'新建单房间演练':mode==='practice'?'新建独立练习':'创建'+modes[mode]}</button>
+  </>}
+ </div>
+}
+function NetworkPanel(){
+ const {snap,g,run,open,leave,working}=usePlay()
+ const [creating,setCreate]=useState(false),[address,setAddress]=useState('')
+ const lobby=snap.Lobby
+ const join=()=>{
+  try{
+   const u=new URL(address)
+   if(u.protocol!=='http:'||!u.port||u.username||u.password||!/^((192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(u.hostname))throw Error('private')
+   window.open(u.origin,'_blank','noopener,noreferrer')
+  }catch{alert('请输入 Host 提供的完整局域网地址，例如 http://192.168.1.8:32100')}
+ }
+ if(creating)return <Worlds preferred="network"/>
+ return <div className="stack">
+  <div className="well"><h3 className="row"><Wifi/>{lobby?'已连接 · '+lobby.ID:'仅在本机运行'}</h3>
+   <Pair label="世界标识">{g.ID}</Pair><Pair label="当前身份">{g.Me.Name} · {g.Me.ID}</Pair>
+   <Pair label="会话 / 设备">{snap.Session} / {snap.Device}</Pair><Pair label="规则">{g.RuleVersion} · {g.DSLVersion}</Pair>
+  </div>
+  {lobby?<><div className="row wrap"><b>加入地址</b><code className="flex">{lobby.Address}</code><Clipboard value={lobby.Address}/></div>
+   {Object.entries(g.Seats).map(([id,name])=><div className="well row wrap" key={id}><strong>{name}</strong><span className="muted">{id}</span>
+    <span className="flex">{id==='p1'?'主机':lobby.Occupied[id]?'已入席':'等待加入'}</span>
+    {lobby.Codes?.[id]&&<><code>{lobby.Codes[id]}</code><Clipboard value={lobby.Codes[id]}/></>}
+    {snap.Host&&id!=='p1'&&<button onClick={()=>{if(!lobby.Occupied[id]||confirm('旧连接将失效，确认重发邀请码？'))void run({Op:'renewLAN',Target:id})}}>重发</button>}</div>)}
+   <Tip>在另一台设备打开加入地址并输入对应席位的一次性邀请码。已入席包含暂时断线的设备，可通过原浏览器重连。</Tip>
+   <div className="row wrap"><Export/>{snap.Host?<button className="warn" onClick={()=>run({Op:'endLAN'})}>结束联机会话</button>:<button onClick={()=>leave()}><LogOut/>退出席位</button>}</div>
+  </>:<>
+   <Tip>只在可信局域网开启。使用机内私有网卡与明文 HTTP，适用于互通的家庭或测试网络。两台设备需要允许本机端口通讯。主机密钥和模型设置不会分享。</Tip>
+   {snap.Host&&(g.Mode==='network'?<button disabled={working} className="primary" onClick={()=>run({Op:'startLAN'})}><Wifi/>开启局域网联机</button>:<button className="primary" onClick={()=>setCreate(true)}><Plus/>新建联机世界</button>)}
+   <button onClick={()=>open('worlds')}>打开已有联机存档</button>
+  </>}
+  <hr/><Field label="作为客户端加入另一台主机"><div className="row"><input type="url" className="flex" placeholder="Host 提供的局域网地址" value={address} onChange={e=>setAddress(e.target.value)}/><button onClick={join}>前往加入</button></div></Field>
+ </div>
+}
+export default function Management(){
+ const {panel,g,snap,open,leave}=usePlay()
+ if(panel==='worlds')return snap.Host?<Worlds/>:<NetworkPanel/>
+ if(panel==='network')return <NetworkPanel/>
+ return <div className="stack">
+  <div className="well"><h3>Ordiva · 群岛</h3>
+   <Pair label="世界">{g.Name}</Pair><Pair label="世界标识">{g.ID}</Pair><Pair label="规则与策略版本">{g.RuleVersion} / {g.DSLVersion}</Pair>
+   <Pair label="模拟模型">本地 · 无 API 费用</Pair><Pair label="真实模型">按本版约定关闭</Pair>
+   <Pair label="自动保存">每次结算 · SQLite</Pair></div>
+  <div className="row wrap"><button onClick={()=>open('globals')}>全局变量</button>{snap.Host&&<button onClick={()=>open('worlds')}>管理存档</button>}<Export/></div>
+  <Tip>拖动平移，滚轮缩放，点选单位或空格检查。方向键选择相邻格，回车查看。演练中按空格运行或暂停。Esc 返回。关闭标签页不会停止 Host。</Tip>
+  {snap.Host?<><Tip>完全退出会关闭本机服务和联机。再次双击启动器时，运行中的世界按离线时长补算。</Tip>
+   <button className="warn" onClick={()=>{if(confirm('保存并关闭本机 Host？所有联机会话将结束。'))leave(true)}}><Power/>保存并退出 Host</button></>:<button onClick={()=>leave()}><LogOut/>退出世界</button>}
+ </div>
+}
