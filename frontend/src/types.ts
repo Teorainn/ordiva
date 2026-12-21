@@ -21,6 +21,7 @@ export type Game = {
  Clock?:{ID:string,Rule:string,At:Pos},Me:Player,Seats:Record<string,string>,Config:Stock,Cells:Record<number,Stock>,Units:Record<string,Entity>,
  Rooms:Room[],Cards:Record<string,Card>,Globals:Stock,Defs:Record<string,Variable>,Recipes:Record<string,Recipe>,Plans:Plan[],Events:LogEntry[],
  Stats:Stock,View:Viewer,Spec?:Spec,Sandbox:boolean
+ Crossing?:{Target:Pos,Units:Record<string,string>,Ready:Record<string,boolean>,Winner:string,Seq:number}
 }
 export type Mark = {Tick:number,Seq:number}
 export type Snapshot = {

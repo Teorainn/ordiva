@@ -106,8 +106,8 @@ function App(){
  return <main className="splash"><div className="auth"><Logo/>
  {status==='ended'?<><h2>世界已保存</h2><p>Host 已关闭。下次双击 Ordiva 打开存档。</p></>:status==='join'?<>
   <h2>加入局域网世界</h2><p>输入主机分享的席位邀请码。若你是主机，请双击 Ordiva 打开本机控制台。</p>
-  <form onSubmit={e=>{e.preventDefault();void join(code)}}>
-   <input aria-label="席位邀请码" value={code} placeholder="输入邀请码" onChange={e=>setCode(e.target.value)} required/>
+  <form onSubmit={e=>{e.preventDefault();void join(code);setCode('')}}>
+   <input aria-label="席位邀请码" autoComplete="off" spellCheck={false} value={code} placeholder="输入邀请码" onChange={e=>setCode(e.target.value)} required/>
    <button className="primary">加入世界 <ArrowRight/></button>
   </form>{feedback&&<p className="warn">{feedback.Message}</p>}</>:status==='offline'?<><h2>暂时无法连接主机</h2><p>请确认 Host 已运行且仍在同一网络。</p><button onClick={()=>location.reload()}><RotateCw/>重新连接</button></>:<p className="row"><Boxes/>正在恢复群岛…</p>}
  </div></main>

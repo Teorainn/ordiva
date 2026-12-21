@@ -271,6 +271,7 @@ func (w *World) Step() {
 		}
 	}
 	w.resolve(intents)
+	w.recordCrossing()
 	w.awaken()
 	for r := range w.Rooms {
 		a := &w.Rooms[r]

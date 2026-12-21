@@ -206,6 +206,7 @@ type World struct {
 	Config                                      Config
 	Width, Height, Tick, Seq, Counter, Revision int
 	ClockHidden                                 bool
+	Crossing                                    *Crossing `json:",omitempty"`
 	Rooms                                       []Room
 	Players                                     map[string]*Player
 	Units                                       map[string]*Entity

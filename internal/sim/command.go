@@ -14,6 +14,12 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 	if len(c.Targets) > Side*Side || len(c.Cards) > 12 || len(c.Goods) > 24 {
 		return No("请求过大")
 	}
+	if c.Op == "crossing" {
+		return w.crossingReady(player, c.Enable)
+	}
+	if d := w.Crossing; d != nil && d.Seq == 0 && d.Ready[player] && d.Units[player] == c.Actor {
+		return No("先锋机正在等待争格，请先取消准备")
+	}
 	if admin && w.Sandbox() {
 		switch c.Op {
 		case "hideTick":

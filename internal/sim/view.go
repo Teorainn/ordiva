@@ -28,8 +28,9 @@ type UnitView struct {
 type View struct {
 	ID, Name, Mode, RuleVersion, DSLVersion string
 	Side, Width, Height                     int
-	Tick                                    *int     `json:",omitempty"`
-	Clock                                   *Binding `json:",omitempty"`
+	Crossing                                *Crossing `json:",omitempty"`
+	Tick                                    *int      `json:",omitempty"`
+	Clock                                   *Binding  `json:",omitempty"`
 	Me                                      Player
 	Seats                                   map[string]string
 	Config                                  Config
@@ -49,7 +50,7 @@ type View struct {
 }
 
 func publicAction(s string) bool {
-	return slices.Contains([]string{"移动", "攻击", "破障", "失能", "损毁", "投放", "生产", "交付", "发行", "采集"}, s)
+	return slices.Contains([]string{"移动", "攻击", "破障", "失能", "损毁", "投放", "生产", "交付", "发行", "采集", "争格裁定"}, s)
 }
 func (w *World) visibleAt(player string, p Pos) bool {
 	for _, e := range w.Units {
@@ -268,6 +269,9 @@ func (w *World) View(v Viewer) View {
 		}
 		out.Units[id] = u
 		out.Rooms[w.RoomID(e.At)].Units++
+	}
+	if d := w.Crossing; d != nil && d.Units[v.Player] != "" {
+		out.Crossing = d
 	}
 	out.Events = w.visibleEvents(v, visible)
 	return out

@@ -67,7 +67,9 @@ func New(id string, s Spec) (*World, error) {
 	}
 	if s.Mode != "lab" {
 		s.Blank = false
-		s.Scenario = ""
+		if s.Mode != "network" || s.Scenario != "crossing" {
+			s.Scenario = ""
+		}
 	}
 	w := &World{ID: id, Name: s.Name, Mode: s.Mode, Spec: s, Config: cfg, Width: width * Side, Height: height * Side,
 		RuleVersion: RulesVersion, DSLVersion: DSLVersion, Rooms: []Room{}, Players: map[string]*Player{}, Units: map[string]*Entity{},
@@ -138,6 +140,11 @@ func New(id string, s Spec) (*World, error) {
 	}
 	if s.Mode == "lab" {
 		if err := w.scenario(s.Scenario); err != nil {
+			return nil, err
+		}
+	}
+	if s.Mode == "network" && s.Scenario == "crossing" {
+		if err := w.prepareCrossing(); err != nil {
 			return nil, err
 		}
 	}

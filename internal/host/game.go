@@ -373,6 +373,9 @@ func (s *Server) Act(key string, r Request) sim.Result {
 	if a.Backlog > 0 {
 		return sim.No("正在补算，完成后再操作")
 	}
+	if c.Op == "crossing" && c.Enable && (s.LAN == nil || s.LAN.World != u.World || s.LAN.Seats["p2"] == "") {
+		return sim.No("请先开启联机并等待第二席位加入")
+	}
 	n := copyState(a)
 	w := n.World
 	c.Request = u.Player + "_" + r.ID

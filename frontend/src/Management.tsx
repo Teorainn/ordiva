@@ -16,10 +16,11 @@ export function Worlds({preferred}:{preferred?:string}){
  const {snap,g,run,open,working}=usePlay()
  const [mode,setMode]=useState(preferred||'saves')
  const [spec,setSpec]=useState<Spec>({Mode:'',Seed:731,Name:'',Players:3,Initial:0,Cap:1000,Period:12,TickMS:1000,Blank:false,Extra:true,Scenario:''})
+ const [crossing,setCrossing]=useState(false)
  const patch=(data:Partial<Spec>)=>setSpec(s=>({...s,...data}))
  const single=mode==='tutorial'||mode==='practice'
  const create=async()=>{
-  const setup:Spec={...spec,Mode:mode,Players:single?1:spec.Players,Extra:!single&&spec.Extra,Blank:mode==='lab'&&spec.Blank,Scenario:mode==='lab'?spec.Scenario:''}
+  const setup:Spec={...spec,Mode:mode,Players:single?1:spec.Players,Extra:!single&&spec.Extra,Blank:mode==='lab'&&spec.Blank,Scenario:mode==='lab'?spec.Scenario:mode==='network'&&crossing?'crossing':''}
   const result=await run({Op:'create'},{Spec:setup})
   if(result.OK)open('')
  }
@@ -47,6 +48,8 @@ export function Worlds({preferred}:{preferred?:string}){
      <Switch label="空白资源注册表" value={spec.Blank} set={Blank=>patch({Blank})}/>
     </>}
    </div>
+   {mode==='network'&&<div className="well"><Switch label="附加双人争格演练" value={crossing} set={setCrossing}/>
+    {crossing&&<Tip>第 1、2 席各从生产点支付 102 credit 和 10 额度。先锋机用 5 步抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。</Tip>}</div>}
    <details className="well"><summary>试验参数</summary>
     <div className="cols"><NumberField label="初始 credit（0 使用预设）" value={spec.Initial} set={Initial=>patch({Initial})}/>
      <NumberField label="整数库存上界（不含）" value={spec.Cap} set={Cap=>patch({Cap})} min={128}/>
@@ -58,7 +61,10 @@ export function Worlds({preferred}:{preferred?:string}){
  </div>
 }
 function NetworkPanel(){
- const {snap,g,run,open,leave,working}=usePlay()
+ const {snap,g,run,open,leave,working,select}=usePlay()
+ const race=g.Crossing
+ const me=race&&g.Units[race.Units[g.Me.ID]]
+ const foe=race&&g.Units[race.Units[g.Me.ID==='p1'?'p2':'p1']]
  const [creating,setCreate]=useState(false),[address,setAddress]=useState('')
  const lobby=snap.Lobby
  const join=()=>{
@@ -75,6 +81,16 @@ function NetworkPanel(){
    <Pair label="会话 / 设备">{snap.Session} / {snap.Device}</Pair><Pair label="规则">{g.RuleVersion} · {g.DSLVersion}</Pair>
   </div>
   {lobby?<><div className="row wrap"><b>加入地址</b><code className="flex">{lobby.Address}</code><Clipboard value={lobby.Address}/></div>
+   {race&&<div className="well stack">
+     <div className="row"><h3>房界争格</h3><span className="toolgap"/><button onClick={()=>{select(race.Target);open('')}}>定位 {race.Target.X} , {race.Target.Y}</button></div>
+     {race.Seq?<><p className="good">共同事件 #{race.Seq} · {race.Winner?g.Seats[race.Winner]+' 成功占位':'双方未能进入'}</p>
+      <Tip>回到账本查看移动和费用。双方可各自下令，进入跨房战斗。</Tip>
+      {me&&foe&&<button disabled={working} onClick={()=>run({Op:'assign',Actor:me.ID,Mode:'attack',Target:foe.ID,At:foe.At})}>先锋机攻击对方</button>}</>:<>
+      <Pair label="第 1 席 / 第 2 席">{race.Ready.p1?'已准备':'待命'} / {race.Ready.p2?'已准备':'待命'}</Pair>
+      <Tip>双方准备后，同一步尝试进入空格。只有实际移动者支付行动费。</Tip>
+      <button className="primary" disabled={working||!lobby.Occupied.p2||!!(race.Ready.p1&&race.Ready.p2)} onClick={()=>run({Op:'crossing',Enable:!race.Ready[g.Me.ID]})}>{!lobby.Occupied.p2?'等待第二席位加入':race.Ready[g.Me.ID]?'取消准备':'准备争格'}</button>
+     </>}
+   </div>}
    {Object.entries(g.Seats).map(([id,name])=><div className="well row wrap" key={id}><strong>{name}</strong><span className="muted">{id}</span>
     <span className="flex">{id==='p1'?'主机':lobby.Occupied[id]?'已入席':'等待加入'}</span>
     {lobby.Codes?.[id]&&<><code>{lobby.Codes[id]}</code><Clipboard value={lobby.Codes[id]}/></>}

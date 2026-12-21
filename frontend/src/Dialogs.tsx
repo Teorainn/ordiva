@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {X,ArrowRight,MapPin,Download,Check,CircleHelp,Play,ShieldCheck,ArrowLeft,Copy} from 'lucide-react'
 import {usePlay,IconButton,Pair,Tip,Field} from './context'
 import type {Panel} from './context'
-import {api,saveFile} from './net'
+import {api,saveFile,evidence} from './net'
 import type {Snapshot} from './types'
 import {xy,stock,roomId,pad} from './types'
 import {lessons} from './Rail'
@@ -17,7 +17,7 @@ export function Export(){
  const download=async()=>{
   try{
    const report=await api<Snapshot>('report')
-   saveFile({Exported:new Date().toISOString(),...report},'Ordiva-'+g.ID+'-'+g.Me.ID+'.json')
+   saveFile(evidence(report),'Ordiva-'+g.ID+'-'+g.Me.ID+'.json')
    signal({OK:true,Message:'已导出当前身份可见的记录，不含密钥与邀请码'})
   }catch{signal({OK:false,Message:'导出失败，请检查连接'})}
  }
