@@ -148,7 +148,7 @@ function Models(){
     <Tip>每 {g.Config.GrantEvery} 步补发 {g.Config.Grant}。同一玩家、模型、目标和能力可复用卡版本。执行已装卡的条件判断不扣额度。</Tip>
    </div>
    <button className="primary" onClick={()=>open('cards')}><FlaskConical/>模拟生成、校验与装载</button>
-   {g.Events.filter(e=>e.Action==='生成'||e.Action==='装载').reverse().map(e=><div className="well" key={e.Seq}><b>#{e.Seq} · {e.Action} · {e.Quota} 额度</b><p>{e.Reason}</p></div>)}
+   {g.Events.filter(e=>e.Action==='生成'||e.Action==='复用'||e.Action==='装载').reverse().map(e=><div className="well" key={e.Seq}><b>#{e.Seq} · {e.Action} · {e.Quota} 额度</b><p>{e.Reason}</p></div>)}
   </>}
  </div>
 }

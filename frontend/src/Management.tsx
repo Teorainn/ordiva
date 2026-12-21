@@ -43,7 +43,7 @@ export function Worlds({preferred}:{preferred?:string}){
     {!single&&<><NumberField label="玩家人数" value={spec.Players} min={2} max={6} set={Players=>patch({Players})}/>
      <Switch label="首名玩家多管一间房" value={spec.Extra} set={Extra=>patch({Extra})}/></>}
     {mode==='lab'&&<>
-     <Field label="隔离场景"><select value={spec.Scenario} onChange={e=>patch({Scenario:e.target.value})}><option value="">自由场景</option><option value="beacon">同格调度信标</option><option value="capacity">独立库存上限</option><option value="breach">T3 本体攻入</option><option value="root">T4 隔离撤防</option><option value="duel">等距跨界对战</option><option value="race">同步争格</option></select></Field>
+     <Field label="隔离场景"><select value={spec.Scenario} onChange={e=>patch({Scenario:e.target.value})}><option value="">自由场景</option><option value="beacon">同格调度信标</option><option value="layers">地面与随身图层</option><option value="capacity">独立库存上限</option><option value="breach">T3 本体攻入</option><option value="root">T4 隔离撤防</option><option value="duel">等距跨界对战</option><option value="race">同步争格</option></select></Field>
      <Switch label="空白资源注册表" value={spec.Blank} set={Blank=>patch({Blank})}/>
     </>}
    </div>

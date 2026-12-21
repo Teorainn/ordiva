@@ -40,8 +40,8 @@ func (w *World) produce(i Intent) Result {
 		return w.Reject(i, "生产点不可用")
 	}
 	b, ok := Plan(c.Kind)
-	if !ok {
-		return w.Reject(i, "未知机型")
+	if !ok || w.restrictedStock(b.BOM) {
+		return w.Reject(i, "机型未知或材料受限")
 	}
 	if !w.In(c.At) || w.RoomID(c.At) != w.RoomID(h.At) || c.At == h.At || (!isFixed(c.Kind) && h.At.Dist(c.At) != 1) || (isFixed(c.Kind) && h.At.Dist(c.At) > 5) {
 		return w.Reject(i, "移动单位请选相邻空格，建筑限本房五格内")

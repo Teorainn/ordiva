@@ -163,7 +163,7 @@ func (w *World) Validate() error {
 	if w.Config.Period < 1 || w.Config.TickMS < 1 || w.Config.GrantEvery < 1 || w.Config.MaintainEvery < 1 || w.Config.Fee < 1 || w.Tick < 0 {
 		return errors.New("无效的时间或行动成本")
 	}
-	if w.Units["world"] == nil || w.Binds[ClockAddress].Rule != TickCard || w.Binds[ClockAddress].At != w.Units["world"].At {
+	if w.Units["world"] == nil || w.Binds[ClockAddress].ID != ClockAddress || w.Binds[ClockAddress].Rule != TickCard || w.Binds[ClockAddress].At != w.Units["world"].At {
 		return errors.New("底层时钟或中枢无效")
 	}
 	if w.Mode != "lab" && !w.Protects(w.Units["world"]) {
@@ -218,6 +218,28 @@ func (w *World) Validate() error {
 			return errors.New("未知尺度")
 		}
 	}
+	for addr, b := range w.Binds {
+		if addr == ClockAddress {
+			continue
+		}
+		u := w.Units[b.ID]
+		if u == nil || u.Level != "T1" || u.Binding != addr || b.At != u.At || !slices.Contains(u.Cards, b.Rule) {
+			return errors.New("T1 绑定与规则不符")
+		}
+		if b.Rule == "beacon" && addr != w.signalAddress(u.At) || b.Rule == "local" && (addr != "control/"+u.Home || w.Units[u.Home] == nil || w.Units[u.Home].Invader != u.ID || w.Units[u.Home].At != u.At || !w.Units[u.Home].Disabled) {
+			return errors.New("本体与 T1 指向不一致")
+		}
+	}
+	for id, a := range w.Rooms {
+		if a.Policy != "" && signalValue(a.Policy) == 0 {
+			return errors.New("房间调度信号无效")
+		}
+		for index, mode := range a.Overrides {
+			if w.RoomID(w.XY(index)) != id || signalValue(mode) == 0 {
+				return errors.New("局部调度信号无效")
+			}
+		}
+	}
 	for _, n := range count {
 		if n != 1 {
 			return errors.New("每房恰有一个 T3")
@@ -227,7 +249,7 @@ func (w *World) Validate() error {
 		return errors.New("全世界恰有一个 T4")
 	}
 	for k, c := range w.Cells {
-		if !w.In(w.XY(k)) || c.Last > w.Tick || !w.validStock(c.Values) {
+		if c == nil || !w.In(w.XY(k)) || c.Last > w.Tick || !w.validStock(c.Values) {
 			return errors.New("地面库存或时间无效")
 		}
 	}
@@ -267,8 +289,8 @@ func (w *World) scenario(name string) error {
 		b := &Entity{ID: "signal1", Level: "T1", Name: "调度信标", At: pos, Home: h.ID, Owner: h.Owner, Fixed: true, Bag: Stock{Money: 10}, Binding: addr, Cards: []string{"beacon"}}
 		w.Binds[addr] = Binding{ID: b.ID, Rule: "beacon", At: pos}
 		w.Units[b.ID] = b
-	case "capacity":
-		if w.Config.Cap < 1000 {
+	case "layers", "capacity":
+		if name == "capacity" && w.Config.Cap < 1000 {
 			return errors.New("容量对照需要上界至少为 1000")
 		}
 		if _, ok := w.Defs[Wood]; !ok {
@@ -280,6 +302,10 @@ func (w *World) scenario(name string) error {
 		x.Home = "h1"
 		x.Bag[Wood] = 400
 		w.cell(x.At).Values[Wood] = 700
+		if name == "layers" {
+			x.Bag[Wood] = 5
+			w.cell(x.At).Values[Wood] = 12
+		}
 	case "breach":
 		w.addTarget(w.Core(0).At, true)
 	case "root":

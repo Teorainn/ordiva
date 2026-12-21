@@ -146,6 +146,9 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			return No("通过 T3 提交配方")
 		}
 		r := *c.Recipe
+		if w.restrictedStock(r.In) || w.restrictedStock(r.Out) {
+			return No("无权引用已隐藏的资源")
+		}
 		if _, ok := w.Recipes[r.Name]; ok {
 			return No("配方名称已存在")
 		}

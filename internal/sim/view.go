@@ -152,6 +152,11 @@ func (w *World) View(v Viewer) View {
 			}
 		}
 	}
+	for j, plan := range out.Plans {
+		if w.restrictedStock(plan.BOM) {
+			out.Plans[j].BOM = nil
+		}
+	}
 	for k, r := range w.Recipes {
 		ok := true
 		for key, off := range w.Restricted {

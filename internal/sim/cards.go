@@ -304,10 +304,14 @@ func DecodeCard(raw []byte) (Card, error) {
 
 var numeric = regexp.MustCompile(`[0-9]+`)
 
+// A bounded local grammar makes unsupported conditions explicit. The mock
+// cannot silently ignore an extra action or pretend it spoke to a model.
+var deliveryGoal = regexp.MustCompile(`^(?:每次|请)?(?:带回|带到|携带|运回|收集|采集|带满|有|满|达到|带)[0-9]+(?:个|份)?(?:credit)?(?:(?:就|再|时|后)?(?:送回|交回|返回|回到|回运|带回)(?:生产点|基地|仓库)?)?(?:[,，]?(?:当)?(?:有货但|有货时|有货且)?(?:来源|产点|负熵点|源头|资源点)(?:暂时|暂|没货|已)?(?:空了|为空|空|枯竭|耗尽)(?:时|了|就)?(?:有货|带货|有货物)?(?:也|就)?(?:先|提前|马上)?(?:回来|回运|返回|带回|交回|送回)(?:生产点|基地)?)?[。！!]?$`)
+
 func Mock(goal, fault string) ([]byte, error) {
 	n := numeric.FindString(goal)
 	q, err := strconv.Atoi(n)
-	if err != nil || q < 1 || q > 999999 || !strings.Contains(goal, "回") || strings.Contains(goal, "写入") || strings.Contains(goal, "修改") || strings.Contains(goal, "无限") || strings.Contains(goal, "tick") || len(numeric.FindAllString(goal, -1)) != 1 {
+	if err != nil || q < 1 || q > 999999 || !strings.Contains(goal, "回") || !deliveryGoal.MatchString(strings.Join(strings.Fields(goal), "")) {
 		return nil, errors.New("未识别条件。模拟器支持一个回运数量和来源提前枯竭。原卡保持不变")
 	}
 	early := strings.Contains(goal, "空") || strings.Contains(goal, "枯竭") || strings.Contains(goal, "耗尽")
@@ -338,7 +342,8 @@ func (w *World) CacheKey(owner string, c Command, model string) string {
 	capabilities := []string{}
 	if e := w.Units[c.Actor]; e != nil {
 		for _, id := range e.Cards {
-			capabilities = append(capabilities, w.Cards[id].Family)
+			f := w.Cards[id].Family
+			capabilities = append(capabilities, fmt.Sprintf("%s@%d", f, w.Cards[f].Version))
 		}
 	}
 	slices.Sort(capabilities)
@@ -353,7 +358,15 @@ func (w *World) Generate(owner string, c Command, model string, call func(string
 	}
 	key := w.CacheKey(owner, c, model)
 	if id, ok := w.Cache[key]; ok {
-		return Result{OK: true, Message: "已复用同版本，无生成费", Card: id, Cached: true}
+		if card, found := w.Cards[id]; found && card.Owner == owner && w.CheckCard(card, false) == nil {
+			res := w.Log(Event{Actor: c.Actor, Owner: owner, Action: "复用", Rule: id, OK: true, Request: c.Request, Reason: fmt.Sprintf("已复用同版本，无生成费 · %s v%d", card.Name, card.Version)})
+			res.Card = id
+			res.Cached = true
+			if c.Request != "" {
+				w.Results[c.Request] = res
+			}
+			return res
+		}
 	}
 	if p.Quota < w.Config.GenFee {
 		return w.Reject(i, "Host 额度不足")
@@ -412,5 +425,8 @@ func (w *World) publish(i Intent, draft Card, paid bool) Result {
 	w.Cards[draft.ID] = draft
 	res := w.Log(Event{Actor: i.Cmd.Actor, Owner: i.Player, Action: Verb(i.Cmd.Op), Rule: draft.ID, OK: true, Request: i.Cmd.Request, Quota: fee, Reason: fmt.Sprintf("%s · %s v%d 已校验并保存", draft.Source, draft.Name, draft.Version)})
 	res.Card = draft.ID
+	if i.Cmd.Request != "" {
+		w.Results[i.Cmd.Request] = res
+	}
 	return res
 }

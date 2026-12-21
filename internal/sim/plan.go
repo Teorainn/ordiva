@@ -101,7 +101,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 	if e.Intercept && !e.Maintained && w.Has(e, "shield") {
 		return wait("防御维护费不足")
 	}
-	if w.Has(e, "strike") {
+	if !e.Returning && !(e.Cargo > 0 && e.At == e.Source && w.Has(e, "haul")) && w.Has(e, "strike") {
 		best := reach(e) + 1
 		var enemy *Entity
 		for _, id := range Keys(w.Units) {
@@ -144,6 +144,10 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 	}
 	if e.Returning {
 		if e.At.Dist(h.At) > 1 {
+			path := w.Route(e.At, h.At, 1)
+			if path != nil && e.Bag[Money] <= (len(path)+1)*w.Cost() {
+				return wait("回程与交付费不足，保留货物等待相邻补给")
+			}
 			return walk(h.At, 1)
 		}
 		n := min(e.Cargo, e.Bag[Money]-w.Cost())

@@ -37,7 +37,7 @@ function Production(){
  const chips=Object.values(g.Cards).filter(c=>c.Scope==='T2'&&!['wall','storage'].includes(c.Do))
  const quota=ids.length*g.Config.LoadFee
  const initial=amount||plan.Fuel
- const fee=(plan.BOM.credit||0)+initial+g.Config.Fee
+ const fee=(plan.BOM?.credit||0)+initial+g.Config.Fee
  const launch=async()=>{
   if(!pos)return
   const r=await run({Op:'produce',Actor:h.ID,Kind:kind,At:pos,Cards:ids,Amount:amount})
@@ -68,7 +68,7 @@ function Production(){
   <Feedback value={result}/>
   <div className="row wrap"><button onClick={()=>open('resources')}>制造原料</button>
    <button onClick={()=>{select(h.At,h.ID);open('cards')}}>自动再生产</button>
-   <button className="primary flex" disabled={working||!pos||!ids.length} onClick={launch}><Plus/>生产{plan.Name}</button></div>
+   <button className="primary flex" disabled={working||!pos||!ids.length||!plan.BOM} onClick={launch}><Plus/>生产{plan.Name}</button></div>
  </div>
 }
 

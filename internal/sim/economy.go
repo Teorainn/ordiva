@@ -105,6 +105,14 @@ func (w *World) Read(name string, values Stock, tick int) (int, bool) {
 	}
 	return v, true
 }
+func (w *World) restrictedStock(s Stock) bool {
+	for k := range s {
+		if w.Restricted[k] {
+			return true
+		}
+	}
+	return false
+}
 func (w *World) validStock(s Stock) bool {
 	for k, n := range s {
 		d, ok := w.Defs[k]
@@ -152,7 +160,7 @@ func (w *World) craft(i Intent) Result {
 	c := i.Cmd
 	h := w.Units[c.Actor]
 	r, ok := w.Recipes[c.Name]
-	if !h.Core() || !h.Active() || !h.Owns(i.Player) || !ok {
+	if !h.Core() || !h.Active() || !h.Owns(i.Player) || !ok || w.restrictedStock(r.In) || w.restrictedStock(r.Out) {
 		return w.Reject(i, "需要可用的本房生产点与有效配方")
 	}
 	in, out, err := w.Quote(r)
@@ -206,6 +214,9 @@ func (w *World) transfer(i Intent) Result {
 		}
 		goods = Stock{k: c.Amount}
 	}
+	if w.restrictedStock(goods) {
+		return w.Reject(i, "没有此资源的交接权限")
+	}
 	if _, err := w.valuation(goods); err != nil {
 		return w.Reject(i, err.Error())
 	}
@@ -258,7 +269,7 @@ func (w *World) transfer(i Intent) Result {
 				return w.Reject(i, "尚未绑定交付点")
 			}
 			route := w.Route(e.At, home.At, 1)
-			if route == nil || next[Money] < (len(route)+1)*fee {
+			if route == nil || next[Money] <= (len(route)+1)*fee {
 				return w.Reject(i, "回程不通或无法预留交付费")
 			}
 		}
