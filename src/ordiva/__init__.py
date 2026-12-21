@@ -1,3 +1,3 @@
 """Ordiva: a deterministic Credit Colony built on a small, generic rule kernel."""
 
-__version__ = "1.2.0"
+__version__ = "0.2.0-alpha.2"

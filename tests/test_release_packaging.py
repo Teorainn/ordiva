@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class ReleasePackagingTests(unittest.TestCase):
     def test_project_and_runtime_versions_agree(self):
         project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('version = "1.2.0"', project)
-        self.assertEqual(__version__, "1.2.0")
+        self.assertIn('version = "0.2.0-alpha.2"', project)
+        self.assertEqual(__version__, "0.2.0-alpha.2")
 
     def test_data_directory_override_wins_for_source_and_frozen_runs(self):
         # default_data_dir resolves a path but does not create it. Using a

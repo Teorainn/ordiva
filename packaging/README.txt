@@ -1,4 +1,4 @@
-ORDIVA v1.2.0 · 炉心与回响
+ORDIVA v0.2.0-alpha.2 · 炉心与回响
 ========================================
 Windows x64 绿色版 / standalone portable build
 
@@ -24,7 +24,7 @@ Windows x64 绿色版 / standalone portable build
 需要 Python 3.14+，仓库根目录执行：
   uv sync --locked
   .\.venv\Scripts\python.exe main.py gui --host 127.0.0.1 --port 8787
-也可从 PyPI 格式的 wheel 安装：python -m pip install ordiva-1.2.0-py3-none-any.whl
+也可从 PyPI 格式的 wheel 安装：python -m pip install ordiva-0.2.0a2-py3-none-any.whl
 然后运行：ordiva --version / ordiva gui --host 127.0.0.1
 
 说明

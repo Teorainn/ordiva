@@ -1,16 +1,18 @@
-# Ordiva v1.2.0 · 炉心与回响
+# Ordiva v0.2.0-alpha.2 · 炉心与回响
 
 日期：2026-12-21
 
-这是 Ordiva v1.2 的首个可分发构建。规则、操作路径与世界状态仍由现有 v1.2 源码引擎提供；本版本增加独立 Windows 应用的启动、数据和发布材料，不更换实现路径。
+这是 Ordiva 项目 **v0.2.0-alpha.2** 的发布说明。项目版本独立于任务书 `ordiva-prompt-v1.2.md` 的 prompt 版本与规则版本 v1.2。
+
+紧随任务书的第一版项目构建是 **v0.2.0-alpha.1**（界面修补前的上一版）。当前 **v0.2.0-alpha.2** 沿用同一实现路径，在 alpha.1 的基础上包含教程展开状态与右侧检视栏滚动位置的修复，不更换规则或玩法。
 
 ## 下载选哪一个
 
 | 资产 | 适合谁 | 怎么用 |
 |---|---|---|
-| `Ordiva-v1.2.0-win-x64.zip` | 只想试玩的 Windows 用户 | 完整解压后双击 `Ordiva.exe`；不需要安装 Python |
-| `ordiva-1.2.0-py3-none-any.whl` | 已有 Python 3.14+ 的开发者 | 安装 wheel 后运行 `ordiva gui --host 127.0.0.1` |
-| `ordiva-1.2.0.tar.gz` | 想从源码审计或构建的人 | 解压后按仓库 README / 打包脚本重建 |
+| `Ordiva-v0.2.0-alpha.2-win-x64.zip` | 只想试玩的 Windows 用户 | 完整解压后双击 `Ordiva.exe`；不需要安装 Python |
+| `ordiva-0.2.0a2-py3-none-any.whl` | 已有 Python 3.14+ 的开发者 | 安装 wheel 后运行 `ordiva gui --host 127.0.0.1` |
+| `ordiva-0.2.0a2.tar.gz` | 想从源码审计或构建的人 | 解压后按仓库 README / 打包脚本重建 |
 | `SHA256SUMS.txt` | 所有下载者 | 核对下载文件是否完整、未被替换 |
 | `RELEASE_NOTES.md` | 发布页读者 | 本说明 |
 
@@ -27,7 +29,8 @@
 - 从独立于仓库的工作目录启动最终冻结应用：`/api/health`、`/world`、静态 JS/CSS、带会话令牌的 `POST /api/tick`、`POST /api/selftest` 通过；推进到 tick 7 后采集员钱包 2、核心地面 150，内置自检 7/7。
 - 默认数据目录验证：清空指向的测试 `LOCALAPPDATA` 后启动，自动在 `Ordiva\worlds` 创建存档，外部工作目录没有写入。
 - 从最终 ZIP 解压到干净目录再次启动验证，并对 `SHA256SUMS.txt` 做实际哈希校验。
-- 应用版本元数据为 `1.2.0`；Windows x64 文件属性含产品名与 Ordiva 图标，`Ordiva.exe --version` 输出 `Ordiva 1.2.0`。
+- 界面交互专项回归：在真实无头 Edge 中验证教程不会因轮询、动作回执、地图或侧栏点击、工具栏推进而自动折叠；右侧检视栏经鼠标滚轮向下滚动后，在轮询刷新、卡片切换与动作执行后保持滚动位置，底部操作仍可点击。
+- 应用版本元数据为 `0.2.0-alpha.2`；Windows x64 文件属性含产品名与 Ordiva 图标，`Ordiva.exe --version` 输出 `Ordiva 0.2.0-alpha.2`。
 
 ## 已知边界
 

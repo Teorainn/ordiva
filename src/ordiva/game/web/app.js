@@ -1,4 +1,4 @@
-/* Ordiva v1.2 interface — no build step, no external network dependencies. */
+/* Ordiva v0.2.0-alpha.2 interface — no build step, no external network dependencies. */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,7 +15,8 @@ const S = {
   session:null, view:null, admin:false, tab:'world', selected:null, layer:'__overview',
   debug:{enabled:false, observer:'', full_vision:false, full_intel:false, hide_tick:false},
   model:null, modelLoaded:false, diag:null, archives:[], lastResult:null,
-  strategyTab:'llm', plan:null, generated:null, busy:false, ended:false, polling:false, modelAt:0, diagAt:0
+  strategyTab:'llm', plan:null, generated:null, busy:false, ended:false, polling:false, modelAt:0, diagAt:0,
+  tutorialOpen:true
 };
 
 function value(path, def = '') { return F[path] !== undefined ? F[path] : def; }
@@ -98,7 +99,9 @@ function canAutoRender() {
   if (!$('#modal').hidden) return false;
   const a = document.activeElement;
   if (a && a.closest('#main') && ['INPUT','TEXTAREA','SELECT'].includes(a.tagName)) return false;
-  if ($('#main details[open]')) return false;
+  // The tutorial banner keeps its open state in S across renders, so it does
+  // not need to pause live updates (unlike other expanded details panels).
+  if ($('#main details[open]:not(.banner)')) return false;
   return true;
 }
 async function refreshModel() {
@@ -154,8 +157,15 @@ function renderChrome() {
 
 function renderMain() {
   const map = {world:renderWorld, cards:renderCards, resources:renderResources, debug:renderDebug};
-  $('#main').innerHTML = (map[S.tab] || renderWorld)();
+  const main = $('#main');
+  const inspector = main.querySelector('.inspector');
+  const inspectorScroll = inspector ? inspector.scrollTop : null;
+  main.innerHTML = (map[S.tab] || renderWorld)();
   bindInputs();
+  // Replacing the world view must not throw the reader back to the top of
+  // the inspector after polling, a map click, or an action receipt.
+  const nextInspector = main.querySelector('.inspector');
+  if (nextInspector && inspectorScroll !== null) nextInspector.scrollTop = inspectorScroll;
 }
 
 /* ------------------------------- shared fragments ----------------------- */
@@ -193,7 +203,7 @@ function renderWorld() {
     <p>${esc(v.world_id)} · ${esc(modeName(v.mode))}。地图只显示当前身份可见的内容；数值来自同一世界引擎，不是独立的界面库存。</p></div>
     ${S.admin ? `<div class="toolbar"><button class="btn sm" data-act="tick" data-count="1">推进 +1</button><button class="btn sm" data-act="tick" data-count="5">+5</button><button class="btn sm" data-act="tick" data-count="10">+10</button><button class="btn sm ghost" data-act="resetPrompt">重置演练…</button></div>` : ''}
   </div>`;
-  const tut = (v.mode === 'tutorial' || v.mode === 'blank') && (v.tutorial_steps || []).length ? `<details class="banner"${v.tick === 0 ? ' open' : ''}><summary>引导路线 · ${v.tutorial_steps.length} 步（展开查看）</summary>
+  const tut = (v.mode === 'tutorial' || v.mode === 'blank') && (v.tutorial_steps || []).length ? `<details class="banner"${S.tutorialOpen ? ' open' : ''}><summary>引导路线 · ${v.tutorial_steps.length} 步（展开查看）</summary>
     <div class="tut-grid">${v.tutorial_steps.map(s => `<div class="tut-item"><b>${esc(s.step)} · ${esc(s.title)}</b>${esc(s.hint)}</div>`).join('')}</div></details>` : '';
   let stats = '';
   if (curVar) {
@@ -491,6 +501,17 @@ function bindInputs() {
   });
   const ls = $('#layerSel');
   if (ls) ls.addEventListener('change', () => { S.layer = ls.value; if (canAutoRender()) render(); });
+  const tutorial = $('#main details.banner');
+  if (tutorial) {
+    // Update S synchronously on activation so an in-flight poll cannot render
+    // the old open state in the small gap before the native toggle event.
+    tutorial.querySelector('summary').addEventListener('click', e => {
+      e.preventDefault();
+      S.tutorialOpen = !tutorial.open;
+      tutorial.open = S.tutorialOpen;
+    });
+    tutorial.addEventListener('toggle', () => { S.tutorialOpen = tutorial.open; });
+  }
 }
 function readNumber(path, def, min = null) {
   const raw = value(path, def); const n = Number(raw);
@@ -625,6 +646,7 @@ function handleReceipt(receipt, success = null, act = '') {
 }
 async function reenter() {
   S.ended = false; S.selected = null; S.plan = null; S.generated = null; S.layer = '__overview';
+  S.tutorialOpen = true;
   for (const k of Object.keys(F)) delete F[k];
   const r = await api('/api/bootstrap' + (S.session?.token ? '?token=' + encodeURIComponent(S.session.token) : ''));
   if (!r.data.ok) { showLanding(r.data, ''); return; }

@@ -26,7 +26,7 @@ from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ZIP = ROOT / "release" / "Ordiva-v1.2.0-win-x64.zip"
+DEFAULT_ZIP = ROOT / "release" / "Ordiva-v0.2.0-alpha.2-win-x64.zip"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -121,7 +121,7 @@ def verify(release_zip: Path, *, keep: bool = False) -> dict:
     version_result = subprocess.run([str(exe), "--version"], cwd=cwd,
                                     capture_output=True, text=True, encoding="utf-8",
                                     errors="replace", timeout=30, check=False)
-    if version_result.returncode != 0 or version_result.stdout.strip() != "Ordiva 1.2.0":
+    if version_result.returncode != 0 or version_result.stdout.strip() != "Ordiva 0.2.0-alpha.2":
         raise RuntimeError(f"Unexpected --version result: {version_result.returncode} {version_result.stdout!r} {version_result.stderr!r}")
 
     port = free_port()

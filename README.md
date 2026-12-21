@@ -1,6 +1,6 @@
 # ORDIVA · 炉心工坊练习
 
-以 [ordiva-prompt-v1.2.md](ordiva-prompt-v1.2.md) 为实现依据的 Ordiva v1.2 实现。玩家在 16 × 16 的局部可见地图上，用 credit 生产可移动单位、为目标生成或组合决策卡，再让同一套规则引擎执行采集、回运、续款和再生产。教程、正式双人对局与空白练习只是不同初始局面，**不是三个硬编码演示**。
+以 [ordiva-prompt-v1.2.md](ordiva-prompt-v1.2.md) 为实现依据的 Ordiva 项目 **v0.2.0-alpha.2**。任务书的 v1.2 是 prompt 版本，规则版本也仍为 v1.2，均不等同于项目版本。玩家在 16 × 16 的局部可见地图上，用 credit 生产可移动单位、为目标生成或组合决策卡，再让同一套规则引擎执行采集、回运、续款和再生产。教程、正式双人对局与空白练习只是不同初始局面，**不是三个硬编码演示**。
 
 ![Ordiva v1.2：采集员完成第二轮回运后的真实界面](docs/screenshot.png)
 
@@ -81,7 +81,7 @@ Host 模型额度的生成费与装载费、真实请求授权、同目标缓存
 
 ## 可分发的 Release 构建
 
-发布版本号为 **1.2.0**，规则仍为 v1.2，既有源码启动方式和游戏路径不变。Windows 独立版采用 PyInstaller 打包为绿色 ZIP；另有标准 Python wheel / sdist。生成物位于 `release/`（不纳入 Git），每次构建从锁文件重建。
+项目发布版本为 **v0.2.0-alpha.2**；紧随 prompt v1.2 的第一个项目版本是 **v0.2.0-alpha.1**（界面修补前），当前 alpha.2 包含该修补。规则版本仍为 v1.2，既有源码启动方式和游戏路径不变。Windows 独立版采用 PyInstaller 打包为绿色 ZIP；另有标准 Python wheel / sdist。生成物位于 `release/`（不纳入 Git），每次构建从锁文件重建。
 
 ```powershell
 # 一条命令：同步构建环境 → 全仓测试 → 图标 → 独立 EXE → wheel/sdist → ZIP → SHA-256
@@ -97,13 +97,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1 
 .\.venv\Scripts\python.exe .\scripts\verify_release.py
 ```
 
-需要在构建机预先装有 `uv`，锁文件会安装 Python 依赖与固定版本 PyInstaller 6.22.3。脚本先验证 `pyproject.toml` 与包内版本一致，再测试、打包，并用冻结 EXE 亲自确认 `--version`；最后计算校验和。工具链入口在 `packaging/entrypoint.py` / `packaging/Ordiva.spec`，图标由纯标准库脚本生成至 `packaging/ordiva.ico`，EXE 文件属性含 1.2.0 产品版本。
+需要在构建机预先装有 `uv`，锁文件会安装 Python 依赖与固定版本 PyInstaller 6.22.3。脚本先验证 `pyproject.toml` 与包内版本一致，再测试、打包，并用冻结 EXE 亲自确认 `--version`；最后计算校验和。工具链入口在 `packaging/entrypoint.py` / `packaging/Ordiva.spec`，图标由纯标准库脚本生成至 `packaging/ordiva.ico`，EXE 文件属性含 0.2.0-alpha.2 产品版本。
 
 构建产物：
 
-- `Ordiva-v1.2.0-win-x64.zip`：**下载后完整解压，双击 `Ordiva.exe`**。无参数时等价于 `gui --host 127.0.0.1`，默认端口 8787，只监听回环地址并自动打开浏览器；显式的 `gui`、`colony`、`--version` 等原有参数照常生效。独立版的默认存档放在 `%LOCALAPPDATA%\Ordiva\worlds`（或 `ORDIVA_DATA_DIR`），与解压目录、当前工作目录和源码版的 `data/worlds/` 分开，升级或移动程序不会丢档。该默认值只影响存档路径，不改变玩法实现。
-- `ordiva-1.2.0-py3-none-any.whl`：Python 3.14+ 可 `pip install`，提供同样的 `ordiva` 命令。
-- `ordiva-1.2.0.tar.gz`：源码分发。
+- `Ordiva-v0.2.0-alpha.2-win-x64.zip`：**下载后完整解压，双击 `Ordiva.exe`**。无参数时等价于 `gui --host 127.0.0.1`，默认端口 8787，只监听回环地址并自动打开浏览器；显式的 `gui`、`colony`、`--version` 等原有参数照常生效。独立版的默认存档放在 `%LOCALAPPDATA%\Ordiva\worlds`（或 `ORDIVA_DATA_DIR`），与解压目录、当前工作目录和源码版的 `data/worlds/` 分开，升级或移动程序不会丢档。该默认值只影响存档路径，不改变玩法实现。
+- `ordiva-0.2.0a2-py3-none-any.whl`：Python 3.14+ 可 `pip install`，提供同样的 `ordiva` 命令。
+- `ordiva-0.2.0a2.tar.gz`：源码分发。
 - `SHA256SUMS.txt` 与 `RELEASE_NOTES.md`：校验和及发布说明（也可看 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)）。ZIP 内另带 `README.txt` 快速上手与 `LICENSE`。
 
 `verify_release.py` 只使用标准库：核对 `SHA256SUMS.txt` 后把最终 ZIP 解到一个独立目录，从仓库外的工作目录启动里面的 `Ordiva.exe --version` 与 `gui --host 127.0.0.1 --port <空闲端口> --no-open`；使用隔离的 `LOCALAPPDATA` 验证默认存档目录，通过真实回环 HTTP 读取页面、JS、CSS、bootstrap 与 Host 调试态，推进 7 tick 后核对采集员钱包 2、核心地面 150，再调用打包进 EXE 的自检 7/7，并确认没有写进解压目录。默认放在 `build/release-verify` 的临时现场成功后会删除，加 `--keep` 可保留日志与数据供排查。
