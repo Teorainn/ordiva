@@ -1,3 +1,5 @@
+//go:build linux || windows
+
 // Ordiva starts a local Host and opens its graphical control panel. Closing
 // a browser tab cannot stop the world. The Host menu provides a clean exit.
 package main
