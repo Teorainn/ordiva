@@ -7,6 +7,7 @@
 ### 2026-12-21
 
 - 修正 iOS 构建末尾的 `lipo` 参数顺序。标签 v0.1.0-alpha.2 中的旧脚本在链接后会误报架构检查失败。构建 iOS 请使用开发分支。
+- [Xcode 构建验证](https://github.com/Teorainn/ordiva/actions/runs/50807491519/job/156796851785)已通过，生成的未签名应用确认为 iPhoneOS arm64。未分发 iOS 或 Web 产物。
 - 首页新增 Windows 和 Linux 游戏包的直接下载链接。
 
 ## [v0.1.0-alpha.2](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2) · 2026-12-21
