@@ -227,6 +227,20 @@ func init() {
 		c.Actor = "h2"
 		d := w.Generate("p2", c, "mock", Mock)
 		p.require(d.OK && !d.Cached && d.Card != a.Card, "玩家之间不共享私有卡")
+		unit := p.spawn(w.Core(0), "courier", Pos{1, 0})
+		request := Command{Actor: unit.ID, Goal: "带回 30", Op: "generate"}
+		generated := w.Generate("p1", request, "mock", Mock)
+		p.require(generated.OK && p.recharge(unit, generated.Card).OK && w.Generate("p1", request, "mock", Mock).Cached, "装载刚生成的目标后可继续复用")
+		other := w.Generate("p1", Command{Actor: unit.ID, Goal: "带回 40", Op: "generate"}, "mock", Mock)
+		p.require(other.OK && p.recharge(unit, other.Card).OK, "装载另一张同类卡")
+		recheck := w.Generate("p1", request, "mock", Mock)
+		p.require(recheck.OK && !recheck.Cached && recheck.Card != generated.Card, "只更换同类已装版本也隔离缓存")
+		key := w.CacheKey("p1", request, "mock")
+		ability := w.Cards["route"]
+		ability.Version++
+		w.Cards["route"] = ability
+		p.require(key != w.CacheKey("p1", request, "mock"), "引用的寻路能力版本改变后隔离缓存")
+		w.Cards["route"] = Presets()["route"]
 		prev := w.Players["p2"].Quota
 		for _, f := range []string{"invalid", "denied", "deep", "timeout"} {
 			c.Fault = f

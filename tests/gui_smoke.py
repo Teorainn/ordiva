@@ -63,6 +63,8 @@ def mock(c):
     c.photo("03-strategy")
     loaded = c.action(re.compile("^装载到"))
     assert loaded["Quota"] == 2
+    reuse = c.action("用模拟数据生成")
+    assert reuse["Cached"] and reuse["Card"] == a["Card"] and not reuse.get("Quota")
     c.field("本地模拟 · 一个回运条件").fill("带回 25")
     low = c.action("用模拟数据生成", ok=False)
     assert "不足" in low["Message"]

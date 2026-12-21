@@ -340,11 +340,22 @@ func Mock(goal, fault string) ([]byte, error) {
 	return json.Marshal(c)
 }
 func (w *World) CacheKey(owner string, c Command, model string) string {
-	capabilities := []string{}
+	var cards []string
 	if e := w.Units[c.Actor]; e != nil {
-		for _, id := range e.Cards {
-			f := w.Cards[id].Family
-			capabilities = append(capabilities, fmt.Sprintf("%s@%d", f, w.Cards[f].Version))
+		cards = e.Cards
+	}
+	return w.keyForBindings(owner, c, model, cards)
+}
+
+// Include the bound version and its referenced primitives. Looking only at
+// the family's original preset would conflate edited strategies.
+func (w *World) keyForBindings(owner string, c Command, model string, cards []string) string {
+	capabilities := []string{}
+	for _, id := range cards {
+		card := w.Cards[id]
+		capabilities = append(capabilities, fmt.Sprintf("%s@%d", id, card.Version))
+		for _, ref := range card.Uses {
+			capabilities = append(capabilities, fmt.Sprintf("%s>%s@%d", id, ref, w.Cards[ref].Version))
 		}
 	}
 	slices.Sort(capabilities)
@@ -393,6 +404,13 @@ func (w *World) Generate(owner string, c Command, model string, call func(string
 	res := w.publish(i, draft, true)
 	if res.OK {
 		w.Cache[key] = res.Card
+		// Repeating the exact goal after installing its own output is still
+		// a cache hit. A different edit or plugin set has a different key.
+		e := w.Units[c.Actor]
+		if e.Level == draft.Scope {
+			bindings := replaceCards(w, e.Cards, []string{res.Card})
+			w.Cache[w.keyForBindings(owner, c, model, bindings)] = res.Card
+		}
 	}
 	return res
 }
