@@ -34,7 +34,7 @@ def _port(text: str) -> int:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ordiva", description="Ordiva Credit Colony simulation.")
+    parser = argparse.ArgumentParser(prog="ordiva", description="Ordiva · 炉心与回响（Credit Colony 与 v1.2 世界主机）")
     commands = parser.add_subparsers(dest="command", required=True)
 
     colony = commands.add_parser("colony", help="run or inspect the Credit Colony world")
@@ -45,11 +45,13 @@ def _parser() -> argparse.ArgumentParser:
     colony.add_argument("--json", action="store_true", help="emit the snapshot and events as JSON")
     colony.set_defaults(handler=_run_colony)
 
-    gui = commands.add_parser("gui", help="open the interactive Credit Colony GUI")
-    gui.add_argument("--host", default="127.0.0.1", help="interface to bind (default: 127.0.0.1)")
-    gui.add_argument("--port", type=_port, default=8080, help="port to bind (default: 8080)")
-    gui.add_argument("--no-open", action="store_true", help="do not open a browser window")
-    gui.add_argument("--reload", action="store_true", help="reload the server when source files change")
+    gui = commands.add_parser("gui", help="打开 Ordiva v1.2 图形主机（教程、正式局、模型、联机与验收）")
+    gui.add_argument("--host", default="0.0.0.0", help="监听地址（默认 0.0.0.0，同局域网可加入；仅本机可用 127.0.0.1）")
+    gui.add_argument("--port", type=_port, default=8787, help="监听端口（默认 8787）")
+    gui.add_argument("--no-open", action="store_true", help="启动后不自动打开浏览器（由图形桌面双击入口时会自动打开）")
+    gui.add_argument("--reload", action="store_true", help="源码变化时重载（开发用）")
+    gui.add_argument("--data-dir", type=Path, default=None, help="另选存档目录（可选；默认项目 data/worlds）")
+    gui.add_argument("--assets-dir", type=Path, default=None, help="另选界面资源目录（可选）")
     gui.set_defaults(handler=_run_gui)
     return parser
 
@@ -116,10 +118,14 @@ def _run_colony(args: argparse.Namespace) -> int:
 
 
 def _run_gui(args: argparse.Namespace) -> int:
-    # Imported lazily so the command-line simulation does not load NiceGUI.
-    from .sim.gui import launch
+    # Imported lazily so the legacy colony command stays lightweight.  The
+    # ``gui`` name is kept for compatibility, but now starts the complete v1.2
+    # GUI host (the original NiceGUI colony screen remains in ``sim.gui``).
+    from .game.server import launch
 
-    launch(host=args.host, port=args.port, show=not args.no_open, reload=args.reload)
+    launch(host=args.host, port=args.port, show=not args.no_open, reload=args.reload,
+           data_dir=str(args.data_dir) if args.data_dir else None,
+           assets_dir=str(args.assets_dir) if args.assets_dir else None)
     return 0
 
 
