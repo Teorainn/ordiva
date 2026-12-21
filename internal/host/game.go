@@ -133,30 +133,46 @@ func (s *Server) failed(err error) sim.Result {
 	s.lastError = "存档失败，已保留上一次提交。请检查磁盘。"
 	return sim.No(s.lastError)
 }
-func copyState(st *State) *State { a := *st; a.World = st.World.Clone(); return &a }
+func copyState(st *State) *State {
+	a := *st
+	// Logged events are immutable. Reuse their values while isolating the
+	// slice so speculative changes never mutate an already published state.
+	current := *st.World
+	current.Events = nil
+	a.World = current.Clone()
+	a.World.Events = slices.Clone(st.World.Events)
+	return &a
+}
 func (s *Server) advanceLocked() {
 	now := s.now()
-	for id, a := range s.worlds {
-		if !a.Running {
-			continue
-		}
-		clock := a.Clock
-		due := clock.Due(now, a.World.Config.TickMS) + a.Backlog
-		if due < 1 {
-			continue
-		}
-		b := copyState(a)
-		b.Clock = clock
-		b.Backlog = max(0, due-128)
-		oldTick := b.World.Tick
-		b.World.Advance(oldTick+min(due, 128), true)
-		if err := s.store.save(b, nil, false, a.World.Seq, b.World.Sandbox() && oldTick/30 != b.World.Tick/30); err != nil {
-			s.failed(err)
-			continue
-		}
-		s.worlds[id] = b
-		s.signal(id)
+	for _, id := range sim.Keys(s.worlds) {
+		s.syncWorld(id, now)
 	}
+}
+
+func (s *Server) syncWorld(id string, now int64) error {
+	a := s.worlds[id]
+	if !a.Running && a.Backlog == 0 {
+		return nil
+	}
+	clock := a.Clock
+	due := clock.Due(now, a.World.Config.TickMS) + a.Backlog
+	if due < 1 {
+		return nil
+	}
+	b := copyState(a)
+	b.Clock = clock
+	b.Backlog = max(0, due-128)
+	oldTick := b.World.Tick
+	b.World.Advance(oldTick+min(due, 128), true)
+	if err := s.store.save(b, nil, false, a.World.Seq, b.World.Sandbox() && oldTick/30 != b.World.Tick/30); err != nil {
+		s.failed(err)
+		return err
+	}
+	s.lastError = ""
+	s.worlds[id] = b
+	s.signal(id)
+	return nil
 }
 
 type Request struct {
@@ -207,6 +223,7 @@ func (s *Server) snapshot(session *Session, history int) Snapshot {
 	}
 	if s.LAN != nil && s.LAN.World == session.World {
 		out.Lobby = s.lobby(session.Host)
+		out.Session = s.LAN.ID
 	}
 	return out
 }
@@ -319,9 +336,6 @@ func (s *Server) Act(key string, r Request) sim.Result {
 	if c.Op == "startLAN" || c.Op == "endLAN" || c.Op == "renewLAN" {
 		return s.partyCommand(u, c)
 	}
-	if a.Backlog > 0 {
-		return sim.No("正在补算，完成后再操作")
-	}
 	fingerprint, _ := json.Marshal(c)
 	digest := fmt.Sprintf("%x", sha256.Sum256(fingerprint))
 	prev, err := s.store.receipt(u.World, u.Player, r.ID)
@@ -332,12 +346,32 @@ func (s *Server) Act(key string, r Request) sim.Result {
 		if prev.Fingerprint != digest {
 			return sim.No("同一编号的参数已改变，拒绝执行")
 		}
+		// A receipt must never revive information hidden since the query.
+		if c.Op == "scan" {
+			e := a.World.Units[c.Actor]
+			if !e.Owns(u.Player) || !e.Active() || !a.World.Sees(e, c.At) || !a.World.Has(e, "scan") || c.Name == "tick" && a.World.ClockHidden || a.World.Restricted[c.Name] {
+				return sim.No("该信息已不可读")
+			}
+		}
+		if c.Op == "trial" && !u.Debug {
+			return sim.No("需要调试权限")
+		}
 		result := prev.Result
 		if final, ok := a.World.Results[u.Player+"_"+r.ID]; ok {
 			result = final
 		}
 		result.Request = r.ID
 		return result
+	}
+	// Settle elapsed time before accepting a new order. A late submission
+	// cannot run retroactively during an overdue tick or offline catch-up.
+	now := s.now()
+	if s.syncWorld(u.World, now) != nil {
+		return sim.No(s.lastError)
+	}
+	a = s.worlds[u.World]
+	if a.Backlog > 0 {
+		return sim.No("正在补算，完成后再操作")
 	}
 	n := copyState(a)
 	w := n.World
@@ -358,16 +392,12 @@ func (s *Server) Act(key string, r Request) sim.Result {
 			if c.Op == "speed" && !slices.Contains([]int{1, 2, 4, 8}, c.Amount) {
 				return sim.No("不支持的倍率")
 			}
-			if due := n.Due(s.now(), w.Config.TickMS); due > 0 {
-				w.Advance(w.Tick+min(128, due), true)
-				n.Backlog = max(0, due-128)
-			}
+			n.Due(now, w.Config.TickMS)
 			if c.Op == "speed" {
 				n.Speed = c.Amount
 			} else {
 				n.Running = c.Op == "play"
 			}
-			n.AnchorMS = s.now()
 		}
 		result = sim.Yes("运行状态已更新")
 	case "save":
@@ -392,6 +422,7 @@ func (s *Server) Act(key string, r Request) sim.Result {
 		return s.failed(err)
 	}
 	s.worlds[w.ID] = n
+	s.lastError = ""
 	s.signal(w.ID)
 	return result
 }

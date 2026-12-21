@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -102,8 +104,19 @@ func (s *Store) receipt(world, player, key string) (*Receipt, error) {
 // receive a success after COMMIT. A cancelled HTTP response cannot undo it.
 func (s *Store) save(a *State, r *Receipt, active bool, last int, checkpoint bool) error {
 	w := a.World
-	a.Updated = time.Now().UnixMilli()
-	b, err := json.Marshal(a)
+	// Keep a bounded display window in memory. Audit every event from this
+	// batch before discarding its prefix, including large offline advances.
+	snapshot := *a
+	snapshot.Updated = time.Now().UnixMilli()
+	compact := *w
+	if len(w.Events) > 512 {
+		compact.Events = slices.Clone(w.Events[len(w.Events)-512:])
+	}
+	// Final responses belong to their durable, indexed receipt. Carrying all
+	// past requests in the hot world would grow every tick and checkpoint.
+	compact.Results = map[string]sim.Result{}
+	snapshot.World = &compact
+	b, err := json.Marshal(snapshot)
 	if err != nil {
 		return err
 	}
@@ -112,7 +125,7 @@ func (s *Store) save(a *State, r *Receipt, active bool, last int, checkpoint boo
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec("INSERT INTO worlds VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,state=excluded.state", w.ID, a.Updated, b)
+	_, err = tx.Exec("INSERT INTO worlds VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,state=excluded.state", w.ID, snapshot.Updated, b)
 	if err != nil {
 		return err
 	}
@@ -127,6 +140,38 @@ func (s *Store) save(a *State, r *Receipt, active bool, last int, checkpoint boo
 			return err
 		}
 		if _, err = tx.Exec("INSERT INTO receipts VALUES(?,?,?,?)", r.World, r.Player, r.ID, raw); err != nil {
+			return err
+		}
+	}
+	for key, final := range w.Results {
+		player, id, ok := strings.Cut(key, "_")
+		if !ok || r != nil && player == r.Player && id == r.ID {
+			continue
+		}
+		var raw []byte
+		err := tx.QueryRow("SELECT body FROM receipts WHERE world=? AND player=? AND id=?", w.ID, player, id).Scan(&raw)
+		if errors.Is(err, sql.ErrNoRows) {
+			// Isolated copies inherit intent state without sharing the parent ledger.
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		var queued Receipt
+		if err = json.Unmarshal(raw, &queued); err != nil {
+			return err
+		}
+		if !queued.Result.Queued {
+			continue
+		}
+		final.Request = id
+		queued.Result = final
+		queued.Tick = w.Tick
+		raw, err = json.Marshal(queued)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec("UPDATE receipts SET body=? WHERE world=? AND player=? AND id=?", raw, w.ID, player, id); err != nil {
 			return err
 		}
 	}
@@ -150,7 +195,13 @@ func (s *Store) save(a *State, r *Receipt, active bool, last int, checkpoint boo
 			return err
 		}
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	a.Updated = snapshot.Updated
+	w.Events = compact.Events
+	w.Results = compact.Results
+	return nil
 }
 
 type Mark struct{ Tick, Seq int }

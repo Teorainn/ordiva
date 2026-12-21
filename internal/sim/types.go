@@ -295,9 +295,6 @@ func (w *World) Log(e Event) Result {
 		}
 	}
 	w.Events = append(w.Events, e)
-	if len(w.Events) > 640 {
-		w.Events = slices.Clone(w.Events[len(w.Events)-512:])
-	}
 	if e.OK {
 		w.Stats[e.Action]++
 		w.Stats["行动费"] += e.Fee
