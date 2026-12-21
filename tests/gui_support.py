@@ -198,4 +198,3 @@ class Client:
         self.context.close()
         assert not self.errors, self.errors
         assert not self.external, "unexpected non-game requests"
-
