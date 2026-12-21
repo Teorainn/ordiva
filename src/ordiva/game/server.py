@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -21,10 +23,25 @@ _SERVICE: WorldService | None = None
 _REGISTERED = False
 
 
+def default_data_dir() -> Path:
+    """Choose a writable world directory, including for the frozen Windows app."""
+
+    override = os.environ.get("ORDIVA_DATA_DIR")
+    if override:
+        return Path(override).expanduser().resolve()
+    if getattr(sys, "frozen", False):
+        # A released executable can be extracted anywhere and launched with an
+        # arbitrary working directory.  Per-user application data is writable
+        # and survives upgrades/re-extraction of the release folder.
+        local = os.environ.get("LOCALAPPDATA")
+        return ((Path(local) if local else Path.home() / ".ordiva") / "Ordiva" / "worlds").resolve()
+    return (Path.cwd() / "data" / "worlds").resolve()
+
+
 def get_service() -> WorldService:
     global _SERVICE
     if _SERVICE is None:
-        _SERVICE = WorldService(Path.cwd() / "data" / "worlds")
+        _SERVICE = WorldService(default_data_dir())
     return _SERVICE
 
 
@@ -278,7 +295,7 @@ def register_world_pages() -> None:
         if not admin:
             return JSONResponse({"ok": False, "error": "自动测试只能由 Host DEBUG 运行。"}, status_code=403)
         from .selfcheck import run_checks
-        return JSONResponse({"ok": True, **run_checks()})
+        return JSONResponse({"ok": True, **run_checks(base_dir=svc.root)})
 
 
 def launch(*, host: str = "0.0.0.0", port: int = 8787, show: bool = True, reload: bool = False,
@@ -306,4 +323,4 @@ def launch(*, host: str = "0.0.0.0", port: int = 8787, show: bool = True, reload
            show=show, reload=reload, language="zh-CN", favicon="⚙")
 
 
-__all__ = ["launch", "register_world_pages", "get_service"]
+__all__ = ["launch", "register_world_pages", "get_service", "default_data_dir"]

@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .core.errors import OrdError
 from .sim.runtime import ColonyRuntime, create_colony, load_colony
 
@@ -35,6 +36,7 @@ def _port(text: str) -> int:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ordiva", description="Ordiva · 炉心与回响（Credit Colony 与 v1.2 世界主机）")
+    parser.add_argument("--version", action="version", version=f"Ordiva {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
     colony = commands.add_parser("colony", help="run or inspect the Credit Colony world")

@@ -1,10 +1,12 @@
 # Local environment and generated files
 .venv/
+.uv-cache/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 build/
 dist/
+release/
 *.egg-info/
 *.log
 

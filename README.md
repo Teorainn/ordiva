@@ -75,9 +75,40 @@ Host 模型额度的生成费与装载费、真实请求授权、同目标缓存
 .\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
 ```
 
-2026-12-21 的本机实跑结果：全仓 **56 tests OK**；内置 `/api/selftest` 隔离检查 **7/7**（场景/规则版本、身份与导出边界、归属与幂等、模拟模型与真实请求授权、配方与 T4 网关、归档/导入/纪元、磁盘往返）；真实 Edge 无头浏览器点 `+1 tick` 两次共 15 tick 核对到上表数值，控制台/页面/HTTP≥400 错误为 0。随后点击“开始自动”到 tick 18，看到 tick 16 补款、tick 17–18 正常出勤，核心仍为活动状态。真实外部模型调用未纳入本次离线验证；未配置端点时它按设计保持未连接，不伪装成功。
+2026-12-21 的本机实跑结果：全仓 **60 tests OK**（56 个原有引擎/CLI/视图测试 + 4 个发布打包回归）；内置 `/api/selftest` 隔离检查 **7/7**（场景/规则版本、身份与导出边界、归属与幂等、模拟模型与真实请求授权、配方与 T4 网关、归档/导入/纪元、磁盘往返）；真实 Edge 无头浏览器点 `+1 tick` 两次共 15 tick 核对到上表数值，控制台/页面/HTTP≥400 错误为 0。随后点击“开始自动”到 tick 18，看到 tick 16 补款、tick 17–18 正常出勤，核心仍为活动状态。真实外部模型调用未纳入本次离线验证；未配置端点时它按设计保持未连接，不伪装成功。
 
 实现说明：`src/ordiva/game/engine.py` 是唯一规则执行器；`dsl.py` 校验表达式与动作；`presets.py` 提供可运行基础卡与生成卡构造器；`llm.py` 负责解析、额度、缓存与授权调用；`service.py`/`server.py` 管理会话、并发写入、自动 tick、归档与导出；`views.py` 生成玩家视图；`web/` 是无额外前端构建步骤的界面。原任务书 (`ordiva-prompt-v1.2.md`) 与设计参考 (`ordiva-design-v1.2.html`) 原样保留。
+
+## 可分发的 Release 构建
+
+发布版本号为 **1.2.0**，规则仍为 v1.2，既有源码启动方式和游戏路径不变。Windows 独立版采用 PyInstaller 打包为绿色 ZIP；另有标准 Python wheel / sdist。生成物位于 `release/`（不纳入 Git），每次构建从锁文件重建。
+
+```powershell
+# 一条命令：同步构建环境 → 全仓测试 → 图标 → 独立 EXE → wheel/sdist → ZIP → SHA-256
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1
+
+# 没有网络但锁文件依赖已缓存时
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1 -Offline
+
+# 仅重建独立程序，跳过回归测试
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1 -SkipTests
+
+# 对最终 ZIP 验哈希，再从解压副本启动冻结 Host 做端到端冒烟
+.\.venv\Scripts\python.exe .\scripts\verify_release.py
+```
+
+需要在构建机预先装有 `uv`，锁文件会安装 Python 依赖与固定版本 PyInstaller 6.22.3。脚本先验证 `pyproject.toml` 与包内版本一致，再测试、打包，并用冻结 EXE 亲自确认 `--version`；最后计算校验和。工具链入口在 `packaging/entrypoint.py` / `packaging/Ordiva.spec`，图标由纯标准库脚本生成至 `packaging/ordiva.ico`，EXE 文件属性含 1.2.0 产品版本。
+
+构建产物：
+
+- `Ordiva-v1.2.0-win-x64.zip`：**下载后完整解压，双击 `Ordiva.exe`**。无参数时等价于 `gui --host 127.0.0.1`，默认端口 8787，只监听回环地址并自动打开浏览器；显式的 `gui`、`colony`、`--version` 等原有参数照常生效。独立版的默认存档放在 `%LOCALAPPDATA%\Ordiva\worlds`（或 `ORDIVA_DATA_DIR`），与解压目录、当前工作目录和源码版的 `data/worlds/` 分开，升级或移动程序不会丢档。该默认值只影响存档路径，不改变玩法实现。
+- `ordiva-1.2.0-py3-none-any.whl`：Python 3.14+ 可 `pip install`，提供同样的 `ordiva` 命令。
+- `ordiva-1.2.0.tar.gz`：源码分发。
+- `SHA256SUMS.txt` 与 `RELEASE_NOTES.md`：校验和及发布说明（也可看 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)）。ZIP 内另带 `README.txt` 快速上手与 `LICENSE`。
+
+`verify_release.py` 只使用标准库：核对 `SHA256SUMS.txt` 后把最终 ZIP 解到一个独立目录，从仓库外的工作目录启动里面的 `Ordiva.exe --version` 与 `gui --host 127.0.0.1 --port <空闲端口> --no-open`；使用隔离的 `LOCALAPPDATA` 验证默认存档目录，通过真实回环 HTTP 读取页面、JS、CSS、bootstrap 与 Host 调试态，推进 7 tick 后核对采集员钱包 2、核心地面 150，再调用打包进 EXE 的自检 7/7，并确认没有写进解压目录。默认放在 `build/release-verify` 的临时现场成功后会删除，加 `--keep` 可保留日志与数据供排查。
+
+独立包是未签名的 Windows x64 构建，首次启动可能遇到 SmartScreen 提示；请先验哈希。真实模型的网络/授权规则与源码版完全一致，仍需用户配置与明确授权，发布验收不包含外部模型调用。`packaging/` 与 `scripts/build_icon.py` 只参与制作分发物，不是游戏运行路径的一部分。
 
 ## 验收截图对应关系
 

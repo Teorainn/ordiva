@@ -1,6 +1,6 @@
 [project]
 name = "ordiva"
-version = "0.1.0"
+version = "1.2.0"
 description = "A deterministic 16x16 Credit Colony simulation and console"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -10,6 +10,11 @@ dependencies = [
 
 [project.scripts]
 ordiva = "ordiva.cli:main"
+
+[dependency-groups]
+build = [
+    "pyinstaller==6.22.3; sys_platform == 'win32'",
+]
 
 [build-system]
 requires = ["hatchling"]
