@@ -26,10 +26,13 @@ type Party struct {
 	server             *http.Server
 }
 
-func privateIP() string {
+// Only local RFC1918 adapter addresses are selectable. This does not scan
+// the network. The list is never included in a world, guest view or export.
+func privateIPs() []string {
+	addrs := []string{}
 	ifs, err := net.Interfaces()
 	if err != nil {
-		return ""
+		return addrs
 	}
 	for _, iface := range ifs {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
@@ -39,11 +42,11 @@ func privateIP() string {
 		for _, addr := range ips {
 			prefix, err := netip.ParsePrefix(addr.String())
 			if err == nil && prefix.Addr().IsPrivate() && prefix.Addr().Is4() {
-				return prefix.Addr().String()
+				addrs = append(addrs, prefix.Addr().String())
 			}
 		}
 	}
-	return ""
+	return addrs
 }
 func (s *Server) lobby(host bool) *Lobby {
 	p := s.LAN
@@ -83,12 +86,18 @@ func (s *Server) partyCommand(u *Session, c sim.Command) sim.Result {
 			return sim.No("已有联机会话。请先从原存档结束联机")
 		}
 		localOnly := c.Mode == "loopback"
-		ip := privateIP()
-		if localOnly {
-			ip = "127.0.0.1"
-		}
-		if ip == "" {
-			return sim.No("没有可用的私有 IPv4 网卡。连接到可信局域网后重试")
+		ip := "127.0.0.1"
+		if !localOnly {
+			ip = ""
+			for _, addr := range privateIPs() {
+				if c.Name == "" || c.Name == addr {
+					ip = addr
+					break
+				}
+			}
+			if ip == "" {
+				return sim.No("所选私有 IPv4 网卡不可用。连接可信局域网并刷新列表后重试")
+			}
 		}
 		ln, err := net.Listen("tcp4", ip+":0")
 		if err != nil {

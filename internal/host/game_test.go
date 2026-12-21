@@ -138,6 +138,11 @@ func TestProjection(t *testing.T) {
 			t.Fatal("guest data leak")
 		}
 	}
+	for _, key := range []string{guest, host} {
+		if call("GET", "/api/interfaces", key, "").Code != http.StatusForbidden {
+			t.Fatal("adapter list exposed over LAN")
+		}
+	}
 	if call("POST", "/api/model", guest, "{}").Code == http.StatusOK {
 		t.Fatal("model exposed")
 	}
@@ -183,5 +188,31 @@ func TestNoLiveConnection(t *testing.T) {
 	}
 	if _, err := parseDelivery(`{"Amount":30,"Early":true,"SetCredit":10}`); err == nil {
 		t.Fatal("unsafe payload")
+	}
+}
+
+func TestHostChoosesOnlyLocalPrivateAdapters(t *testing.T) {
+	now := int64(5000)
+	s, key := testServer(t, t.TempDir(), &now)
+	defer s.Close()
+	handler := s.Handler(true)
+	interfaces := func() int {
+		r := httptest.NewRequest("GET", "/api/interfaces", nil)
+		r.RemoteAddr = "127.0.0.1:39999"
+		r.Header.Set("Authorization", "Bearer "+key)
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, r)
+		return out.Code
+	}
+	if interfaces() != 403 {
+		t.Fatal("unexpected interface listing in tutorial")
+	}
+	if !s.Act(key, Request{World: s.active, ID: "openworld", Cmd: sim.Command{Op: "create"}, Spec: sim.Spec{Mode: "network", Players: 2}}).OK || interfaces() != 200 {
+		t.Fatal("not available to Host")
+	}
+	for _, name := range []string{"0.0.0.0", "127.0.0.1", "192.0.2.1", "example.invalid"} {
+		if s.Act(key, Request{World: s.active, ID: "startnet", Cmd: sim.Command{Op: "startLAN", Name: name}}).OK || s.LAN != nil {
+			t.Fatal("accepted a non-private or arbitrary listen address")
+		}
 	}
 }

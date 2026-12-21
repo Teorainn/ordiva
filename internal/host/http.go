@@ -83,6 +83,17 @@ func (s *Server) Handler(local bool) http.Handler {
 		s.mu.Unlock()
 		send(w, 200, view)
 	})
+	mux.HandleFunc("GET /api/interfaces", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		u := s.authorized(auth(r), local)
+		allowed := local && u != nil && u.Host && s.worlds[u.World].World.Mode == "network"
+		s.mu.Unlock()
+		if !allowed {
+			send(w, 403, sim.No("仅联机世界的本机 Host 可以选择网卡"))
+			return
+		}
+		send(w, 200, privateIPs())
+	})
 	mux.HandleFunc("GET /api/report", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		u := s.authorized(auth(r), local)

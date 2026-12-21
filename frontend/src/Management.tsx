@@ -4,6 +4,7 @@ import {usePlay,Field,NumberField,Pair,Switch,Tip} from './context'
 import {modes} from './types'
 import type {Spec} from './types'
 import {Clipboard,Export} from './Dialogs'
+import {api} from './net'
 const choices=[
  {mode:'tutorial',Icon:BookOpen,text:'一间房、一条采运路线，跟随引导体验。'},
  {mode:'practice',Icon:Gamepad2,text:'单房空白练习，自己生产第一台采运机。'},
@@ -76,6 +77,16 @@ function NetworkPanel(){
  const me=race&&g.Units[race.Units[g.Me.ID]]
  const foe=race&&g.Units[race.Units[g.Me.ID==='p1'?'p2':'p1']]
  const [creating,setCreate]=useState(false),[address,setAddress]=useState('')
+ const [adapters,setAdapters]=useState<string[]>()
+ const [adapter,setAdapter]=useState('')
+ const [adapterError,alertAdapter]=useState(false)
+ const refreshAdapters=async()=>{
+  try{
+   const options=await api<string[]>('interfaces')
+   setAdapters(options);alertAdapter(false)
+   setAdapter(previous=>options.includes(previous)?previous:options[0]||'')
+  }catch{alertAdapter(true)}
+ }
  const lobby=snap.Lobby
  const join=()=>{
   try{
@@ -109,7 +120,15 @@ function NetworkPanel(){
    <div className="row wrap"><Export/>{snap.Host?<button className="warn" onClick={()=>run({Op:'endLAN'})}>结束联机会话</button>:<button onClick={()=>leave()}><LogOut/>退出席位</button>}</div>
   </>:<>
    <Tip>只在可信局域网开启。使用机内私有网卡与明文 HTTP，适用于互通的家庭或测试网络。两台设备需要允许本机端口通讯。主机密钥和模型设置不会分享。</Tip>
-   {snap.Host&&(g.Mode==='network'?<><button disabled={working} className="primary" onClick={()=>run({Op:'startLAN'})}><Wifi/>开启局域网联机</button>
+   {snap.Host&&(g.Mode==='network'?<>
+     <div className="row wrap">
+      <div className="flex"><Field label="Host 本机网卡"><select value={adapter} onChange={e=>setAdapter(e.target.value)}>
+       <option value="">自动选择私有 IPv4</option>{adapters?.map(ip=><option key={ip}>{ip}</option>)}
+      </select></Field></div>
+      <button onClick={refreshAdapters}>刷新可用网卡</button>
+     </div>
+     {adapterError?<Tip>无法读取本机网卡。请确认仍是联机世界的主机。</Tip>:adapters?.length===0?<Tip>未发现私有 IPv4，连接到同一局域网后再刷新。</Tip>:null}
+     <button disabled={working} className="primary" onClick={()=>run({Op:'startLAN',Name:adapter})}><Wifi/>开启局域网联机</button>
      <details className="well"><summary>只有一台电脑</summary><Tip>单独的临时回环入口。使用另一个浏览器或无痕窗口扮演来宾，不会开放给局域网内其他设备。</Tip>
      <button disabled={working} onClick={()=>run({Op:'startLAN',Mode:'loopback'})}>开启同机双端预检</button></details></>:<button className="primary" onClick={()=>setCreate(true)}><Plus/>新建联机世界</button>)}
    <button onClick={()=>open('worlds')}>打开已有联机存档</button>

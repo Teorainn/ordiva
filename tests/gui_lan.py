@@ -35,6 +35,10 @@ def run(browser, app, launcher):
     h = Client(browser, launcher.read_text()).startup()
     h.create("局域网", crossing=True, tick_ms=1000)
     h.click("局域网联机")
+    with h.page.expect_response("**/api/interfaces") as response:
+        h.click("刷新可用网卡")
+    assert response.value.status == 200
+    assert h.field("Host 本机网卡").is_visible()
     private = os.environ.get("ORDIVA_PRIVATE_LAN") == "1"
     if private:
         h.action("开启局域网联机")
