@@ -1,0 +1,114 @@
+"""Build the offline player archive from an explicit allowlist."""
+from __future__ import annotations
+
+import base64
+import gzip
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "out"
+DIST = "Ordiva-linux-x86_64.tar.gz"
+DOCS = {
+    "PLAY": "玩家手册",
+    "ACCEPTANCE": "验收报告",
+    "BUILD": "构建与验证",
+    "DECISIONS": "项目决策",
+}
+
+
+def run(*cmd):
+    env = {**os.environ, "GOOS": "linux", "GOARCH": "amd64", "CGO_ENABLED": "0"}
+    return subprocess.check_output(cmd, env=env, cwd=ROOT).decode("utf-8")
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def archive(path, prefix, contents):
+    """Make reproducible archives with the executable bit set on the launcher."""
+    with path.open("wb") as stream, gzip.GzipFile(filename="", mode="wb", fileobj=stream, mtime=0) as gz:
+        with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tar:
+            for name, data in sorted(contents.items()):
+                if name.startswith("/") or ".." in Path(name).parts:
+                    raise ValueError(name)
+                info = tarfile.TarInfo(prefix + "/" + name)
+                info.mode = 0o755 if name == "Ordiva" else 0o644
+                # Pin timestamps to the release day for reproducible click-to-extract packages.
+                info.mtime = int(os.environ.get("SOURCE_DATE_EPOCH", "1797811200"))
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+    with tarfile.open(path) as tar:
+        assert len(tar.getmembers()) == len(contents)
+        for name, data in contents.items():
+            item = tar.getmember(prefix + "/" + name)
+            assert bool(item.mode & 0o111) == (name == "Ordiva")
+            assert item.isfile() and tar.extractfile(item).read() == data
+
+
+def notices():
+    all_licenses = ["Ordiva · Third-party notices", "Bundled Go components and browser dependencies"]
+    modules = set(run("go", "list", "-deps", "-f",
+                      "{{with .Module}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}",
+                      "./cmd/ordiva").splitlines())
+    sources = [("Go " + run("go", "env", "GOVERSION").strip(), Path(run("go", "env", "GOROOT").strip()))]
+    for line in sorted(modules):
+        if line and not line.startswith("ordiva|"):
+            name, version, folder = line.split("|")
+            sources.append((f"{name} {version}", Path(folder)))
+    web = ROOT / "frontend"
+    for key, pkg in json.loads((web / "package-lock.json").read_text())["packages"].items():
+        if key and not pkg.get("dev"):
+            sources.append((key.removeprefix("node_modules/") + " " + pkg["version"], web / key))
+    for name, directory in sources:
+        files = sorted(p for p in directory.iterdir() if p.is_file() and
+                       p.name.lower().startswith(("license", "copying", "notice", "copyright")))
+        if not files:
+            raise RuntimeError(f"Review distribution notices for {name}")
+        all_licenses.append("\n" + "=" * 64 + "\n" + name)
+        for item in files:
+            all_licenses.extend([item.name, item.read_text().strip()])
+    return ("\n\n".join(all_licenses) + "\n").encode()
+
+
+def reader(name):
+    """Render native-language local documents, with no script or network dependencies."""
+    title = DOCS[name]
+    css = (ROOT / "scripts/doc.css").read_text()
+    logo = base64.b64encode((ROOT / "frontend/public/mark.svg").read_bytes()).decode()
+    body = run("pandoc", "--from=gfm", "--to=html5", "--wrap=none", f"docs/{name}.md")
+    body = body.replace("<td>通过</td>", '<td class="pass">通过</td>')
+    body = re.sub(r"<td>(未执行|受阻|失败)</td>", r'<td class="pending">\1</td>', body)
+    headings = re.findall(r'<h2 id="([^"]+)">([^<]+)</h2>', body)
+    nav = "".join(f'<a href="#{target}">{text}</a>' for target, text in headings)
+    if nav:
+        body = body.replace("</p>", f"</p>\n<nav>{nav}</nav>", 1)
+    return f"""<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Ordiva · {title}</title><style>{css}</style></head><body>
+<header><div><img src="data:image/svg+xml;base64,{logo}" alt=""><b>Ordiva</b><span>{title}</span></div></header>
+<main>{body}</main></body></html>""".encode()
+
+
+def main():
+    payload = {"Ordiva": (OUT / "Ordiva").read_bytes(), "LICENSE": (ROOT / "LICENSE").read_bytes(),
+               "Third-Party-Notices.txt": notices()}
+    for stem, title in DOCS.items():
+        data = reader(stem)
+        (OUT / (title + ".html")).write_bytes(data)
+        payload[title + ".html"] = data
+    archive(OUT / DIST, "Ordiva", payload)
+    print("Verified", DIST, digest(OUT / DIST))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,55 @@
+/* Standalone offline reader, including narrow displays and print. */
+:root {
+  color-scheme: light;
+  --ink: #0e2430;
+  --teal: #006854;
+  --rule: #d6e3e1;
+  --paper: #fcfdfb;
+  font-family: system-ui, "Noto Sans CJK SC", sans-serif;
+  line-height: 1.8;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+header { background: #0f1d29; color: #fff }
+header div { display: flex; align-items: center; gap: .8rem; padding: 1.1rem 0 }
+header b { letter-spacing: -.035em; font-size: 1.3rem }
+header span { color: #7ee5c7; font-size: .86rem; margin-left: auto }
+header img { width: 32px }
+header div, main { width: min(92%, 64rem); margin-inline: auto }
+main { padding-block: 2rem 5rem }
+h1,h2,h3 { line-height: 1.35; letter-spacing: -.025em }
+h1 { font-size: clamp(1.8rem,4vw,2.45rem); margin: .2rem 0 1rem }
+h2 { font-size: 1.4rem; border-top: 1px solid var(--rule); color: var(--teal); padding-top: 1.1rem; margin-top: 2.2rem }
+main > p:first-of-type { font-size: 1.1rem }
+nav { display: flex; gap: .5rem; flex-wrap: wrap; margin-block: 1.3rem }
+nav a { font-size: .88rem; background: #e5f3ee; padding: .35rem .7rem; border-radius: .45rem; text-decoration: none }
+a { color: var(--teal) }
+a:focus, a:hover { text-decoration: underline }
+ul, ol { padding-left: 1.5rem }
+li + li { margin-top: .45rem }
+table { width: 100%; border-spacing: 0; font-size: .95rem; border-bottom: 1px solid var(--rule) }
+td, th { padding: .68rem .8rem; border-top: 1px solid var(--rule); vertical-align: top; text-align: left }
+th { color: var(--teal); background: #e5f3ee; position: sticky; top: 0 }
+tr:nth-child(even) td { background: #f0f6f5 }
+td:first-child { font-weight: 600; min-width: 6em }
+tr:has(td:nth-child(3)) td:nth-child(-n+2) { white-space: nowrap; min-width: 4em }
+td.pending { color: #9b451a; font-weight: 700 }
+td.pass { color: var(--teal) }
+code, pre { font-family: ui-monospace, monospace; font-size: .94em; background: #eaf1f1; padding: .12rem .25rem; border-radius: .2rem }
+body, code { overflow-wrap: anywhere }
+pre { white-space: pre-wrap; padding: 1rem }
+@media (max-width: 600px) {
+  main { padding-top: 1rem }
+  td, th { padding: .55rem .3rem; font-size: .87rem }
+  td:first-child { min-width: 4.5em }
+  tr:has(td:nth-child(3)) td:nth-child(-n+2) { min-width: 3.3em }
+}
+@media print {
+  header, nav { display: none }
+  main { width: 100%; padding: 0 }
+  th { position: static }
+  tr { break-inside: avoid }
+  h2, h3 { break-after: avoid }
+}
