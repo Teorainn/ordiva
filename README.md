@@ -2,13 +2,15 @@
 
 Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略卡，让它们从负熵点带回 credit，再把收入投入生产、运输和防守。每座生产点都有独立库存。即便两间房都归你管理，物资也得由单位实际运到。
 
-**当前为可玩原型**，面向 Linux x86-64 图形桌面。单机玩法可离线运行，模型功能使用本地模拟数据。跨设备局域网仍待实测。
+**[v0.1.0-alpha.1 预发布版](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1)**，面向 Linux x86-64 图形桌面。单机玩法可离线运行，模型功能使用本地模拟数据。跨设备局域网仍待实测。
 
 [玩家手册](docs/PLAY.md) · [构建与验证](docs/BUILD.md) · [项目决策](docs/DECISIONS.md) · [验收报告](docs/ACCEPTANCE.md) · [更新日志](CHANGELOG.md) · [待办事项](TODO.md)
 
 ## 第一次玩
 
-已有游戏包时，把 `Ordiva-linux-x86_64.tar.gz` 解压到可写目录，双击 **Ordiva**。启动器通过 `xdg-open` 打开系统默认浏览器。若桌面要求确认执行权限，在文件属性中允许作为程序运行。游戏包内附 `快速开始.txt`，无需安装开发工具。
+在[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1)的 Assets 中下载 `Ordiva-linux-x86_64.tar.gz`。如需校验，把 `SHA256SUMS` 下载到同一目录，运行 `sha256sum -c SHA256SUMS`。GitHub 自动生成的 Source code 压缩包供开发者构建使用。
+
+将游戏包解压到可写目录，双击 **Ordiva**。启动器通过 `xdg-open` 打开系统默认浏览器。若桌面要求确认执行权限，在文件属性中允许作为程序运行。游戏包内附 `快速开始.txt`，无需安装开发工具。
 
 1. 进入单房教程，点击「运行默认策略」。跟着 1 号采运机从 (7,6) 出发，到金色晶体处采集，再回到生产点旁交货。
 2. 看顶部的两种余额。**credit** 支付制造、移动和交接，**Host 额度**用于生成和装载策略。已装卡运行时不再扣额度。
