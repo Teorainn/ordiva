@@ -55,7 +55,7 @@ def archive(path, prefix, contents):
 
 def notices():
     all_licenses = ["Ordiva · Third-party notices", "Bundled Go components and browser dependencies"]
-    modules = set(run("go", "list", "-deps", "-f",
+    modules = set(run("go", "list", "-buildvcs=false", "-deps", "-f",
                       "{{with .Module}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}",
                       "./cmd/ordiva").splitlines())
     sources = [("Go " + run("go", "env", "GOVERSION").strip(), Path(run("go", "env", "GOROOT").strip()))]
