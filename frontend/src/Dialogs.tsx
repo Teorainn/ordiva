@@ -93,11 +93,11 @@ function Globals(){
  </div>
 }
 export default function Dialogs(){
- const {panel,open,g}=usePlay()
+ const {panel,open,g,pick}=usePlay()
  const dialog=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const el=dialog.current!;el.focus()},[])
+ useEffect(()=>{if(!pick)dialog.current?.focus()},[pick])
  const debugChild=debugPanels.includes(panel)
- return <dialog open tabIndex={-1} aria-modal="true" ref={dialog} className={'dialog dlg-'+panel} onCancel={e=>{e.preventDefault();open('')}} onClick={e=>{if(e.target===dialog.current)open('')}}>
+ return <dialog open tabIndex={-1} aria-modal="true" aria-label={names[panel]} ref={dialog} className={'dialog dlg-'+panel} onCancel={e=>{e.preventDefault();open('')}} onClick={e=>{if(e.target===dialog.current)open('')}}>
   <div className="dialog-card">
    <div className="dialog-head">
     {debugChild&&g.View.Debug&&<IconButton label="返回调试中心" onClick={()=>open('debug')}><ArrowLeft/></IconButton>}

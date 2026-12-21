@@ -1,4 +1,4 @@
-import {useState,useEffect} from 'react'
+import {useState,useEffect,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ChevronDown,Box,Settings2,Layers2,AlertTriangle,Check,RotateCw,WifiOff,Signal,FlaskConical,Menu,Bookmark,Network,Diamond,Boxes,X,ArrowRight,ArrowUpRight} from 'lucide-react'
 import {useServer} from './net'
@@ -8,9 +8,9 @@ import {eq,origin,owned,pad,roomId,modes} from './types'
 import type {Snapshot,Pos} from './types'
 import MapView from './MapView'
 import Rail from './Rail'
-import Dialogs from './Dialogs'
 import './style.css'
 
+const Dialogs=lazy(()=>import('./Dialogs'))
 function Logo(){return <div className="wordmark"><img src="/mark.svg" alt=""/>Ordiva</div>}
 type Net=ReturnType<typeof useServer>
 function GameUI({client,snap}:{client:Net,snap:Snapshot}){
@@ -57,6 +57,7 @@ function GameUI({client,snap}:{client:Net,snap:Snapshot}){
  }
  return <GameContext.Provider value={value}>
   <main className="shell">
+   <div style={{display:"contents"}} inert={!!panel&&!pick}>
    <header className="bar">
     <button className="brand" onClick={()=>open('worlds')} aria-label="Ordiva 世界管理"><Logo/></button>
     <div className="vertical"/>
@@ -87,11 +88,12 @@ function GameUI({client,snap}:{client:Net,snap:Snapshot}){
     <button className="ticker" onClick={()=>open('logs')}><span className="feed-title"><Box/>事件</span>{recent&&<><span className="mono">#{pad(recent.Seq)}</span><b className={!recent.OK?'warn':''}>{recent.Action}</b><span className="ellipsis">{recent.Reason}</span></>}<ArrowUpRight/></button>
     <button className="connect" onClick={()=>open('network')}>{status==='online'?<Signal/>:<WifiOff/>}<span>{status!=='online'?'正在重连':snap.Lobby?'局域网':title?'本机演练':'本机世界'}</span><i/> {g.Me.Name}{g.View.Debug&&' · DEBUG'}</button>
    </footer>
+   </div>
    {!!snap.Backlog&&<div className="banner">正在恢复离线进度，尚余 {snap.Backlog} 步</div>}
    {status==='offline'&&<div className="banner">连接中断，正在重连。地图显示最后一次已确认的状态。<button onClick={()=>location.reload()}>重新加入</button></div>}
    {pending&&<div className="banner warn">上次请求尚未收到回执 <button onClick={retry} disabled={working}>核对并重试</button></div>}
    {snap.Error&&<div className="banner warn">{snap.Error}</div>}
-   {panel&&<div style={{display:pick?'none':'contents'}}><Dialogs key={panel}/></div>}
+   {panel&&<div style={{display:pick?'none':'contents'}}><Suspense fallback={<div className="banner">正在打开…</div>}><Dialogs key={panel}/></Suspense></div>}
    {feedback&&<div className={'toast '+(feedback.OK?'ok':'err')} role="status">{feedback.OK?<Check/>:<AlertTriangle/>}<span>{feedback.Message}</span><IconButton label="关闭提示" onClick={()=>setFeedback(undefined)}><X/></IconButton></div>}
   </main>
  </GameContext.Provider>

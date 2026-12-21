@@ -4,6 +4,9 @@
 /internal/ui/site/index.html
 /internal/ui/site/*.svg
 /out/
+Ordiva-data/
+__pycache__/
+*.py[cod]
 /.artifacts/
 *.sqlite*
 *.db

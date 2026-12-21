@@ -23,7 +23,7 @@ function Production(){
  const [base,setBase]=useState(home?.ID||'')
  const [kind,change]=useState(guide===5?'wall':guide===4?'worker':'courier')
  const [custom,modify]=useState(guide===2)
- const [chosen,setChosen]=useState<string[]>(['route','break'])
+ const [chosen,setChosen]=useState<string[]>(()=>guide===2?['route','break']:(g.Plans.find(p=>p.Kind===kind)?.Cards??[]))
  const [position,place]=useState<Pos>()
  const [amount,fuel]=useState(0)
  const [result,report]=useState<Result>()
@@ -46,7 +46,7 @@ function Production(){
  }
  return <div className="stack">
   <SelectUnit list={bases} id={base} set={id=>{setBase(id);place(undefined)}} label="生产点"/>
-  <div className="seg">{[['courier','移动单位'],['wall','固定设施']].map(([id,name],j)=><button key={id} className={fixed===!!j?'selected':''} onClick={()=>{change(id);place(undefined);fuel(0)}}>{name}</button>)}</div>
+  <div className="seg">{[['courier','移动单位'],['wall','固定设施']].map(([id,name],j)=><button key={id} className={fixed===!!j?'selected':''} onClick={()=>{change(id);setChosen(g.Plans.find(p=>p.Kind===id)?.Cards??[]);place(undefined);fuel(0);report(undefined)}}>{name}</button>)}</div>
   <div className="plan-grid">{g.Plans.filter(b=>['wall','tower','bank'].includes(b.Kind)===fixed).map(b=><button className={'plan '+(b.Kind===kind?'selected':'')} key={b.Kind} onClick={()=>{change(b.Kind);setChosen(b.Cards);fuel(0);place(undefined);report(undefined)}}>{b.Kind==='courier'?<Truck/>:b.Kind==='worker'?<Wrench/>:b.Kind==='raider'?<Scan/>:<Boxes/>}<b>{b.Name}</b><small>{b.HP} 耐久</small></button>)}</div>
   {!fixed&&<Switch label="自选已生成的策略卡" value={custom} set={modify}/>}
   {custom&&!fixed?<div className="chips">{chips.map(c=><button key={c.ID} className={chosen.includes(c.ID)?'selected':''} onClick={()=>setChosen(x=>x.includes(c.ID)?x.filter(id=>id!==c.ID):[...x.filter(id=>g.Cards[id]?.Family!==c.Family),c.ID])}>{chosen.includes(c.ID)&&<Check/>}{c.Name} v{c.Version}</button>)}</div>:null}
@@ -64,6 +64,7 @@ function Production(){
    <Pair label="本地总扣款 / 现有">{fee} / {h.Bag?.credit||0} credit</Pair>
    <Pair label="装载 / 可用额度">{quota} / {g.Me.Quota}</Pair>
   </div>
+  {!pos?<Tip>没有可用位置。请先移开占位单位或破除障碍。</Tip>:!ids.length?<Tip>选择至少一张策略卡后才能生产。</Tip>:h.Bag&&((h.Bag.credit||0)<fee||Object.entries(plan.BOM||{}).some(([k,n])=>(h.Bag?.[k]||0)<n))?<Tip>本地投入不足。可运入 credit 或先在这里制造缺少的原料。</Tip>:quota>g.Me.Quota?<Tip>装载额度不足。可减少卡数或等待下一次补发。</Tip>:null}
   {fixed&&<Tip>设施占有小格，不可移动。建造前在制造页准备原料。</Tip>}
   <Feedback value={result}/>
   <div className="row wrap"><button onClick={()=>open('resources')}>制造原料</button>

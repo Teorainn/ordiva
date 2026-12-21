@@ -209,9 +209,10 @@ footer button svg{width:15px;height:15px}
 .connect svg{color:var(--hi)}
 .connect i{height:4px;width:4px;background:#587683;border-radius:50%}
 .toast,.banner{position:fixed;z-index:80;display:flex;align-items:center;gap:10px;bottom:55px;left:50%;transform:translateX(-50%);background:#182d39;box-shadow:0 8px 40px #0004;padding:8px 12px 8px 16px;border:1px solid #436274;border-radius:11px;font-size:14px;width:max-content;max-width:min(calc(100vw - 24px),600px);overflow-wrap:anywhere}
+.toast{bottom:auto;top:8px;pointer-events:none}
 .toast.err{background:#38252c;border-color:#76463f}
 .toast.ok>svg{color:var(--hi)}
-.toast .icon{height:28px;width:28px}
+ .toast .icon{pointer-events:auto;height:28px;width:28px}
 .toast .icon svg{width:15px;height:15px}
 .banner{top:70px;bottom:auto}
 .splash{height:100%;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#1a4050,#0e1b26 72%)}
