@@ -1,0 +1,182 @@
+package sim
+
+import (
+	"reflect"
+	"slices"
+)
+
+func (p *probe) lab() *World              { return p.start(Spec{Mode: "lab", Players: 2, Extra: true}) }
+func (p *probe) tutorial() *World         { return p.start(Spec{Mode: "tutorial"}) }
+func one(player string, c Command) Intent { return Intent{Player: player, Cmd: c, Rule: "probe"} }
+func (p *probe) tick(player string, cmd Command) Result {
+	w := p.w
+	cmd.Request = uidInProbe(w, cmd.Actor)
+	r := w.Command(player, cmd, true)
+	if !r.Queued {
+		return r
+	}
+	w.Step()
+	return w.Results[cmd.Request]
+}
+func uidInProbe(w *World, id string) string {
+	return id + "." + w.Core(0).At.String() + "." + Pos{w.Tick, w.Seq}.String()
+}
+func init() {
+	cases[1] = func(p *probe) {
+		w := p.lab()
+		for _, pos := range []Pos{{7, 6}, {5, 6}} {
+			r := w.produce(one("p1", Command{Actor: "h1", At: pos, Kind: "courier"}))
+			p.require(r.OK, "生产 %s · %s", pos, r.Message)
+		}
+		p.require(w.Validate() == nil, "不同格同时存在")
+		bad := w.Clone()
+		bad.Units["u2"].At = bad.Units["u1"].At
+		p.require(bad.Validate() != nil, "拒绝 T2 叠放")
+		bad = w.Clone()
+		bad.Units["h2"].At = bad.Core(0).At
+		p.require(bad.Validate() != nil, "拒绝 T3 重复绑定")
+		bad = w.Clone()
+		bad.Binds[ClockAddress] = Binding{ID: "second"}
+		p.require(bad.Validate() != nil, "拒绝覆盖 T1 时钟绑定")
+		p.require(!w.Command("p1", Command{Op: "move", Actor: "world", At: Pos{7, 6}}, true).OK, "T4 无权覆盖占位")
+	}
+	cases[2] = func(p *probe) {
+		w := p.start(Spec{Mode: "lab", Players: 2, Scenario: "race"})
+		again := w.Clone()
+		w.Step()
+		again.Step()
+		x := w.Occupant(Pos{12, 6})
+		y := again.Occupant(Pos{12, 6})
+		p.require(x != nil && y != nil && x.ID == y.ID && w.Stats["移动"] == 1 && w.Stats["拒绝"] == 1, "一个成功、一个原地保留，同种子重放一致")
+		p.note("胜者 %s", x.ID)
+	}
+	cases[3] = func(p *probe) {
+		w := p.lab()
+		for _, at := range [][]Pos{nil, {{5, 6}, {6, 5}}} {
+			r := p.tick("p1", Command{Op: "regulate", Actor: "h1", Mode: "hold", Targets: at})
+			p.require(r.OK, "%s", r.Message)
+		}
+		p.require(!p.tick("p1", Command{Op: "regulate", Actor: "h1", Mode: "hold", Targets: []Pos{w.Core(1).At}}).OK, "跨房管理被拒")
+		p.require(!p.tick("p1", Command{Op: "regulate", Actor: "h1", Mode: "mint"}).OK, "未知管理策略被拒")
+		w = p.tutorial()
+		p.require(!p.tick("p1", Command{Op: "regulate", Actor: "u1", Mode: "hold"}).OK, "移动单位不能冒用管理权")
+	}
+	cases[4] = func(p *probe) {
+		w := p.lab()
+		a, b := w.Core(0), w.Core(2)
+		a.Bag[Money] = 0
+		prev := b.Bag.Clone()
+		r := w.produce(one("p1", Command{Actor: a.ID, Kind: "courier", At: Pos{7, 6}}))
+		p.require(a.Owner == b.Owner && !r.OK && reflect.DeepEqual(b.Bag, prev), "同一玩家的异房余额不能用于本地生产 · %s", r.Message)
+	}
+	cases[5] = func(p *probe) {
+		w := p.start(Spec{Mode: "lab", Players: 1, Scenario: "capacity"})
+		at := Pos{7, 6}
+		u := w.Occupant(at)
+		u.At = Pos{8, 6}
+		p.require(w.move(one("p1", Command{Actor: u.ID, At: at, Op: "move"})).OK, "随身 400 进入地面有 700 的空格")
+		for _, n := range []int{400, 300, 299} {
+			r := p.tick("p1", Command{Op: "deposit", Actor: u.ID, At: at, Amount: n, Item: Wood})
+			p.require(r.OK == (n == 299) && u.Bag[Wood]+w.peek(at)[Wood] == 1100, "交付 %d → %s", n, r.Message)
+		}
+		p.require(w.peek(at)[Wood] == 999 && u.Bag[Wood] == 101, "地面 999、随身 101")
+	}
+	cases[6] = func(p *probe) {
+		w := p.start(Spec{Mode: "lab", Players: 1, Scenario: "capacity"})
+		at := Pos{7, 6}
+		e := w.Occupant(at)
+		e.Bag[Stone] = 1
+		w.cell(at).Values[Stone] = 999
+		mine, cell := e.Bag.Clone(), w.peek(at).Clone()
+		r := p.tick("p1", Command{Op: "deposit", Actor: e.ID, At: at, Goods: Stock{Wood: 299, Stone: 1}})
+		p.require(!r.OK && reflect.DeepEqual(mine, e.Bag) && reflect.DeepEqual(cell, w.peek(at)), "石材超界，木材与行动费整笔回退")
+		e.Bag[Money] = 10
+		for j := 0; j < 2; j++ {
+			r = w.transfer(one("p1", Command{Op: "deposit", Actor: e.ID, At: at, Amount: 9}))
+			p.require(r.OK == (j == 0), "支出第 %d 笔 · %s", j+1, r.Message)
+		}
+	}
+	cases[7] = func(p *probe) {
+		w := p.start(Spec{Mode: "lab", Blank: true, Players: 1})
+		d := Variable{Name: Wood, Type: "int", Scope: "stock", IncludeMin: true, Max: 1000, Cents: 1000, Use: "试验"}
+		p.require(w.Command("p1", Command{Op: "register", Actor: "h1", Variable: &d}, false).OK && w.Core(0).Bag[Wood] == 0, "木材注册但未生成实物")
+		for _, k := range []string{Money, Node} {
+			p.require(!w.Command("p1", Command{Op: "setVar", Name: k, Value: 1}, true).OK, "拒绝直接改写 %s", k)
+		}
+	}
+	cases[8] = func(p *probe) {
+		w := p.lab()
+		for _, entry := range [][3]int{{10, 10, 0}, {11, 10, 1}, {100, 99, 1}, {100, 100, 0}, {100, 101, 0}} {
+			in, out, pass := entry[0], entry[1], entry[2]
+			output := Stock{Wood: 1}
+			if out > 10 {
+				output = Stock{Wood: 9, Money: out - 90}
+			}
+			_, _, err := w.Quote(Recipe{Name: "校验", Use: "对照", In: Stock{Money: in}, Out: output, Loss: 1})
+			p.require((err == nil) == (pass == 1), "投入 %d / 产值 %d，允许 %t", in, out, err == nil)
+		}
+	}
+	cases[9] = func(p *probe) {
+		w := p.lab()
+		h := w.Core(0)
+		credit := w.Players["p1"]
+		c := Command{Op: "produce", Actor: h.ID, At: Pos{7, 6}, Kind: "courier"}
+		h.Bag[Money] = 68
+		p.require(!w.produce(one("p1", c)).OK && h.Bag[Money] == 68, "本地缺 1，拒绝生产")
+		h.Bag[Money] = 100
+		credit.Quota = 3
+		p.require(!w.produce(one("p1", c)).OK && h.Bag[Money] == 100, "装载缺 1，整笔回退")
+		credit.Quota = 10
+		res := w.produce(one("p1", c))
+		p.require(res.OK && w.Units[res.ID].Value == 50 && h.Bag[Money] == 31, "60 制造 + 1 行动 + 8 启动，内含价值 50")
+		h.Bag[Money] = 100
+		p.require(!w.produce(one("p1", c)).OK && h.Bag[Money] == 100 && credit.Quota == 6, "重复占格未扣费")
+	}
+	cases[10] = func(p *probe) {
+		w := p.lab()
+		c := Command{Actor: "h1", Op: "generate", Goal: "带回 30，来源空了先回来"}
+		r := w.Generate("p1", c, "mock", Mock)
+		p.require(r.OK, "模拟生成成功")
+		before := w.Players["p1"].Spent
+		for _, d := range Directions[:3] {
+			x := w.produce(one("p1", Command{Actor: "h1", Kind: "courier", At: w.Core(0).At.Add(d), Cards: []string{r.Card}}))
+			p.require(x.OK, "装载到 %s", x.ID)
+			for j := 0; j < 100; j++ {
+				on, _ := Eval(w.Equipped(w.Units[x.ID], "haul").When, Facts{Cargo: 30})
+				if !on {
+					panic("触发失败")
+				}
+			}
+		}
+		p.require(before == w.Config.GenFee && w.Players["p1"].Spent == before+3*w.Config.LoadFee, "300 次触发，生成和装载共扣 %d", w.Players["p1"].Spent)
+	}
+	cases[11] = func(p *probe) {
+		w := p.tutorial()
+		u := w.Players["p1"]
+		u.Quota = 0
+		r := w.Generate("p1", Command{Actor: "h1", Goal: "带回 30"}, "mock", Mock)
+		p.require(!r.OK, "额度不足不能生成")
+		w.Advance(6, true)
+		p.require(w.Units["u1"].Trips == 1, "无额度正常回运")
+		w.Advance(30, true)
+		w.Advance(30, true)
+		p.require(u.Quota == w.Config.Grant, "重复读取不重复发放 · %d", u.Quota)
+	}
+	cases[12] = func(p *probe) {
+		w := p.lab()
+		c := Command{Actor: "h1", Goal: "带回 30", Op: "generate"}
+		a := w.Generate("p1", c, "mock", Mock)
+		b := w.Generate("p1", c, "mock", Mock)
+		p.require(a.OK && b.Cached && a.Card == b.Card, "同目标同身份复用")
+		c.Actor = "h2"
+		d := w.Generate("p2", c, "mock", Mock)
+		p.require(d.OK && !d.Cached && d.Card != a.Card, "玩家之间不共享私有卡")
+		prev := w.Players["p2"].Quota
+		for _, f := range []string{"invalid", "denied", "deep", "timeout"} {
+			c.Fault = f
+			r := w.Generate("p2", c, "mock", Mock)
+			p.require(!r.OK && w.Players["p2"].Quota == prev, "%s · %s", f, r.Message)
+		}
+		p.require(!slices.Contains(w.Units["h2"].Cards, a.Card), "无越权卡绑定")
+	}
+}

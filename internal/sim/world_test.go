@@ -73,3 +73,11 @@ func TestClock(t *testing.T) {
 		t.Fatal("lost subsecond")
 	}
 }
+
+func TestVerificationCenter(t *testing.T) {
+	for _, c := range Checks("") {
+		if c.Status == "失败" {
+			t.Errorf("%s %s · %s | %v", c.ID, c.Title, c.Detail, c.Trace)
+		}
+	}
+}
