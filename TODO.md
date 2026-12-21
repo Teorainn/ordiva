@@ -38,6 +38,7 @@
 
 ## 已验证的里程碑
 
+- [x] [v0.1.0-alpha.2](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2) 仅附 Windows 与 Linux 桌面包。两个附件已回读校验 SHA-256。Windows Server 2025 [原生运行器](https://github.com/Teorainn/ordiva/actions/runs/50807152691/job/156795707810)通过文件锁、启动、交付、退出、重启和回执去重。
 - [x] Linux 与 Wine 下的 Windows x64 启动器通过[启动及持久化测试](tests/desktop.py)，Web 通过[独立静态站点测试](tests/web.py)。
 - [x] 单房教程与空白练习完成两轮付费采运，正式世界可自行组装和再生产。
 - [x] 模拟回运卡完成正常与提前返回两条路径，异常输出不扣生成费，重复使用命中缓存。

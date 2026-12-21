@@ -18,5 +18,5 @@ GOOS=ios GOARCH=arm64 CGO_ENABLED=1 go build -buildmode=c-archive -trimpath -bui
     -o "$bundle/Ordiva"
 cp platform/ios/Info.plist LICENSE "$dest/Third-Party-Notices.txt" "$bundle/"
 plutil -lint "$bundle/Info.plist"
-xcrun lipo -verify_arch arm64 "$bundle/Ordiva"
+xcrun lipo "$bundle/Ordiva" -verify_arch arm64
 echo "Unsigned iOS device build: $bundle"

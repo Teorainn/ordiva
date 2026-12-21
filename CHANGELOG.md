@@ -2,6 +2,13 @@
 
 按日期记录玩家可见的变化、影响存档或联机的修复及验收进展。[当前用法](README.md) · [待办事项](TODO.md)
 
+## 未发布
+
+### 2026-12-21
+
+- 修正 iOS 构建末尾的 `lipo` 参数顺序。标签 v0.1.0-alpha.2 中的旧脚本在链接后会误报架构检查失败。构建 iOS 请使用开发分支。
+- 首页新增 Windows 和 Linux 游戏包的直接下载链接。
+
 ## [v0.1.0-alpha.2](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2) · 2026-12-21
 
 ### 桌面试玩
@@ -15,11 +22,11 @@
 - 统一构建入口支持 Windows、Linux、Web 和 iOS。当前只分发两种桌面包。
 - 静态 Web 版使用 Go WebAssembly，存档写入 IndexedDB，同一来源只允许一个活动标签页。支持单机和多方推演。
 - iOS 新增 UIKit、WKWebView 和本机 Go Host 构建脚本，需 Apple 工具链完成链接、签名与设备测试。
-- Linux 与 Windows 兼容层通过桌面存档测试。Web 版通过浏览器复验。Windows 原生桌面、iOS 真机和跨设备局域网仍待实测。
+- [桌面发布](https://github.com/Teorainn/ordiva/actions/runs/50806794634)已完成。Linux 和 [Windows 原生运行器](https://github.com/Teorainn/ordiva/actions/runs/50807152691/job/156795707810)均用下载包通过存档测试。Web 版通过浏览器复验。Windows 手动双击、iOS 真机和跨设备局域网仍待实测。
 
 ## [v0.1.0-alpha.1](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1) · 2026-12-21
 
-首个可玩预发布版。GitHub 提供源码、构建步骤和参考 SHA-256。Linux x86-64 游戏包已通过解压试玩测试，预编译附件待上传。
+首个可玩预发布版。GitHub 提供源码、构建步骤和参考 SHA-256。该版本保留为源码预览。需要桌面游戏包请使用 v0.1.0-alpha.2。
 
 开发分支 `llm/chatgpt`，世界规则 `orbit-1`，策略格式 `card-1`。首批 26 个开发提交已推送至 GitHub，范围见[提交对比](https://github.com/Teorainn/ordiva/compare/2743f2edfce113ec237fa823503e163ed002c50a...31f1003e496d1c5c14cf26a6a35e4079605433b1)。
 

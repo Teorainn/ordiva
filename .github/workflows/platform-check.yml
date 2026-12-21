@@ -30,6 +30,7 @@ jobs:
           go mod download
           python3 scripts/build.py ios
           file out/ios/Ordiva.app/Ordiva
+          xcrun vtool -show-build out/ios/Ordiva.app/Ordiva | grep -E 'platform +IOS$'
 
   windows:
     runs-on: windows-2025
@@ -48,12 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The tag build may still be publishing while the native checks start.
-          foreach ($attempt in 1..24) {
-            gh release view v0.1.0-alpha.2 --json isDraft --jq '.isDraft' | Out-Null
-            if ($LASTEXITCODE -eq 0) { break }
-            Start-Sleep -Seconds 10
-          }
           gh release download v0.1.0-alpha.2 -p Ordiva-windows-x86_64.zip
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $digest = (Get-FileHash Ordiva-windows-x86_64.zip).Hash.ToLowerInvariant()

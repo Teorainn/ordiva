@@ -12,8 +12,8 @@ Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略�
 
 | 系统 | 游戏包 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | `Ordiva-windows-x86_64.zip` | 解压后双击 `Ordiva.exe`，使用系统默认浏览器。 |
-| Linux x86-64 | `Ordiva-linux-x86_64.tar.gz` | 双击 `Ordiva`，需要默认浏览器和 `xdg-open`。必要时在文件属性里允许执行。 |
+| Windows x64 | [Ordiva-windows-x86_64.zip](https://github.com/Teorainn/ordiva/releases/download/v0.1.0-alpha.2/Ordiva-windows-x86_64.zip) | 解压后双击 `Ordiva.exe`，使用系统默认浏览器。 |
+| Linux x86-64 | [Ordiva-linux-x86_64.tar.gz](https://github.com/Teorainn/ordiva/releases/download/v0.1.0-alpha.2/Ordiva-linux-x86_64.tar.gz) | 双击 `Ordiva`，需要默认浏览器和 `xdg-open`。必要时在文件属性里允许执行。 |
 
 Windows 程序暂未签名。请先把文件的 SHA-256 与发布说明核对。Windows 可用 PowerShell 的 `Get-FileHash .\Ordiva-windows-x86_64.zip`，Linux 可用 `sha256sum Ordiva-linux-x86_64.tar.gz`。升级前先退出 Host 并备份整个 `Ordiva-data`。
 
