@@ -145,6 +145,11 @@ func (w *World) Vision(player string) map[int]bool {
 
 // Route returns entered positions only. No teleport edges, even at a seam.
 func (w *World) Route(start, goal Pos, radius int) []Pos {
+	return w.route(start, goal, radius, nil)
+}
+
+// For a prospective return trip the traveller will already have left its start tile.
+func (w *World) route(start, goal Pos, radius int, traveller *Entity) []Pos {
 	if !w.In(start) || !w.In(goal) || radius < 0 {
 		return nil
 	}
@@ -158,7 +163,10 @@ func (w *World) Route(start, goal Pos, radius int) []Pos {
 		q = q[1:]
 		for _, d := range Directions {
 			n := p.Add(d)
-			if _, ok := prev[n]; ok || !w.In(n) || w.Block(n) || w.Occupant(n) != nil {
+			if _, ok := prev[n]; ok || !w.In(n) || w.Block(n) {
+				continue
+			}
+			if other := w.Occupant(n); other != nil && other != traveller {
 				continue
 			}
 			prev[n] = p

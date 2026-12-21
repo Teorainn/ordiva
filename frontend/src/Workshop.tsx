@@ -15,7 +15,7 @@ export function Feedback({value}:{value?:Result}){
  return value?<p className={value.OK?'good':'warn'} role="status">{value.Message}</p>:null
 }
 function pickable(g:Game,h:Entity,fixed:boolean){
- return Object.keys(g.Cells).map(n=>at(g,+n)).filter(p=>roomId(g,p)===roomId(g,h.At)&&dist(p,h.At)>0&&dist(p,h.At)<=(fixed?5:1)&&!g.Cells[idx(g,p)]?.['障碍耐久']&&!Object.values(g.Units).some(e=>eq(e.At,p)&&e.Level==='T2')).sort((a,b)=>dist(a,h.At)-dist(b,h.At))
+ return Object.keys(g.Cells).map(n=>at(g,+n)).filter(p=>roomId(g,p)===roomId(g,h.At)&&dist(p,h.At)>0&&dist(p,h.At)<=(fixed?5:1)&&!g.Cells[idx(g,p)]?.['障碍耐久']&&!Object.values(g.Units).some(e=>eq(e.At,p)&&e.Level==='T2')).sort((a,b)=>dist(a,h.At)-dist(b,h.At)||dist(a,h.Source)-dist(b,h.Source))
 }
 function Production(){
  const {g,guide,home,open,run,select,choose,working}=usePlay()

@@ -164,13 +164,13 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 		if len(route) == 0 {
 			return wait("产点被占或不可达，等待路径开放")
 		}
-		toHome := w.Route(e.Source, h.At, 1)
+		toHome := w.route(e.Source, h.At, 1, e)
 		distance := max(0, e.Source.Dist(h.At)-1)
 		if toHome != nil {
 			distance = len(toHome)
 		}
 		budget := (len(route) + distance + 2) * w.Cost()
-		if e.At.Dist(h.At) <= 1 && e.Bag[Money] < budget {
+		if e.At.Dist(h.At) <= 1 && e.Bag[Money] < budget+w.Cost() {
 			desired := max(budget+2*w.Cost(), 8)
 			if e.Bag[Money] < w.Cost() {
 				return wait("现场无取货费，需要友方相邻补给")
