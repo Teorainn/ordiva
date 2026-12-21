@@ -285,7 +285,7 @@ func (w *World) Step() {
 func (w *World) unload(i Intent) Result {
 	e := w.Units[i.Cmd.Actor]
 	id := i.Cmd.Card
-	if !slices.Contains(e.Cards, id) || isFixed(e.Kind) || id == "base" {
+	if !e.T2() && !e.Core() || !slices.Contains(e.Cards, id) || isFixed(e.Kind) || w.Cards[id].Family == "base" {
 		return w.Reject(i, "此卡未装载或属于固定预设")
 	}
 	e.Cards = slices.DeleteFunc(e.Cards, func(s string) bool { return s == id })

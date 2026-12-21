@@ -191,6 +191,9 @@ func (w *World) Validate() error {
 		}
 		switch v.Level {
 		case "T2":
+			if v.Cargo < 0 || v.Cargo > v.Bag[Money] {
+				return errors.New("随身货物与可用余额不符")
+			}
 			if seen[v.At] {
 				return errors.New("同格有两个 T2")
 			}
@@ -256,6 +259,11 @@ func (w *World) Validate() error {
 	for k, d := range w.Defs {
 		if reserved(k) || reserved(d.Name) || k != d.Name {
 			return errors.New("变量名冲突")
+		}
+	}
+	for id := range Presets() {
+		if c, ok := w.Cards[id]; !ok || c.Source != "预设" {
+			return fmt.Errorf("缺少或覆盖预设 %s", id)
 		}
 	}
 	for id, c := range w.Cards {

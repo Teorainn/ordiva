@@ -283,6 +283,9 @@ func (w *World) Log(e Event) Result {
 		if e.At == (Pos{}) {
 			e.At = u.At
 		}
+		if e.OK && u.T2() {
+			u.Cargo = min(u.Cargo, u.Bag[Money])
+		}
 		u.Last = e.Action
 		u.Why = e.Reason
 		u.LastTick = w.Tick
@@ -309,6 +312,11 @@ func (w *World) Log(e Event) Result {
 	return result
 }
 func (w *World) Reject(i Intent, reason string) Result {
+	// Re-evaluate automatic orders, but record an unchanged blocked state
+	// once. Every explicit request still gets its own event and receipt.
+	if u := w.Units[i.Cmd.Actor]; u != nil && i.Cmd.Request == "" && i.Rule != "" && i.Rule != "manual" && u.Last == Verb(i.Cmd.Op) && u.Why == reason {
+		return No(reason)
+	}
 	return w.Log(Event{Owner: i.Player, Actor: i.Cmd.Actor, Target: i.Cmd.Target, Rule: i.Rule, Action: Verb(i.Cmd.Op), Request: i.Cmd.Request, Reason: reason})
 }
 

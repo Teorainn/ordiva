@@ -150,10 +150,24 @@ func (w *World) Route(start, goal Pos, radius int) []Pos {
 
 // For a prospective return trip the traveller will already have left its start tile.
 func (w *World) route(start, goal Pos, radius int, traveller *Entity) []Pos {
+	return w.path(start, goal, radius, traveller, nil)
+}
+
+// Decide from the actor's own observations. Unseen terrain is tentatively
+// traversable, with the next step rechecked when it enters sight. Debug map
+// settings never affect planning. Actual moves always validate occupancy.
+func (w *World) plannedRoute(e *Entity, start, goal Pos, radius int) []Pos {
+	return w.path(start, goal, radius, e, func(p Pos) bool { return w.visibleAt(e.Owner, p) })
+}
+func (w *World) path(start, goal Pos, radius int, traveller *Entity, known func(Pos) bool) []Pos {
+	if known == nil {
+		known = func(Pos) bool { return true }
+	}
+	reached := func(p Pos) bool { return p.Dist(goal) <= radius && (!known(p) || !known(goal) || w.Sight(p, goal)) }
 	if !w.In(start) || !w.In(goal) || radius < 0 {
 		return nil
 	}
-	if start.Dist(goal) <= radius && w.Sight(start, goal) {
+	if reached(start) {
 		return []Pos{}
 	}
 	q := []Pos{start}
@@ -163,14 +177,19 @@ func (w *World) route(start, goal Pos, radius int, traveller *Entity) []Pos {
 		q = q[1:]
 		for _, d := range Directions {
 			n := p.Add(d)
-			if _, ok := prev[n]; ok || !w.In(n) || w.Block(n) {
+			if _, ok := prev[n]; ok || !w.In(n) {
 				continue
 			}
-			if other := w.Occupant(n); other != nil && other != traveller {
-				continue
+			if known(n) {
+				if w.Block(n) {
+					continue
+				}
+				if other := w.Occupant(n); other != nil && other != traveller {
+					continue
+				}
 			}
 			prev[n] = p
-			if n.Dist(goal) <= radius && w.Sight(n, goal) {
+			if reached(n) {
 				path := []Pos{}
 				for v := n; v != start; v = prev[v] {
 					path = append(path, v)

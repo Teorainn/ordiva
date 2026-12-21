@@ -203,6 +203,17 @@ func (w *World) invade(i Intent) Result {
 	}
 	id := "t1-" + h.ID
 	t := &Entity{ID: id, Level: "T1", Name: "局部接管", At: h.At, Home: h.ID, Owner: e.Owner, Fixed: true, Bag: Stock{}, Binding: addr, Cards: []string{"local"}, SpawnTick: w.Tick}
+	// Check the local T1 program and exact destination before committing
+	// any charge, binding or change of control. Reaching the tile alone is inert.
+	if w.Units[id] != nil || !w.Has(t, "local") || w.CheckCard(w.Cards["local"], true) != nil {
+		return w.Reject(i, "同格干预策略无效，未完成投放")
+	}
+	if h.Level == "T4" {
+		d := w.Defs["核心稳定度"]
+		if d.Owner != "T4" || !d.Protected || d.Scope != "entity" || !d.Valid(0) || h.Bag[d.Name] <= 0 {
+			return w.Reject(i, "中枢本体绑定无效")
+		}
+	}
 	before := e.Bag.Clone()
 	e.Bag[Money] -= w.Cost()
 	h.Disabled = true
@@ -212,12 +223,17 @@ func (w *World) invade(i Intent) Result {
 	w.Binds[addr] = Binding{ID: id, Rule: "local", At: e.At}
 	var pre, post Stock
 	if h.Level == "T4" {
-		pre = h.Bag.Clone()
+		pre = Stock{"核心稳定度": h.Bag["核心稳定度"]}
 		h.Bag["核心稳定度"] = 0
-		post = h.Bag.Clone()
+		post = Stock{"核心稳定度": 0}
 	}
 	w.Log(Event{Actor: h.ID, Owner: h.Owner, At: h.At, Action: "失能", Rule: "local", Target: id, OK: true, Reason: "本体被攻入，未提交的主动动作取消。所有权和占位保留。"})
-	return w.paid(i, "T1 已绑定同格本体，完成攻入", e, before, pre, post)
+	i.Rule += " → local"
+	msg := "T1 已绑定同格本体，完成攻入"
+	if h.Level == "T4" {
+		msg += fmt.Sprintf("，核心稳定度 %d → 0", pre["核心稳定度"])
+	}
+	return w.paid(i, msg, e, before, pre, post)
 }
 func (w *World) defense(i Intent) Result {
 	e := w.Units[i.Cmd.Actor]

@@ -213,6 +213,17 @@ func init() {
 		a := w.Generate("p1", c, "mock", Mock)
 		b := w.Generate("p1", c, "mock", Mock)
 		p.require(a.OK && b.Cached && a.Card == b.Card, "同目标同身份复用")
+		version := w.Clone()
+		v := version.Cards["base"]
+		v.Version++
+		version.Cards["base"] = v
+		next := version.Generate("p1", c, "mock", Mock)
+		p.require(next.OK && !next.Cached && next.Card != a.Card, "插件版本更改后重新生成")
+		if load := w.load(Intent{Player: "p1", Cmd: Command{Actor: "h1", Cards: []string{"factory"}}}); !load.OK {
+			panic(load.Message)
+		}
+		changed := w.Generate("p1", c, "mock", Mock)
+		p.require(changed.OK && !changed.Cached && changed.Card != a.Card, "装入再生产后不复用原能力缓存")
 		c.Actor = "h2"
 		d := w.Generate("p2", c, "mock", Mock)
 		p.require(d.OK && !d.Cached && d.Card != a.Card, "玩家之间不共享私有卡")

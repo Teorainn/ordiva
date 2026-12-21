@@ -14,7 +14,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 		if !w.Has(e, "route") {
 			return wait("未启用寻路卡")
 		}
-		path := w.Route(e.At, p, r)
+		path := w.plannedRoute(e, e.At, p, r)
 		if path == nil {
 			return wait("路径被占用或有障碍，无法抵达")
 		}
@@ -67,7 +67,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 			}
 			return walk(o.At, 0)
 		case "break":
-			if w.peek(o.At)[Rock] == 0 {
+			if w.visibleAt(e.Owner, o.At) && w.peek(o.At)[Rock] == 0 {
 				e.Order = nil
 				e.Hold = true
 				return wait("障碍已解除")
@@ -78,10 +78,21 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 			return action("break", "break", o.At, "", 0)
 		case "attack", "invade":
 			h := w.Units[o.Target]
-			if h == nil || h.Disabled {
+			if h == nil || !w.visibleAt(e.Owner, h.At) {
+				// A remembered target coordinate may be approached, but another
+				// player's unseen movement cannot update this order.
+				if !w.visibleAt(e.Owner, o.At) {
+					return walk(o.At, 0)
+				}
 				e.Order = nil
 				e.Hold = true
-				return wait("目标已离场或失能")
+				return wait("已失去目标视野，停在最后可确认的位置")
+			}
+			o.At = h.At
+			if h.Disabled {
+				e.Order = nil
+				e.Hold = true
+				return wait("目标已失能")
 			}
 			if o.Op == "invade" {
 				if e.At != h.At {
@@ -144,7 +155,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 	}
 	if e.Returning {
 		if e.At.Dist(h.At) > 1 {
-			path := w.Route(e.At, h.At, 1)
+			path := w.plannedRoute(e, e.At, h.At, 1)
 			if path != nil && e.Bag[Money] <= (len(path)+1)*w.Cost() {
 				return wait("回程与交付费不足，保留货物等待相邻补给")
 			}
@@ -160,11 +171,11 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 		return wait("采集触发条件未满足")
 	}
 	if e.At != e.Source {
-		route := w.Route(e.At, e.Source, 0)
+		route := w.plannedRoute(e, e.At, e.Source, 0)
 		if len(route) == 0 {
 			return wait("产点被占或不可达，等待路径开放")
 		}
-		toHome := w.route(e.Source, h.At, 1, e)
+		toHome := w.plannedRoute(e, e.Source, h.At, 1)
 		distance := max(0, e.Source.Dist(h.At)-1)
 		if toHome != nil {
 			distance = len(toHome)

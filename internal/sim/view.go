@@ -94,7 +94,7 @@ func (w *World) visibleEvents(v Viewer, visible map[int]bool) []Event {
 			e.Rule = ""
 			e.Reason = fmt.Sprintf("%s · %s", e.At, e.Action)
 		} else {
-			if u := w.Units[e.Target]; u != nil && !u.Owns(v.Player) && !v.Intel && e.Action != "攻击" {
+			if u := w.Units[e.Target]; e.Target != "" && !u.Owns(v.Player) && !v.Intel && e.Action != "攻击" && e.Action != "投放" && e.Action != "生产" {
 				e.OtherBefore = nil
 				e.OtherAfter = nil
 			}
@@ -244,7 +244,7 @@ func (w *World) View(v Viewer) View {
 					}
 				}
 				if !e.Hold && (e.Order != nil || w.Has(e, "gather")) {
-					for _, p := range w.Route(e.At, dest, radius) {
+					for _, p := range w.plannedRoute(e, e.At, dest, radius) {
 						if !visible[w.Index(p)] {
 							break
 						}

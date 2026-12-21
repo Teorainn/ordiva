@@ -251,6 +251,9 @@ func (w *World) transfer(i Intent) Result {
 		for _, k := range Keys(goods) {
 			n := goods[k]
 			if n > w.free(other, k) {
+				if u != nil && !u.Owns(e.Owner) {
+					return w.Reject(i, "对方无法接收这笔交付，物资未变")
+				}
 				return w.Reject(i, fmt.Sprintf("当前携带 %d %s，目标只能再放 %d，本次交付 %d 已取消", mine[k], k, w.free(other, k), n))
 			}
 			nextOther.Add(k, n)
@@ -286,6 +289,9 @@ func (w *World) transfer(i Intent) Result {
 	e.Cargo = min(e.Cargo, e.Bag[Money])
 	if u != nil {
 		u.Bag = nextOther
+		if u.T2() {
+			u.Cargo = min(u.Cargo, u.Bag[Money])
+		}
 	} else {
 		w.cell(p).Values = nextOther
 	}

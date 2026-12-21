@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -76,7 +77,7 @@ func (w *World) checkCard(c Card, preset, stored bool) error {
 	if !ok || c.Scope != def.Scope || c.Do != def.Do {
 		return errors.New("未知操作符或作用域与行为不符")
 	}
-	if preset && (c.ID != c.Family || c.Owner != "") {
+	if preset && (c.ID != c.Family || c.Owner != "" || stored && !reflect.DeepEqual(c, def)) {
 		return errors.New("预设标识无效")
 	}
 	if !preset && (c.Scope != "T2" && c.Scope != "T3" || c.Source == "预设" || w.Players[c.Owner] == nil) {
@@ -255,7 +256,7 @@ func replaceCards(w *World, prev, added []string) []string {
 func (w *World) load(i Intent) Result {
 	e := w.Units[i.Cmd.Actor]
 	p := w.Players[i.Player]
-	if !e.Active() || !e.Owns(i.Player) || p == nil {
+	if !e.Active() || !e.Owns(i.Player) || p == nil || !e.T2() && !e.Core() {
 		return w.Reject(i, "当前实体不可操作")
 	}
 	add := i.Cmd.Cards

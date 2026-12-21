@@ -1,0 +1,109 @@
+package sim
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestPursuitAndRouteStayInsideKnowledge(t *testing.T) {
+	w, err := New("sight", Spec{Mode: "lab", Players: 2, Scenario: "duel"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := w.Occupant(Pos{11, 6}), w.Occupant(Pos{13, 6})
+	if r := w.Command("p1", Command{Op: "assign", Mode: "attack", Actor: a.ID, Target: b.ID}, false); !r.OK {
+		t.Fatal(r)
+	}
+	b.At = Pos{22, 6}
+	if w.visibleAt("p1", b.At) {
+		t.Fatal("fixture")
+	}
+	w.Step()
+	if !a.Hold || a.Order != nil || a.At.X != 11 || !strings.Contains(a.Why, "失去") {
+		t.Fatal("tracking invisible target", a)
+	}
+	w2 := w.Clone()
+	// Unseen enemies and obstacles must not affect proposed path, even its visible prefix.
+	w2.Units[b.ID].At = Pos{17, 6}
+	w2.cell(Pos{18, 6}).Values[Rock] = 2
+	dest := Pos{21, 6}
+	if !reflect.DeepEqual(w.plannedRoute(a, a.At, dest, 0), w2.plannedRoute(w2.Units[a.ID], a.At, dest, 0)) {
+		t.Fatal("unseen data steered planning")
+	}
+}
+
+func TestTransferNeverRevealsEnemyLedger(t *testing.T) {
+	w, err := New("ledger", Spec{Mode: "lab", Players: 2, Scenario: "duel"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := w.Occupant(Pos{11, 6}), w.Occupant(Pos{13, 6})
+	b.At = Pos{12, 6}
+	b.Bag[Money] = 998
+	cmd := Intent{Player: "p1", Cmd: Command{Op: "deposit", Actor: a.ID, Target: b.ID, Amount: 3}}
+	if v := w.transfer(cmd); v.OK || strings.Contains(v.Message, "只能再放") {
+		t.Fatal(v)
+	}
+	cmd.Cmd.Amount = 1
+	if !w.transfer(cmd).OK {
+		t.Fatal("adjacent delivery rejected")
+	}
+	for j := 0; j < 2; j++ {
+		events := w.View(Viewer{Player: "p1"}).Events
+		last := events[len(events)-1]
+		if last.OtherBefore != nil || last.OtherAfter != nil || last.After[Money] != 48 {
+			t.Fatal("private ledger exposed", last)
+		}
+		delete(w.Units, b.ID)
+	}
+}
+
+func TestLocalBindingAndCardChecksBeforeCommit(t *testing.T) {
+	w, err := New("binding", Spec{Mode: "lab", Players: 2, Scenario: "root"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := w.Units["world"]
+	h.Intercept = false
+	a := w.Occupant(h.At)
+	a.Owner = "p2"
+	w.Tick++
+	attempt := Intent{Player: "p2", Cmd: Command{Op: "invade", Actor: a.ID, Target: h.ID}}
+	before := a.Bag.Clone()
+	good := w.Cards["local"]
+	bad := good
+	bad.When = Expr{Op: "gt", Field: "balance", N: 999}
+	w.Cards["local"] = bad
+	if w.Validate() == nil || w.invade(attempt).OK || !h.Active() || !reflect.DeepEqual(before, a.Bag) || len(w.Binds) != 1 {
+		t.Fatal("local validation bypass")
+	}
+	w.Cards["local"] = good
+	if !w.invade(attempt).OK || h.Active() || h.Bag["核心稳定度"] != 0 {
+		t.Fatal("failed valid local action")
+	}
+	p := w.Players["p2"]
+	quota := p.Quota
+	if w.load(Intent{Player: "p2", Cmd: Command{Actor: h.Invader, Cards: []string{TickCard}}}).OK || p.Quota != quota {
+		t.Fatal("replaced local program by clock")
+	}
+	if err := w.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBlockedDeliveryWakesWithoutDuplicateCharges(t *testing.T) {
+	w := fixture(t, "tutorial")
+	h, u := w.Core(0), w.Units["u1"]
+	w.Advance(5, true)
+	h.Bag[Money] = 990
+	w.Advance(20, true)
+	if !u.Returning || u.Cargo != 50 || u.Bag[Money] != 53 || w.Stats["拒绝"] != 1 {
+		t.Fatalf("blocked order %#v %v", u, w.Stats)
+	}
+	h.Bag[Money] = 900
+	w.Step()
+	if u.Trips != 1 || h.Bag[Money] != 950 || u.Cargo != 0 || u.Bag[Money] != 2 {
+		t.Fatal("didn't resume exact order")
+	}
+}
