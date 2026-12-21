@@ -1,8 +1,11 @@
 package host
 
 import (
+	"encoding/json"
 	"fmt"
+	"reflect"
 	"testing"
+	"time"
 
 	"ordiva/internal/sim"
 )
@@ -148,10 +151,96 @@ func TestLateOrdersAndCatchup(t *testing.T) {
 	if s.Act(k, pause).OK || s.worlds[id].Backlog == 0 {
 		t.Fatal("overdue ticks silently dropped")
 	}
+	if s.nextDelay(time.Second) >= time.Second {
+		t.Fatal("offline replay did not accelerate")
+	}
 	for n := 0; n < 3; n++ {
 		s.advanceLocked()
 	}
 	if !s.Act(k, pause).OK || s.worlds[id].World.Tick != 301 || s.worlds[id].Backlog != 0 {
 		t.Fatal("failed to catch up")
+	}
+	if s.nextDelay(time.Second) != time.Second {
+		t.Fatal("did not return to idle rate")
+	}
+}
+
+// Replay the actual client request rather than merely replaying the same
+// initial state. A restart in the middle forces a durable receipt lookup.
+func TestDuplicateWorldActions(t *testing.T) {
+	for _, op := range []string{"move", "break", "attack", "deposit", "craft"} {
+		for _, balance := range []int{0, 1, 2} {
+			t.Run(fmt.Sprintf("%s/%d", op, balance), func(t *testing.T) {
+				dir := t.TempDir()
+				now := int64(20000)
+				s, k := testServer(t, dir, &now)
+				defer func() { s.Close() }()
+				if r := s.Act(k, Request{World: s.active, ID: "make_trial", Cmd: sim.Command{Op: "create"}, Spec: sim.Spec{Mode: "practice", Initial: 600, Seed: 731}}); !r.OK {
+					t.Fatal(r)
+				}
+				id := s.active
+				if r := s.Act(k, Request{World: id, ID: "make_scout", Cmd: sim.Command{Op: "produce", Actor: "h1", Kind: "scout", At: sim.Pos{X: 7, Y: 6}}}); !r.OK {
+					t.Fatal(r)
+				}
+				w := s.worlds[id].World
+				u, h := w.Units["u1"], w.Units["h1"]
+				u.Hold = true
+				u.Bag[sim.Money] = balance
+				cmd := sim.Command{Actor: u.ID, Op: op}
+				switch op {
+				case "move":
+					cmd.At = sim.Pos{X: 8, Y: 6}
+				case "break":
+					u.At = sim.Pos{X: 5, Y: 5}
+					cmd.At = sim.Pos{X: 5, Y: 4}
+				case "attack":
+					u.At = sim.Pos{X: 9, Y: 4}
+					cmd.Target = w.Occupant(sim.Pos{X: 9, Y: 3}).ID
+				case "deposit":
+					u.Bag[sim.Wood] = 1
+					cmd.Target, cmd.Item, cmd.Amount = h.ID, sim.Wood, 1
+				case "craft":
+					h.Bag[sim.Wood] = 1
+					h.Bag[sim.Money] = balance
+					cmd.Actor, cmd.Name = h.ID, "回收木材"
+				}
+				if err := w.Validate(); err != nil {
+					t.Fatal(err)
+				}
+				req := Request{ID: "repeat_action_1", Cmd: cmd, World: id}
+				first := s.Act(k, req)
+				if first.OK != (balance >= 1) || first.Cost != min(balance, 1) || first.Queued {
+					t.Fatal(first)
+				}
+				after := s.worlds[id].World
+				raw, _ := json.Marshal(after)
+				for n := 0; n < 3; n++ {
+					if n == 1 {
+						if err := s.Close(); err != nil {
+							t.Fatal(err)
+						}
+						s, k = testServer(t, dir, &now)
+					}
+					if next := s.Act(k, req); !reflect.DeepEqual(first, next) {
+						t.Fatal("different acknowledgment", first, next)
+					}
+					changed := req
+					changed.Cmd.Amount++
+					if s.Act(k, changed).OK {
+						t.Fatal("receipt accepted changed parameters")
+					}
+					again, _ := json.Marshal(s.worlds[id].World)
+					if string(again) != string(raw) {
+						t.Fatal("duplicate mutated world")
+					}
+				}
+				if op == "craft" && balance > 0 {
+					req.ID = "repeat_action_2"
+					if s.Act(k, req).OK || s.worlds[id].World.Units["h1"].Bag[sim.Money] != balance+8 {
+						t.Fatal("recycled twice")
+					}
+				}
+			})
+		}
 	}
 }

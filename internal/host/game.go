@@ -99,18 +99,33 @@ func (s *Server) hostSession() string {
 }
 func (s *Server) NewHost() string { s.mu.Lock(); defer s.mu.Unlock(); return s.hostSession() }
 func (s *Server) Ticker(ctx context.Context) {
-	ticker := time.NewTicker(180 * time.Millisecond)
-	defer ticker.Stop()
+	const idle = 180 * time.Millisecond
+	timer := time.NewTimer(idle)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-timer.C:
 			s.mu.Lock()
 			s.advanceLocked()
+			// Yield between durable batches, but don't impose the idle polling
+			// interval hundreds of times after a long absence.
+			delay := s.nextDelay(idle)
 			s.mu.Unlock()
+			timer.Reset(delay)
 		}
 	}
+}
+func (s *Server) nextDelay(idle time.Duration) time.Duration {
+	if s.lastError == "" {
+		for _, a := range s.worlds {
+			if a.Backlog > 0 {
+				return 5 * time.Millisecond
+			}
+		}
+	}
+	return idle
 }
 func (s *Server) signal(world string) {
 	for ch := range s.subscribers {
