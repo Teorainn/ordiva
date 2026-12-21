@@ -18,7 +18,7 @@ import { usePlay, Field, NumberField, Pair, Switch, Tip } from './context'
 import { modes } from './types'
 import type { Spec } from './types'
 import { Clipboard, Export } from './Dialogs'
-import { api } from './net'
+import { api, standalone } from './net'
 const choices = [
   { mode: 'tutorial', Icon: BookOpen, text: '一间房、一条采运路线，跟随引导体验。' },
   { mode: 'practice', Icon: Gamepad2, text: '单房空白练习，自己生产第一台采运机。' },
@@ -93,7 +93,10 @@ export function Worlds({ preferred }: { preferred?: string }) {
               <button onClick={() => run({ Op: 'copy' })}>复制试验存档</button>
             )}
           </div>
-          <Tip>每次结算自动保存。后台会继续推进运行中的世界。复现和重置会创建一份独立存档。</Tip>
+          <Tip>
+            每次结算自动保存。{standalone ? '清除网站数据会删除本机存档。' : '后台会继续推进运行中的世界。'}
+            复现和重置会创建一份独立存档。
+          </Tip>
           {snap.Worlds?.map((s) => (
             <button
               key={s.ID}
@@ -130,19 +133,21 @@ export function Worlds({ preferred }: { preferred?: string }) {
       ) : (
         <>
           <div className="cols">
-            {choices.map(({ mode: key, text, Icon }) => (
-              <button
-                key={key}
-                className={'list-choice ' + (key === mode ? 'selected' : '')}
-                onClick={() => setMode(key)}
-              >
-                <Icon />
-                <div className="flex">
-                  <h4>{modes[key]}</h4>
-                  <p>{text}</p>
-                </div>
-              </button>
-            ))}
+            {choices
+              .filter((c) => !standalone || c.mode !== 'network')
+              .map(({ mode: key, text, Icon }) => (
+                <button
+                  key={key}
+                  className={'list-choice ' + (key === mode ? 'selected' : '')}
+                  onClick={() => setMode(key)}
+                >
+                  <Icon />
+                  <div className="flex">
+                    <h4>{modes[key]}</h4>
+                    <p>{text}</p>
+                  </div>
+                </button>
+              ))}
           </div>
           <div className="cols">
             <Field label="世界名称">
@@ -547,7 +552,7 @@ export default function Management() {
         </Pair>
         <Pair label="模拟模型">本地 · 无 API 费用</Pair>
         <Pair label="真实模型">按本版约定关闭</Pair>
-        <Pair label="自动保存">每次结算 · SQLite</Pair>
+        <Pair label="自动保存">每次结算 · {standalone ? 'IndexedDB' : 'SQLite'}</Pair>
       </div>
       <div className="row wrap">
         <button onClick={() => open('globals')}>全局变量</button>
@@ -555,16 +560,25 @@ export default function Management() {
         <Export />
       </div>
       <Tip>
-        拖动平移，滚轮缩放，点选单位或空格检查。方向键选择相邻格，回车查看。演练中按空格运行或暂停。Esc
-        返回。关闭标签页不会停止 Host。
+        拖动平移，滚轮缩放，点选单位或空格检查。方向键选择相邻格，回车查看。演练中按空格运行或暂停。Esc 返回。
+        {standalone ? '关闭标签页后，下次打开会补算离线时间。' : '关闭标签页不会停止 Host。'}
       </Tip>
       {snap.Host ? (
         <>
-          <Tip>完全退出会关闭本机服务和联机。再次双击启动器时，运行中的世界按离线时长补算。</Tip>
+          <Tip>
+            {standalone
+              ? '存档只保存在这个浏览器里。请勿清除网站数据。'
+              : '完全退出会关闭本机服务和联机。再次双击启动器时，运行中的世界按离线时长补算。'}
+          </Tip>
           <button
             className="warn"
             onClick={() => {
-              if (confirm('保存并关闭本机 Host？所有联机会话将结束。')) leave(true)
+              if (
+                confirm(
+                  standalone ? '保存并退出当前页面的游戏？' : '保存并关闭本机 Host？所有联机会话将结束。',
+                )
+              )
+                leave(true)
             }}
           >
             <Power />

@@ -1,4 +1,6 @@
-// Package ui bundles the production Vite build into the Linux Host.
+//go:build !js
+
+// Package ui bundles the production Vite build into the native Host.
 package ui
 
 import (

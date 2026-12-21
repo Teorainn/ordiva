@@ -1,12 +1,14 @@
 # Ordiva 待办事项
 
-截至 2026-12-21，当前试玩版本为 [v0.1.0-alpha.1](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1)，综合验收尚未完成。[验收报告](docs/ACCEPTANCE.md)中有 54 项通过、1 项未执行、5 项受阻。下面按前置条件列出余下 6 项。
+截至 2026-12-21，当前试玩版本为 [v0.1.0-alpha.2](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2)，综合验收尚未完成。[验收报告](docs/ACCEPTANCE.md)中有 54 项通过、1 项未执行、5 项受阻。下面按前置条件列出余下 6 项。
 
 [项目首页](README.md) · [更新日志](CHANGELOG.md) · [玩家手册](docs/PLAY.md) · [试验参数与决策](docs/DECISIONS.md)
 
-## 发布跟进
+## 跨平台复验
 
-- [ ] 为 v0.1.0-alpha.1 补传 `Ordiva-linux-x86_64.tar.gz` 与配套的 `SHA256SUMS`。从公开发布页重新下载并核对校验值，再同步发布说明与首页下载指引。
+- [ ] 在 Windows 10/11 x64 原生环境解压并双击启动器，验证默认浏览器、第二次启动复用、保存退出、重启读档及局域网权限提示。Wine 的测试结果单独记录。
+- [ ] 在 macOS 使用 Xcode 链接 iOS 应用并用开发者签名在真机验证启动、后台恢复、存档和导出。当前不分发 iOS 安装包。
+- [ ] 复验 Safari 和 Firefox 的 IndexedDB 配额不足处理、前后台切换与长时间补算。当前不部署 Web 站点。
 
 ## 优先验证 · 两台独立设备
 
@@ -36,6 +38,7 @@
 
 ## 已验证的里程碑
 
+- [x] Linux 与 Wine 下的 Windows x64 启动器通过[启动及持久化测试](tests/desktop.py)，Web 通过[独立静态站点测试](tests/web.py)。
 - [x] 单房教程与空白练习完成两轮付费采运，正式世界可自行组装和再生产。
 - [x] 模拟回运卡完成正常与提前返回两条路径，异常输出不扣生成费，重复使用命中缓存。
 - [x] 多玩家推演、跨房战斗、动态变量、角色视图隔离和试验存档复现通过检查。

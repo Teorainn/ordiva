@@ -11,10 +11,9 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"strings"
+	"regexp"
 	"syscall"
 	"time"
 
@@ -22,20 +21,14 @@ import (
 	"ordiva/internal/ui"
 )
 
-func launch(link string) error {
-	cmd := exec.Command("xdg-open", link)
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go cmd.Wait()
-	return nil
-}
+// A second launch reads a local file. Never pass arbitrary file contents to
+// the desktop URL handler, even if a profile was copied from another machine.
+var launchURL = regexp.MustCompile(`^http://127[.]0[.]0[.]1:[0-9]{1,5}/#host=[a-f0-9]{48}$`)
+
 func main() {
 	if err := run(); err != nil {
 		log.Print(err)
-		if os.Getenv("DISPLAY") != "" {
-			_ = exec.Command("xmessage", "-center", "Ordiva · "+err.Error()).Run()
-		}
+		showError(err)
 		os.Exit(1)
 	}
 }
@@ -60,9 +53,12 @@ func run() error {
 	}
 	defer lock.Close()
 	address := filepath.Join(*data, "launcher")
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = lockProfile(lock); err != nil {
+		if !lockBusy(err) {
+			return fmt.Errorf("无法锁定存档目录 · %w", err)
+		}
 		b, err := os.ReadFile(address)
-		if err == nil && !*noBrowser && strings.HasPrefix(string(b), "http://127.0.0.1:") {
+		if err == nil && !*noBrowser && launchURL.Match(b) {
 			return launch(string(b))
 		}
 		return errors.New("该存档目录有 Host 正在运行")

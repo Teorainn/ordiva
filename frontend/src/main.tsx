@@ -20,7 +20,7 @@ import {
   ArrowRight,
   ArrowUpRight,
 } from './icons'
-import { useServer } from './net'
+import { useServer, standalone } from './net'
 import type { Panel, Play, Selection } from './context'
 import { GameContext, IconButton } from './context'
 import { eq, origin, owned, pad, roomId, modes } from './types'
@@ -183,13 +183,15 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
                   <Bookmark />
                 </IconButton>
               )}
-              <IconButton
-                label="局域网联机"
-                onClick={() => open('network')}
-                cls={snap.Lobby ? 'highlight' : ''}
-              >
-                <Network />
-              </IconButton>
+              {!standalone && (
+                <IconButton
+                  label="局域网联机"
+                  onClick={() => open('network')}
+                  cls={snap.Lobby ? 'highlight' : ''}
+                >
+                  <Network />
+                </IconButton>
+              )}
               {snap.Host && (
                 <IconButton label="DEBUG 调试中心" onClick={debug} cls={g.View.Debug ? 'highlight' : ''}>
                   <FlaskConical />
@@ -215,15 +217,17 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
                     世界与存档
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    show(false)
-                    open('network')
-                  }}
-                >
-                  <Network />
-                  局域网联机
-                </button>
+                {!standalone && (
+                  <button
+                    onClick={() => {
+                      show(false)
+                      open('network')
+                    }}
+                  >
+                    <Network />
+                    局域网联机
+                  </button>
+                )}
                 {snap.Host && (
                   <button
                     onClick={() => {
@@ -264,7 +268,7 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
               )}
               <ArrowUpRight />
             </button>
-            <button className="connect" onClick={() => open('network')}>
+            <button className="connect" onClick={() => open(standalone ? 'settings' : 'network')}>
               {status === 'online' ? <Signal /> : <WifiOff />}
               <span>
                 {status !== 'online'
@@ -330,7 +334,7 @@ function App() {
         {status === 'ended' ? (
           <>
             <h2>世界已保存</h2>
-            <p>Host 已关闭。下次双击 Ordiva 打开存档。</p>
+            <p>{standalone ? '刷新页面可继续本机存档。' : 'Host 已关闭。下次双击 Ordiva 打开存档。'}</p>
           </>
         ) : status === 'join' ? (
           <>
@@ -361,7 +365,7 @@ function App() {
         ) : status === 'offline' ? (
           <>
             <h2>暂时无法连接主机</h2>
-            <p>请确认 Host 已运行且仍在同一网络。</p>
+            <p>{standalone ? feedback?.Message : '请确认 Host 已运行且仍在同一网络。'}</p>
             <button onClick={() => location.reload()}>
               <RotateCw />
               重新连接

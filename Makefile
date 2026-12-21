@@ -1,9 +1,9 @@
-.PHONY: build web test qa package
+.PHONY: build client test qa package
 
-build: web
+build: client
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w" -o out/Ordiva ./cmd/ordiva
 
-web:
+client:
 	cd frontend && npm run build
 
 test:
@@ -24,3 +24,10 @@ qa: build test
 
 package: build
 	python3 scripts/package.py
+
+.PHONY: desktop windows linux ios web platforms
+desktop windows linux ios web:
+	python3 scripts/build.py $@
+
+platforms:
+	python3 scripts/build.py all

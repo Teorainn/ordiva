@@ -2,17 +2,20 @@
 
 Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略卡，让它们从负熵点带回 credit，再把收入投入生产、运输和防守。每座生产点都有独立库存。即便两间房都归你管理，物资也得由单位实际运到。
 
-**[v0.1.0-alpha.1 预发布版](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1)**，面向 Linux x86-64 图形桌面。单机玩法可离线运行，模型功能使用本地模拟数据。跨设备局域网仍待实测。
+**[v0.1.0-alpha.2 预发布版](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2)**，面向 Windows 和 Linux x86-64 图形桌面。单机玩法可离线运行，模型功能使用本地模拟数据。跨设备局域网仍待实测。
 
 [玩家手册](docs/PLAY.md) · [构建与验证](docs/BUILD.md) · [项目决策](docs/DECISIONS.md) · [验收报告](docs/ACCEPTANCE.md) · [更新日志](CHANGELOG.md) · [待办事项](TODO.md)
 
 ## 第一次玩
 
-[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1)当前提供源码。下载任一 Source code 压缩包并解压，按下方[从源码构建](#从源码构建)的步骤生成启动器。
+从[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2)下载对应桌面包，完整解压到可写目录。压缩包内附 `快速开始.txt` 和离线手册，无需安装开发工具。GitHub 的 Source code 压缩包供开发者使用。
 
-已有 `Ordiva-linux-x86_64.tar.gz` 游戏包时，可将配套的 `SHA256SUMS` 放在同一目录，运行 `sha256sum -c SHA256SUMS` 校验。
+| 系统 | 游戏包 | 启动方式 |
+| --- | --- | --- |
+| Windows x64 | `Ordiva-windows-x86_64.zip` | 解压后双击 `Ordiva.exe`，使用系统默认浏览器。 |
+| Linux x86-64 | `Ordiva-linux-x86_64.tar.gz` | 双击 `Ordiva`，需要默认浏览器和 `xdg-open`。必要时在文件属性里允许执行。 |
 
-将游戏包解压到可写目录，双击 **Ordiva**。启动器通过 `xdg-open` 打开系统默认浏览器。若桌面要求确认执行权限，在文件属性中允许作为程序运行。游戏包内附 `快速开始.txt`，无需安装开发工具。
+Windows 程序暂未签名。请先把文件的 SHA-256 与发布说明核对。Windows 可用 PowerShell 的 `Get-FileHash .\Ordiva-windows-x86_64.zip`，Linux 可用 `sha256sum Ordiva-linux-x86_64.tar.gz`。升级前先退出 Host 并备份整个 `Ordiva-data`。
 
 1. 进入单房教程，点击「运行默认策略」。跟着 1 号采运机从 (7,6) 出发，到金色晶体处采集，再回到生产点旁交货。
 2. 看顶部的两种余额。**credit** 支付制造、移动和交接，**Host 额度**用于生成和装载策略。已装卡运行时不再扣额度。
@@ -48,15 +51,15 @@ Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略�
 
 `llm/chatgpt` 分支提供源码，生成的可执行文件和游戏包不随 Git 提交。Go 负责世界结算和 SQLite 存档，React、TypeScript 与 PixiJS 负责界面和地图。Vite 构建的客户端嵌入启动器。
 
-在 Linux 上准备 Go 1.24 或更新版本、Node.js 24、npm 和 Make，在仓库根目录执行以下命令。
+准备 Go 1.24+、Node.js 24、npm、Python 3.10+，打包桌面版另需 Pandoc。以 Linux 为例，在仓库根目录执行以下命令。
 
 ```sh
 go mod download
 npm ci --prefix frontend --no-audit --no-fund
-make build
+python3 scripts/build.py desktop
 ```
 
-构建后双击 `out/Ordiva`。维护者可用 `make test` 运行基础检查，`make qa` 加跑浏览器回归，`make package` 生成 `out/Ordiva-linux-x86_64.tar.gz`。基础检查另需 Python 3，浏览器回归再需 Playwright 和 Chromium，打包需要 Python 3 和 Pandoc，详见[构建说明](docs/BUILD.md)。
+`desktop` 同时生成 Windows 和 Linux 游戏包，输出目录为 `out/`。也可单独指定 `windows`、`linux`、`web` 或 `ios`。Web 版使用 WebAssembly 与 IndexedDB。iOS 需要 macOS 和 Xcode，生成未签名的 arm64 应用。Web 与 iOS 仅提供构建入口。详见[平台构建与验证](docs/BUILD.md)。
 
 ## 验收与维护
 

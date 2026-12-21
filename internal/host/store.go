@@ -1,3 +1,5 @@
+//go:build !js
+
 package host
 
 import (
@@ -7,27 +9,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
-	"time"
 
 	_ "modernc.org/sqlite"
-	"ordiva/internal/sim"
 )
 
-type State struct {
-	World *sim.World
-	sim.Clock
-	Backlog int
-	Parent  string
-	Updated int64
-}
 type Store struct{ db *sql.DB }
-type Receipt struct {
-	World, Player, ID, Fingerprint string
-	Tick                           int
-	Result                         sim.Result
-}
 
 func openStore(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -104,18 +91,7 @@ func (s *Store) receipt(world, player, key string) (*Receipt, error) {
 // receive a success after COMMIT. A cancelled HTTP response cannot undo it.
 func (s *Store) save(a *State, r *Receipt, active bool, last int, checkpoint bool) error {
 	w := a.World
-	// Keep a bounded display window in memory. Audit every event from this
-	// batch before discarding its prefix, including large offline advances.
-	snapshot := *a
-	snapshot.Updated = time.Now().UnixMilli()
-	compact := *w
-	if len(w.Events) > 512 {
-		compact.Events = slices.Clone(w.Events[len(w.Events)-512:])
-	}
-	// Final responses belong to their durable, indexed receipt. Carrying all
-	// past requests in the hot world would grow every tick and checkpoint.
-	compact.Results = map[string]sim.Result{}
-	snapshot.World = &compact
+	snapshot := a.snapshot()
 	b, err := json.Marshal(snapshot)
 	if err != nil {
 		return err
@@ -198,13 +174,9 @@ func (s *Store) save(a *State, r *Receipt, active bool, last int, checkpoint boo
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	a.Updated = snapshot.Updated
-	w.Events = compact.Events
-	w.Results = compact.Results
+	a.committed(snapshot)
 	return nil
 }
-
-type Mark struct{ Tick, Seq int }
 
 func (s *Store) marks(id string) ([]Mark, error) {
 	rows, err := s.db.Query("SELECT tick,seq FROM milestones WHERE world=? ORDER BY tick DESC,seq DESC LIMIT 24", id)

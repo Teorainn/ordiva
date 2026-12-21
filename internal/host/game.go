@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -322,6 +323,9 @@ func (s *Server) Act(key string, r Request) sim.Result {
 		return sim.No("会话或请求编号不匹配")
 	}
 	c := r.Cmd
+	if runtime.GOOS == "js" && ((c.Op == "create" && r.Spec.Mode == "network") || c.Op == "startLAN") {
+		return sim.No("浏览器独立版仅支持单机和多方推演")
+	}
 	if strings.TrimSpace(c.Op) == "" {
 		return sim.No("动作为空")
 	}

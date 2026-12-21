@@ -1,21 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Cmd, More, Result, Snapshot } from './types'
 
+declare global {
+  interface Window {
+    ordivaWeb?: Promise<{ key: string; error?: never } | { error: string; key?: never }>
+    ordivaRequest: (path: string, body: string, done: (status: number, data: string) => void) => void
+  }
+}
+export const standalone = Boolean(window.ordivaWeb)
+
 export const nonce = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(14)), (n) => n.toString(16).padStart(2, '0')).join('')
-const sid = 'ordiva.session'
+const sid = standalone ? 'ordiva.web.session' : 'ordiva.session'
 const device = localStorage.getItem('ordiva.device') || nonce()
 localStorage.setItem('ordiva.device', device)
-let token = localStorage.getItem(sid) || ''
-let bootstrap = new URLSearchParams(location.hash.slice(1)).get('host')
+let token = standalone ? '' : localStorage.getItem(sid) || ''
+let bootstrap = standalone ? null : new URLSearchParams(location.hash.slice(1)).get('host')
 if (bootstrap) history.replaceState({}, '', location.pathname)
-const pendingKey = () => sid + '.retry.' + token.slice(0, 12)
+const pendingKey = () => (standalone ? sid + '.retry' : sid + '.retry.' + token.slice(0, 12))
 const remember = (key: string) => {
   if (!key && token) {
     sessionStorage.removeItem(pendingKey())
     sessionStorage.removeItem(traceKey())
   }
   token = key
+  if (standalone) return
   if (key) localStorage.setItem(sid, key)
   else localStorage.removeItem(sid)
 }
@@ -88,6 +97,16 @@ class Rejected extends Error {
   }
 }
 export async function api<T>(path: string, body?: unknown): Promise<T> {
+  if (standalone) {
+    const [status, data] = await new Promise<[number, string]>((resolve) =>
+      window.ordivaRequest(path, body === undefined ? '' : JSON.stringify(body), (code, value) =>
+        resolve([code, value]),
+      ),
+    )
+    const value = JSON.parse(data)
+    if (status !== 200) throw new Rejected(status, value.Message || '操作失败')
+    return value as T
+  }
   const resp = await fetch('/api/' + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -178,6 +197,29 @@ export function useServer() {
     }
   }, [disconnect])
   useEffect(() => {
+    if (window.ordivaWeb) {
+      let closed = false
+      let timer = 0
+      void window.ordivaWeb.then((ready) => {
+        if (closed) return
+        if (!ready.key) {
+          setFeedback({ OK: false, Message: ready.error || '无法加载存档' })
+          setStatus('offline')
+          return
+        }
+        remember(ready.key)
+        const poll = async () => {
+          if (closed || !token) return
+          if (!latest.current || latest.current.Running || latest.current.Backlog) await refresh()
+          if (!closed && token) timer = window.setTimeout(poll, 250)
+        }
+        void poll()
+      })
+      return () => {
+        closed = true
+        clearTimeout(timer)
+      }
+    }
     if (bootstrap) {
       const code = bootstrap
       bootstrap = null
@@ -320,7 +362,7 @@ export function useServer() {
     }
   }
   useEffect(() => {
-    if (!feedback || status === 'join') return
+    if (!feedback || status === 'join' || (standalone && status === 'offline')) return
     const n = setTimeout(() => setFeedback(undefined), feedback.OK ? 3000 : 7500)
     return () => clearTimeout(n)
   }, [feedback, status])

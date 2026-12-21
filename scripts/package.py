@@ -11,10 +11,15 @@ from pathlib import Path
 import re
 import subprocess
 import tarfile
+import time
+import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "out"
-DIST = "Ordiva-linux-x86_64.tar.gz"
+DESKTOP = {
+    "linux": ("Ordiva", "Ordiva-linux-x86_64.tar.gz"),
+    "windows": ("Ordiva.exe", "Ordiva-windows-x86_64.zip"),
+}
 DOCS = {
     "PLAY": "玩家手册",
     "ACCEPTANCE": "验收报告",
@@ -23,8 +28,9 @@ DOCS = {
 }
 
 
-def run(*cmd):
-    env = {**os.environ, "GOOS": "linux", "GOARCH": "amd64", "CGO_ENABLED": "0"}
+def run(*cmd, target="linux"):
+    arch = {"js": "wasm", "ios": "arm64"}.get(target, "amd64")
+    env = {**os.environ, "GOOS": target, "GOARCH": arch, "CGO_ENABLED": "1" if target == "ios" else "0"}
     return subprocess.check_output(cmd, env=env, cwd=ROOT).decode("utf-8")
 
 
@@ -53,11 +59,29 @@ def archive(path, prefix, contents):
             assert item.isfile() and tar.extractfile(item).read() == data
 
 
-def notices():
+def windows_zip(path, contents):
+    epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "1797811200"))
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in sorted(contents.items()):
+            if Path(name).name != name:
+                raise ValueError(name)
+            entry = zipfile.ZipInfo("Ordiva/" + name, time.gmtime(max(315532800, epoch))[:6])
+            # Keep UTF-8 names intact in both Explorer and Info-ZIP.
+            entry.create_system = 3
+            entry.external_attr = (0o100755 if name == "Ordiva.exe" else 0o100644) << 16
+            archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+    with zipfile.ZipFile(path) as archive:
+        assert len(archive.infolist()) == len(contents)
+        for name, data in contents.items():
+            assert archive.read("Ordiva/" + name) == data
+
+
+def notices(target="linux"):
+    command = {"js": "./cmd/web", "ios": "./cmd/ios"}.get(target, "./cmd/ordiva")
     all_licenses = ["Ordiva · Third-party notices", "Bundled Go components and browser dependencies"]
     modules = set(run("go", "list", "-buildvcs=false", "-deps", "-f",
                       "{{with .Module}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}",
-                      "./cmd/ordiva").splitlines())
+                      command, target=target).splitlines())
     sources = [("Go " + run("go", "env", "GOVERSION").strip(), Path(run("go", "env", "GOROOT").strip()))]
     for line in sorted(modules):
         if line and not line.startswith("ordiva|"):
@@ -99,23 +123,29 @@ def reader(name):
 <main>{body}</main></body></html>""".encode()
 
 
-def main():
-    payload = {"Ordiva": (OUT / "Ordiva").read_bytes(), "LICENSE": (ROOT / "LICENSE").read_bytes(),
-               "Third-Party-Notices.txt": notices()}
+def desktop(target):
+    exe, filename = DESKTOP[target]
+    payload = {exe: (OUT / exe).read_bytes(), "LICENSE": (ROOT / "LICENSE").read_bytes(),
+               "Third-Party-Notices.txt": notices(target)}
     for stem, title in DOCS.items():
         data = reader(stem)
         (OUT / (title + ".html")).write_bytes(data)
         payload[title + ".html"] = data
     # A plain text fallback for systems whose browser disables local HTML.
-    play = (ROOT / "docs/PLAY.md").read_text().split("## 独立练习与正式世界")[0]
+    play = (ROOT / "docs/PLAY.md").read_text(encoding="utf-8").split("## 独立练习与正式世界")[0]
     quick = re.sub(r"^#+ ", "", play, flags=re.MULTILINE).replace("**", "").replace("`", "")
     quick += "退出和恢复\n\n点击「设置与退出 → 保存并退出 Host」，等待「世界已保存」。下次双击时恢复原档。\n"
     quick += "仅关闭浏览器标签页，Host 仍会运行。存档位于同目录的 Ordiva-data 文件夹中。\n"
-    (OUT / "快速开始.txt").write_text(quick)
+    (OUT / "快速开始.txt").write_bytes(quick.encode())
     payload["快速开始.txt"] = quick.encode()
-    archive(OUT / DIST, "Ordiva", payload)
-    print("Verified", DIST, digest(OUT / DIST))
+    path = OUT / filename
+    if target == "windows":
+        windows_zip(path, payload)
+    else:
+        archive(path, "Ordiva", payload)
+    print("Verified", path.name, digest(path))
+    return path
 
 
 if __name__ == "__main__":
-    main()
+    desktop("linux")

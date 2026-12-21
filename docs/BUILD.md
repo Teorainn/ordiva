@@ -1,10 +1,10 @@
 # Ordiva · 构建与验证
 
-给维护者的本地复现说明。玩家只需解压 Linux 包，按玩家手册双击启动器。
+给维护者的本地复现说明。桌面玩家只需完整解压对应的 Windows 或 Linux 包，按玩家手册双击启动器。
 
 ## 环境
 
-交付验证使用 Linux x86-64、Go 1.26.12、Node 24.22.3、npm 11.19.1、Python Playwright 1.62.0 和系统 Chromium 156。Go 模块声明最低 1.24，依赖锁定在 `go.sum`、`frontend/package-lock.json`。桌面启动需有图形会话、系统浏览器、`xdg-open`。启动错误提示使用 `xmessage`。交付包构建额外使用 Pandoc 3.1.11.1 渲染本地文档。
+交付验证使用 Linux x86-64、Go 1.26.12、Node 24.22.3、npm 11.19.1、Python Playwright 1.62.0 和系统 Chromium 156。Go 模块声明最低 1.24，依赖锁定在 `go.sum`、`frontend/package-lock.json`。桌面启动需有图形会话和系统默认浏览器。Linux 通过 `xdg-open` 启动，通过 `xmessage` 提示错误。Windows 使用 ShellExecute 和原生消息框。交付包构建额外使用 Pandoc 3.1.11.1 渲染本地文档。
 
 以下命令在源码根目录执行。首次获取依赖需要相应的软件包源或预先填充的缓存。没有模型依赖。
 
@@ -18,6 +18,27 @@ go test -race -count=1 ./...
 ```
 
 `make build` 先类型检查并构建客户端，再把生成的页面编入 `out/Ordiva`。使用静态 Linux AMD64 目标，去除本地路径和 VCS 注记。Go 的竞态检测需开发机上可用的 C 工具链。运行时 SQLite 采用纯 Go 驱动。请勿在 Web 构建前直接将 Go 包当成可供玩家使用的成品。
+
+## 多平台构建
+
+脚本要求 Python 3.10+。在上方下载依赖后运行 `python3 scripts/build.py 目标`。桌面打包需要 Pandoc。Make 快捷命令与脚本共享同一实现，构建操作本身不会发布任何内容。
+
+| 目标 | 快捷命令 | 输出与要求 |
+| --- | --- | --- |
+| `windows` 或 `win` | `make windows` | Windows x64 图形程序 `out/Ordiva.exe` 和 `out/Ordiva-windows-x86_64.zip`，未签名。 |
+| `linux` | `make linux` | Linux x86-64 静态程序 `out/Ordiva` 和 `out/Ordiva-linux-x86_64.tar.gz`。 |
+| `desktop` | `make desktop` | 一次编译前端，交叉构建上述两个桌面包。 |
+| `web` | `make web` | 独立静态站点 `out/web/`，含 `ordiva.wasm` 和匹配的 Go 运行时。 |
+| `ios` | `make ios` | 需 macOS、完整 Xcode 与 iPhoneOS SDK。生成未签名的 `out/ios/Ordiva.app`，目标为 iOS 16+ arm64 真机。 |
+| `all` | `make platforms` | 在装好 Xcode 的 Mac 上依次构建所有目标。Linux 可分别运行 `desktop` 和 `web`。 |
+
+桌面包校验清单 `out/SHA256SUMS-desktop` 仅包含本次选择的桌面目标。在 Linux 上进入 `out` 后运行 `sha256sum -c SHA256SUMS-desktop`。Windows 可用 PowerShell 的 `Get-FileHash` 比对 SHA-256。开发时只编译供 Go 嵌入的浏览器界面可用 `make client`。
+
+### Web 与 iOS 的差异
+
+- 本地测试 Web 时，在根目录运行 `python3 -m http.server 3000 --bind 127.0.0.1 --directory out/web`，打开 `http://127.0.0.1:3000/`。远程静态托管需要 HTTPS。直接打开 HTML 文件无法加载 WebAssembly。请为游戏使用独立来源。
+- Web 版通过 Web Locks 限制同一来源的并发写入。IndexedDB 按来源保存世界、复现点和回执。换端口、切换浏览器或清除站点数据都会影响可用存档。运行中的世界会在重新进入时补算，单机和推演可用，无法开设局域网。要复验请在构建后运行 `python3 tests/web.py`。
+- iOS 脚本将 Go Host 编译成静态库，用 UIKit 和 WKWebView 打开本机回环地址，存档写入应用沙盒。脚本不读取签名身份，不创建 IPA 或上传至商店。真机安装需自行配置有效的 Bundle ID、开发者签名和描述文件。当前只完成了脚本语法、属性列表、依赖解析与 arm64 核心交叉编译检查，Apple SDK 链接与实机行为待验证。
 
 ## 验证与分发
 
@@ -57,6 +78,8 @@ make package
 
 ## 复现预发布版
 
-从 GitHub 的版本标签 `v0.1.0-alpha.1` 获取对应源码。开发分支 `llm/chatgpt` 可能包含后续改动。按上文准备依赖并运行 `make package`，执行 `sha256sum out/Ordiva-linux-x86_64.tar.gz`，将结果与同一版本发布说明里的参考值比较。如校验失败，先核对源码版本、工具链、打包时间戳和依赖锁文件。
+从版本标签 `v0.1.0-alpha.2` 获取源码，按上文准备依赖并运行 `python3 scripts/build.py desktop`。不同工具链或文档渲染器可能改变压缩包字节。下载发布包时请与发布说明列出的 SHA-256 核对。
 
-对外分发只需游戏包及其校验文件。请勿上传存档、启动凭据或测试导出。
+使用临时目录执行 `python3 tests/desktop.py out/Ordiva`，Windows 下改用 `python tests/desktop.py out/Ordiva.exe`。在装有 Wine 的 Linux 上也可运行 `python3 tests/desktop.py out/Ordiva.exe --wine wine64`。测试会在含中文和空格的目录里启动程序，检查第 6 步交付、退出、重新加载和相同请求去重。该测试使用无界面模式，默认浏览器唤起仍需原生桌面验证。
+
+本次仅分发 Windows ZIP 和 Linux tar.gz。请勿上传整个 `out/` 目录、Web、iOS、存档、启动凭据或测试导出。

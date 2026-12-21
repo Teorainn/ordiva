@@ -2,6 +2,21 @@
 
 按日期记录玩家可见的变化、影响存档或联机的修复及验收进展。[当前用法](README.md) · [待办事项](TODO.md)
 
+## [v0.1.0-alpha.2](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2) · 2026-12-21
+
+### 桌面试玩
+
+- 新增 Windows x64 图形启动器和 ZIP 包。使用原生默认浏览器、错误提示和独占文件锁。Linux x86-64 继续使用 tar.gz 格式。
+- 再次打开启动器时只接受指定格式的本机地址。补充含空格和中文的目录下启动、首次交付、退出、重启和回执去重测试。
+- 桌面包包含快速开始、离线文档和许可声明。保留世界规则 `orbit-1` 与策略格式 `card-1`。升级前请备份存档。
+
+### 开发者构建
+
+- 统一构建入口支持 Windows、Linux、Web 和 iOS。当前只分发两种桌面包。
+- 静态 Web 版使用 Go WebAssembly，存档写入 IndexedDB，同一来源只允许一个活动标签页。支持单机和多方推演。
+- iOS 新增 UIKit、WKWebView 和本机 Go Host 构建脚本，需 Apple 工具链完成链接、签名与设备测试。
+- Linux 与 Windows 兼容层通过桌面存档测试。Web 版通过浏览器复验。Windows 原生桌面、iOS 真机和跨设备局域网仍待实测。
+
 ## [v0.1.0-alpha.1](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1) · 2026-12-21
 
 首个可玩预发布版。GitHub 提供源码、构建步骤和参考 SHA-256。Linux x86-64 游戏包已通过解压试玩测试，预编译附件待上传。
