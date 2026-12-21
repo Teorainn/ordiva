@@ -75,8 +75,17 @@ func TestClock(t *testing.T) {
 }
 
 func TestVerificationCenter(t *testing.T) {
-	for _, c := range Checks("") {
-		if c.Status == "失败" {
+	all := Checks("")
+	if len(all) != 60 {
+		t.Fatalf("缺少验收条目，只有 %d 条", len(all))
+	}
+	external := map[string]string{"R25": "未执行", "R36": "未执行", "R42": "未执行", "R48": "受阻", "R49": "受阻", "R50": "受阻", "R51": "未执行"}
+	for _, c := range all {
+		status := external[c.ID]
+		if status == "" {
+			status = "通过"
+		}
+		if c.Status != status {
 			t.Errorf("%s %s · %s | %v", c.ID, c.Title, c.Detail, c.Trace)
 		}
 	}
