@@ -4,7 +4,7 @@
 
 ## [v0.1.0-alpha.1](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1) · 2026-12-21
 
-首个可玩预发布版，提供 Linux x86-64 游戏包和 SHA-256 校验文件。
+首个可玩预发布版。GitHub 提供源码、构建步骤和参考 SHA-256。Linux x86-64 游戏包已通过解压试玩测试，预编译附件待上传。
 
 开发分支 `llm/chatgpt`，世界规则 `orbit-1`，策略格式 `card-1`。首批 26 个开发提交已推送至 GitHub，范围见[提交对比](https://github.com/Teorainn/ordiva/compare/2743f2edfce113ec237fa823503e163ed002c50a...31f1003e496d1c5c14cf26a6a35e4079605433b1)。
 

@@ -8,7 +8,9 @@ Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略�
 
 ## 第一次玩
 
-在[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1)的 Assets 中下载 `Ordiva-linux-x86_64.tar.gz`。如需校验，把 `SHA256SUMS` 下载到同一目录，运行 `sha256sum -c SHA256SUMS`。GitHub 自动生成的 Source code 压缩包供开发者构建使用。
+[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.1)当前提供源码。下载任一 Source code 压缩包并解压，按下方[从源码构建](#从源码构建)的步骤生成启动器。
+
+已有 `Ordiva-linux-x86_64.tar.gz` 游戏包时，可将配套的 `SHA256SUMS` 放在同一目录，运行 `sha256sum -c SHA256SUMS` 校验。
 
 将游戏包解压到可写目录，双击 **Ordiva**。启动器通过 `xdg-open` 打开系统默认浏览器。若桌面要求确认执行权限，在文件属性中允许作为程序运行。游戏包内附 `快速开始.txt`，无需安装开发工具。
 
