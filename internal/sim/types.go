@@ -17,6 +17,7 @@ const (
 	Money        = "credit"
 	Node         = "负熵点"
 	Rock         = "障碍耐久"
+	Signal       = "调度信号"
 	Wood         = "木材"
 	Stone        = "石材"
 	Board        = "木板"
@@ -135,6 +136,7 @@ type Room struct {
 	Sources    []string
 	Policy     string
 	Targets    []Pos
+	Overrides  map[int]string `json:",omitempty"`
 }
 type Entity struct {
 	ID, Name, Kind, Level, Owner, Home     string

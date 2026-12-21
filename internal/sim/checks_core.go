@@ -43,23 +43,47 @@ func init() {
 	cases[2] = func(p *probe) {
 		w := p.start(Spec{Mode: "lab", Players: 2, Scenario: "race"})
 		again := w.Clone()
+		// Turn the same planned moves into queued player inputs in opposite order.
+		for _, pos := range []Pos{{11, 6}, {13, 6}} {
+			u := w.Occupant(pos)
+			i := one(u.Owner, Command{Actor: u.ID, Op: "move", At: Pos{12, 6}})
+			w.Pending = append(w.Pending, i)
+			again.Pending = append([]Intent{i}, again.Pending...)
+		}
 		w.Step()
 		again.Step()
 		x := w.Occupant(Pos{12, 6})
 		y := again.Occupant(Pos{12, 6})
 		p.require(x != nil && y != nil && x.ID == y.ID && w.Stats["移动"] == 1 && w.Stats["拒绝"] == 1, "一个成功、一个原地保留，同种子重放一致")
-		p.note("胜者 %s", x.ID)
+		p.require(reflect.DeepEqual(again.Events, w.Events), "输入到达顺序反转，结果和账本相同 · 胜者 %s", x.ID)
 	}
 	cases[3] = func(p *probe) {
 		w := p.lab()
-		for _, at := range [][]Pos{nil, {{5, 6}, {6, 5}}} {
-			r := p.tick("p1", Command{Op: "regulate", Actor: "h1", Mode: "hold", Targets: at})
-			p.require(r.OK, "%s", r.Message)
+		for j, at := range [][]Pos{nil, {{5, 6}, {6, 5}}} {
+			mode := []string{"hold", "resume"}[j]
+			r := p.tick("p1", Command{Op: "regulate", Actor: "h1", Mode: mode, Targets: at})
+			count := 0
+			for x := 0; x < Side; x++ {
+				for y := 0; y < Side; y++ {
+					if w.policy(Pos{x, y}) == mode {
+						count++
+					}
+				}
+			}
+			p.require(r.OK && count == []int{Side * Side, 2}[j], "%s", r.Message)
 		}
 		p.require(!p.tick("p1", Command{Op: "regulate", Actor: "h1", Mode: "hold", Targets: []Pos{w.Core(1).At}}).OK, "跨房管理被拒")
 		p.require(!p.tick("p1", Command{Op: "regulate", Actor: "h1", Mode: "mint"}).OK, "未知管理策略被拒")
 		w = p.tutorial()
 		p.require(!p.tick("p1", Command{Op: "regulate", Actor: "u1", Mode: "hold"}).OK, "移动单位不能冒用管理权")
+		w = p.start(Spec{Mode: "lab", Players: 1, Scenario: "beacon"})
+		u := w.Units["signal1"]
+		c := Command{Actor: u.ID, Target: "h1", Op: "write", At: Pos{5, 6}, Mode: "resume", Name: Signal}
+		p.require(!p.tick("p1", c).OK && u.Bag[Money] == 10, "信标远写失败，未收费")
+		c.At = u.At
+		w.Pending = []Intent{one("p1", Command{Op: "regulate", Actor: "h1", Mode: "hold"}), one("p1", c)}
+		w.Step()
+		p.require(w.policy(u.At) == "resume" && w.policy(Pos{5, 6}) == "hold" && u.Bag[Money] == 9 && w.Stats["行动费"] == 2, "同阶段 T1 写入保留，T3 只覆盖其他 168 格")
 	}
 	cases[4] = func(p *probe) {
 		w := p.lab()
@@ -68,6 +92,19 @@ func init() {
 		prev := b.Bag.Clone()
 		r := w.produce(one("p1", Command{Actor: a.ID, Kind: "courier", At: Pos{7, 6}}))
 		p.require(a.Owner == b.Owner && !r.OK && reflect.DeepEqual(b.Bag, prev), "同一玩家的异房余额不能用于本地生产 · %s", r.Message)
+		// Carry the actual debit across the intervening room along the causeway.
+		r = w.produce(one("p1", Command{Actor: b.ID, At: b.At.Add(Pos{-1, 0}), Kind: "courier", Amount: 100}))
+		u := w.Units[r.ID]
+		p.require(r.OK && b.Bag[Money] == prev[Money]-161, "乙房制造并拨付 100 启动资金")
+		u.Hold = true
+		path := w.Route(u.At, a.At, 1)
+		for _, at := range path {
+			if !p.tick("p1", Command{Op: "move", Actor: u.ID, At: at}).OK {
+				panic("跨房运输失败")
+			}
+		}
+		p.require(len(path) == 24 && p.tick("p1", Command{Op: "deposit", Actor: u.ID, Target: a.ID, Amount: 69}).OK && u.Bag[Money] == 6, "共走 24 格，甲房实收 69，交付后随身 6")
+		p.require(p.tick("p1", Command{Op: "produce", Actor: a.ID, At: Pos{5, 6}, Kind: "courier"}).OK && a.Bag[Money] == 0, "实物运抵后成功生产")
 	}
 	cases[5] = func(p *probe) {
 		w := p.start(Spec{Mode: "lab", Players: 1, Scenario: "capacity"})
@@ -77,7 +114,7 @@ func init() {
 		p.require(w.move(one("p1", Command{Actor: u.ID, At: at, Op: "move"})).OK, "随身 400 进入地面有 700 的空格")
 		for _, n := range []int{400, 300, 299} {
 			r := p.tick("p1", Command{Op: "deposit", Actor: u.ID, At: at, Amount: n, Item: Wood})
-			p.require(r.OK == (n == 299) && u.Bag[Wood]+w.peek(at)[Wood] == 1100, "交付 %d → %s", n, r.Message)
+			p.require(r.OK == (n == 299) && (n == 299 || u.Bag[Wood] == 400 && w.peek(at)[Wood] == 700) && u.Bag[Wood]+w.peek(at)[Wood] == 1100, "交付 %d → %s", n, r.Message)
 		}
 		p.require(w.peek(at)[Wood] == 999 && u.Bag[Wood] == 101, "地面 999、随身 101")
 	}
@@ -106,14 +143,22 @@ func init() {
 	}
 	cases[8] = func(p *probe) {
 		w := p.lab()
+		if err := w.register(Variable{Name: "主品", Type: "int", Scope: "stock", IncludeMin: true, Max: 1000, Cents: 9500, Use: "测试"}); err != nil {
+			panic(err)
+		}
 		for _, entry := range [][3]int{{10, 10, 0}, {11, 10, 1}, {100, 99, 1}, {100, 100, 0}, {100, 101, 0}} {
 			in, out, pass := entry[0], entry[1], entry[2]
 			output := Stock{Wood: 1}
 			if out > 10 {
-				output = Stock{Wood: 9, Money: out - 90}
+				output = Stock{"主品": 1, Money: out - 95}
 			}
 			_, _, err := w.Quote(Recipe{Name: "校验", Use: "对照", In: Stock{Money: in}, Out: output, Loss: 1})
-			p.require((err == nil) == (pass == 1), "投入 %d / 产值 %d，允许 %t", in, out, err == nil)
+			h := w.Core(0)
+			before := h.Bag.Clone()
+			w.Recipes["校验"] = Recipe{Name: "校验", Use: "对照", In: Stock{Money: in}, Out: output, Loss: 1}
+			x := p.tick("p1", Command{Op: "craft", Actor: h.ID, Name: "校验"})
+			p.require((err == nil) == (pass == 1) && x.OK == (pass == 1) && (x.OK && h.Bag[Money] == before[Money]-in-1+output[Money] || !x.OK && reflect.DeepEqual(h.Bag, before)), "投入 %d / 产值 %d，允许 %t", in, out, err == nil)
+			delete(w.Recipes, "校验")
 		}
 	}
 	cases[9] = func(p *probe) {

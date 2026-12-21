@@ -99,6 +99,7 @@ function Inspect(){
     <div><strong>{d.Name}</strong><small>{d.Owner} · {labelScope[d.Scope]} · {d.IncludeMin?'[':'('}{d.Min}, {d.Max}{d.IncludeMax?']':')'} · 默认 {d.Default}</small></div>
     <span>{d.Type==='bool'?cell[d.Name]?'是':'否':cell[d.Name]??d.Default}</span><Layers/>
    </button>)}
+   <details><summary>变量来源与权限</summary>{tileValues(g).map(d=><div key={d.Name} className="detail-text"><b>{d.Name} · v{d.Version}</b><p>cell/{idx(g,focus)}/{d.Name} · {d.Owner} 定义 · {d.Scope==='stock'?'实物事务':d.Evolution?'定速演化':d.Name==='调度信号'?'房间指令与同格信标':d.Protected?'地形预设与授权动作':'逐格实例'}</p><p>{d.Use} · 当前可读，{d.Protected||d.Scope==='stock'?'不能直接改写':'仅限隔离调试写入'}</p></div>)}</details>
    <Tip>实物单格最高 {upper(g.Defs.credit)} credit。地面与随身各自计量。</Tip>
    <button className="plain" onClick={()=>open('globals')}><Globe2/>{g.Clock?'查看时间引用与全局变量':'时间受限 · 查看全局变量'}</button>
   </details>

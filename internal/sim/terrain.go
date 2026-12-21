@@ -28,13 +28,12 @@ func (w *World) natural(p Pos) Stock {
 		return s
 	}
 	// The two causeways, training pads, spawn ring and core are guaranteed clear.
-	keep := x == 6 || y == 6 || (abs(x-6) <= 2 && abs(y-6) <= 2) || (x == 3 && y == 3) || (x == 9 && y == 3) || y == 9 && x <= 6 || x == padded(w.secondary(r).X) && y >= 8 || x == 2 && y == 3 || x == 3 && y == 2
+	keep := x == 6 || y == 6 || (abs(x-6) <= 2 && abs(y-6) <= 2) || (x == 3 && y == 3) || (x == 9 && y == 3) || y == 9 && x <= 6 || x == w.secondary(r).X%Side && y >= 8 || x == 2 && y == 3 || x == 3 && y == 2
 	if x == 5 && y == 4 || !keep && w.noise(p, 88)%100 < 13 {
 		s[Rock] = 2 + int(w.noise(p, 1)%3)
 	}
 	return s
 }
-func padded(x int) int { return x % Side }
 func (w *World) cell(p Pos) *Cell {
 	if !w.In(p) {
 		panic("invalid cell access")
@@ -182,13 +181,7 @@ func (w *World) awaken() {
 	}
 	for _, id := range Keys(w.Units) {
 		u := w.Units[id]
-		if !u.Active() || u.Owner == "training" || u.Level == "T4" || u.Level == "T1" || u.Fixed && u.Kind != "tower" && !u.Core() {
-			continue
-		}
-		if u.Core() && (!u.Auto && !u.Block && !u.Intercept) {
-			continue
-		}
-		if u.Hold && u.Order == nil && u.Kind != "tower" {
+		if !u.Active() || u.Level == "T4" || u.Level == "T1" || u.Owner == "" || u.Owner == "training" && u.Fixed {
 			continue
 		}
 		radius := w.Range(u)

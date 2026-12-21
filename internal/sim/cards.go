@@ -60,11 +60,15 @@ func Presets() map[string]Card {
 	add("issue", "周期发行", "在已登记负熵点向可用空间发行。", "T4", "issue", a, 0)
 	add("aegis", "天穹拦截", "拦截针对世界本体的局部投放。", "T4", "aegis", a, 0)
 	add(TickCard, "底层时钟", "由底层唯一维护。", "T1", "clock", a, 0)
+	add("beacon", "同格调度", "用本地余额设置所在格的调度信号。", "T1", "beacon", a, 0)
 	add("local", "局部干预", "只可干预已经攻入的本体。", "T1", "local", a, 0)
 	return cards
 }
 
 func (w *World) CheckCard(c Card, preset bool) error {
+	return w.checkCard(c, preset, false)
+}
+func (w *World) checkCard(c Card, preset, stored bool) error {
 	if c.ID == "" || len(c.ID) > 96 || c.Name == "" || len([]rune(c.Name)) > 48 || len(c.Desc) > 640 || c.Version < 1 || c.Amount < 0 || c.Amount > 1000000 || len(c.Uses) > 8 {
 		return errors.New("卡片元数据无效或超出限制")
 	}
@@ -115,7 +119,7 @@ func (w *World) CheckCard(c Card, preset bool) error {
 			if !slices.Contains([]string{"balance", "cargo", "available", "hp", "tick"}, e.Field) || e.N < 0 || e.N > 1000000 || len(e.Args) > 0 {
 				return errors.New("未知、越权或无效字段")
 			}
-			if e.Field == "tick" && w.ClockHidden && !preset {
+			if e.Field == "tick" && w.ClockHidden && !preset && !stored {
 				return errors.New("底层时间不可访问")
 			}
 		default:

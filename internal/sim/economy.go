@@ -13,6 +13,7 @@ func (w *World) initDefs(blank bool) {
 		w.Defs[name] = Variable{Name: name, Scope: scope, Type: kind, Min: 0, Max: cap, IncludeMin: true, Cents: cents, Owner: "T4", Use: use, Protected: lock, Version: 1}
 	}
 	def(Money, "stock", "int", "本地行动与生产", w.Config.Cap, 100, true)
+	def(Signal, "cell", "int", "0 无指令，1 待命，2 行动。全房规则可被同格信标覆盖", 3, 0, true)
 	def(Node, "cell", "bool", "按期发行 credit", 2, 0, true)
 	def(Rock, "cell", "int", "阻挡视线、弹道与移动", 100, 0, true)
 	def("核心稳定度", "entity", "int", "T4 本体的世界内状态", 101, 0, true)
@@ -68,7 +69,7 @@ func (w *World) register(d Variable) error {
 	}
 	if d.Evolution != nil {
 		a := d.Evolution
-		if d.Scope != "cell" && d.Scope != "global" || a.Mode != "linear" || a.Period < 1 || a.Period > 1000000 || abs(a.Delta) > 1000000 || a.Delta == 0 || !d.Valid(a.Limit) || a.Delta > 0 && a.Limit < d.Default || a.Delta < 0 && a.Limit > d.Default {
+		if d.Scope != "cell" && d.Scope != "global" || a.Mode != "linear" || a.Period < 1 || a.Period > 1000000 || a.Delta < -1000000 || a.Delta > 1000000 || a.Delta == 0 || !d.Valid(a.Limit) || a.Delta > 0 && a.Limit < d.Default || a.Delta < 0 && a.Limit > d.Default {
 			return errors.New("无决策 T1 必须提供可验证的定速演化与上限")
 		}
 		a.Start = w.Tick

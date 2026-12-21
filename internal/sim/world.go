@@ -237,7 +237,7 @@ func (w *World) Validate() error {
 		}
 	}
 	for id, c := range w.Cards {
-		if id != c.ID || w.CheckCard(c, c.Source == "预设") != nil {
+		if id != c.ID || w.checkCard(c, c.Source == "预设", true) != nil {
 			return fmt.Errorf("卡片不可用 · %s", id)
 		}
 	}
@@ -260,6 +260,13 @@ func (w *World) scenario(name string) error {
 	switch name {
 	case "", "blank":
 		return nil
+	case "beacon":
+		h := w.Core(0)
+		pos := h.At.Add(Pos{1, 0})
+		addr := w.signalAddress(pos)
+		b := &Entity{ID: "signal1", Level: "T1", Name: "调度信标", At: pos, Home: h.ID, Owner: h.Owner, Fixed: true, Bag: Stock{Money: 10}, Binding: addr, Cards: []string{"beacon"}}
+		w.Binds[addr] = Binding{ID: b.ID, Rule: "beacon", At: pos}
+		w.Units[b.ID] = b
 	case "capacity":
 		if w.Config.Cap < 1000 {
 			return errors.New("容量对照需要上界至少为 1000")

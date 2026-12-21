@@ -37,7 +37,10 @@ func (w *World) TickRef(p Pos) (Binding, int, bool) {
 func nextDue(t, period int) int { return (t/period + 1) * period }
 func (w *World) predicted(p Pos, t int) Stock {
 	values := w.peek(p).Clone()
-	if values[Node] == 1 {
+	if mode := w.policy(p); mode != "" {
+		values[Signal] = signalValue(mode)
+	}
+	if values[Node] == 1 && w.Units["world"].Active() && w.Equipped(w.Units["world"], "issue") != nil {
 		c := w.Cells[w.Index(p)]
 		last := 0
 		if c != nil {
@@ -120,13 +123,10 @@ func (w *World) nextEvent() int {
 	if len(w.Pending) > 0 {
 		return w.Tick + 1
 	}
-	for i := range w.Rooms {
-		if len(w.Rooms[i].Sources) > 0 {
-			return w.Tick + 1
-		}
-	}
+	// A passive observer keeps an area visible, without forcing decisions every tick.
+	// Skip only when no bound actor can make a decision before the next deadline.
 	for _, e := range w.Units {
-		if e.Order != nil && !e.Hold {
+		if e.Active() && !e.Hold && (e.Order != nil || e.T2() && (!e.Fixed || e.Kind == "tower") || e.Core() && e.Auto) {
 			return w.Tick + 1
 		}
 	}
@@ -152,9 +152,9 @@ func stage(i Intent) int {
 		return 0
 	case "attack", "break":
 		return 1
-	case "invade", "write":
+	case "invade":
 		return 2
-	case "collect", "withdraw", "deposit", "craft", "produce", "regulate":
+	case "collect", "withdraw", "deposit", "craft", "produce", "regulate", "write":
 		return 3
 	case "defense":
 		return 4
@@ -200,6 +200,7 @@ func (w *World) resolve(intents []Intent) {
 		}
 		return i.Cmd.Request < j.Cmd.Request
 	})
+	local := map[int]bool{}
 	for _, i := range intents {
 		u := w.Units[i.Cmd.Actor]
 		if !u.Active() || !u.Owns(i.Player) {
@@ -234,9 +235,12 @@ func (w *World) resolve(intents []Intent) {
 		case "unload":
 			result = w.unload(i)
 		case "regulate":
-			result = w.regulate(i)
+			result = w.regulate(i, local)
 		case "write":
 			result = w.localWrite(i)
+			if result.OK {
+				local[w.Index(c.At)] = true
+			}
 		default:
 			result = w.Reject(i, "未知动作")
 		}
@@ -278,47 +282,6 @@ func (w *World) Step() {
 	w.Revision++
 }
 
-func (w *World) localWrite(i Intent) Result {
-	u := w.Units[i.Cmd.Actor]
-	h := w.Units[i.Cmd.Target]
-	if u == nil || h == nil || u.Level != "T1" || u.Home != h.ID || h.Invader != u.ID || u.At != h.At || i.Cmd.At != h.At || !w.Has(u, "local") || h.Level != "T4" || i.Cmd.Name != "核心稳定度" || !w.Defs["核心稳定度"].Valid(i.Cmd.Value) {
-		return w.Reject(i, "局部例外仅限已攻入本体的同格受控状态")
-	}
-	return w.Reject(i, "本体失活，局部干预已在攻入时原子结算")
-}
-func (w *World) regulate(i Intent) Result {
-	e := w.Units[i.Cmd.Actor]
-	c := i.Cmd
-	if !e.Core() || !w.Has(e, "base") {
-		return w.Reject(i, "仅本房 T3 能发布管理策略")
-	}
-	if c.Mode != "hold" && c.Mode != "resume" {
-		return w.Reject(i, "不支持的房间策略")
-	}
-	r := w.RoomID(e.At)
-	for _, p := range c.Targets {
-		if w.RoomID(p) != r {
-			return w.Reject(i, "房间指令不能越界")
-		}
-	}
-	if e.Bag[Money] < w.Cost() {
-		return w.Reject(i, "本地费用不足")
-	}
-	prev := e.Bag.Clone()
-	e.Bag[Money] -= w.Cost()
-	w.Rooms[r].Policy = c.Mode
-	w.Rooms[r].Targets = slices.Clone(c.Targets)
-	for _, u := range w.Units {
-		if u.T2() && u.Owns(e.Owner) && w.RoomID(u.At) == r && (len(c.Targets) == 0 || slices.Contains(c.Targets, u.At)) {
-			u.Hold = c.Mode == "hold"
-		}
-	}
-	count := len(c.Targets)
-	if count == 0 {
-		count = Side * Side
-	}
-	return w.paid(i, fmt.Sprintf("房间规则覆盖 %d 格", count), e, prev, nil, nil)
-}
 func (w *World) unload(i Intent) Result {
 	e := w.Units[i.Cmd.Actor]
 	id := i.Cmd.Card

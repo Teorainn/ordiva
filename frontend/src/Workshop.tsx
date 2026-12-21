@@ -211,7 +211,9 @@ function Dispatch(){
 }
 
 function Defense(){
- const {g,home,run,working,open,snap}=usePlay()
+ const {g,home,run,working,open,snap,choose}=usePlay()
+ const [points,mark]=useState<Pos[]>([])
+ const beacon=owned(g).find(e=>e.Level==='T1'&&e.Home===home?.ID&&e.Cards?.includes('beacon'))
  const h=home
  const couriers=owned(g).filter(e=>e.Level==='T2'&&!e.Fixed)
  const [id,set]=useState(couriers[0]?.ID||'')
@@ -238,10 +240,15 @@ function Defense(){
    <button disabled={working} onClick={()=>act('intercept')}><ShieldCheck/>拦截投放</button>
   </div>
   <Switch value={h.Auto} set={v=>run({Op:'setAuto',Actor:h.ID,Enable:v}).then(report)} label="启用保留再生产"/>
-  <div className="row wrap">
-   <button onClick={()=>run({Op:'regulate',Actor:h.ID,Mode:'hold'}).then(report)}>全房待命</button>
-   <button onClick={()=>run({Op:'regulate',Actor:h.ID,Mode:'resume'}).then(report)}>全房行动</button>
-  </div>
+  <details className="well"><summary>房间调度 · 全房或选格</summary>
+   <Tip>不选格时覆盖本房。仅控制本方移动单位，指令保存在地面调度信号中。每次成功设置消耗 {g.Config.Fee} credit。</Tip>
+   <div className="chips">{points.map(p=><button key={posKey(p)} onClick={()=>mark(ps=>ps.filter(q=>!eq(q,p)))}>{xy(p)} ×</button>)}
+    <button onClick={()=>choose('选择本房小格，可重复添加',p=>mark(ps=>ps.some(q=>eq(q,p))?ps:[...ps,p]))}><Plus/>地图选格</button>
+    {!!points.length&&<button onClick={()=>mark([])}>清空</button>}</div>
+   <div className="row wrap">{['hold','resume'].map(mode=><button key={mode} onClick={()=>run({Op:'regulate',Actor:h.ID,Targets:points,Mode:mode}).then(report)}>{points.length?points.length+' 格':'全房'}{mode==='hold'?'待命':'行动'}</button>)}</div>
+   {beacon&&<><Tip>试验信标位于 {xy(beacon.At)}，剩余 {beacon.Bag?.credit} credit。信标只能调整同格。测试中心 R03 可同时提交两级指令。</Tip>
+   <div className="row">{['hold','resume'].map(mode=><button key={mode} onClick={()=>run({Op:'write',Name:'调度信号',Actor:beacon.ID,Target:h.ID,At:beacon.At,Mode:mode}).then(report)}>信标{mode==='hold'?'待命':'行动'}</button>)}</div></>}
+  </details>
   {snap.Host&&g.Sandbox&&<button className="primary" onClick={train}><Play/>启动本体投放训练</button>}
   <Feedback value={result}/>
   <button onClick={()=>open('logs')}>查看拦截记录</button>
