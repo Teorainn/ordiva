@@ -1,0 +1,64 @@
+name: Ordiva desktop preview
+on:
+  push:
+    tags: ['v0.1.0-alpha.2']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and verify the two desktop packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pandoc
+          go mod download
+          go mod verify
+          npm ci --prefix frontend --no-fund --no-audit
+          python3 scripts/build.py desktop
+          make test
+          python3 tests/desktop.py out/Ordiva
+          python3 scripts/release_notes.py "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: desktop
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            out/Ordiva-windows-x86_64.zip
+            out/Ordiva-linux-x86_64.tar.gz
+            out/desktop-notes.md
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: desktop
+      - name: Publish Windows and Linux only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Ordiva $GITHUB_REF_NAME · Windows 与 Linux 试玩版" \
+            --notes-file desktop-notes.md \
+            Ordiva-windows-x86_64.zip Ordiva-linux-x86_64.tar.gz
