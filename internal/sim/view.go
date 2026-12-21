@@ -50,7 +50,7 @@ type View struct {
 }
 
 func publicAction(s string) bool {
-	return slices.Contains([]string{"移动", "攻击", "破障", "失能", "损毁", "投放", "生产", "交付", "发行", "采集", "争格裁定"}, s)
+	return slices.Contains([]string{"移动", "攻击", "破障", "失能", "损毁", "投放", "生产", "交付", "发行", "采集", "争格裁定", "拦截"}, s)
 }
 func (w *World) visibleAt(player string, p Pos) bool {
 	for _, e := range w.Units {

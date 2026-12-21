@@ -196,6 +196,7 @@ func (w *World) invade(i Intent) Result {
 		if h.Level == "T4" {
 			i.Rule = "aegis"
 		}
+		w.Log(Event{Actor: h.ID, Target: e.ID, Rule: i.Rule, Action: "拦截", OK: true, At: h.At, Reason: "已生效的防御阻止了同格投放，未生成入侵绑定"})
 		return w.Reject(i, "投放已被预先生效的防御拦截")
 	}
 	if e.Bag[Money] < w.Cost() {

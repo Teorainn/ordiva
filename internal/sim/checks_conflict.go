@@ -78,6 +78,9 @@ func init() {
 		p.require(p.recharge(h, "intercept").OK && p.defend(h, "intercept", "").OK, "提前布防生效")
 		fuel := u.Bag[Money]
 		p.require(!p.tick("p2", cmd).OK && h.Active() && u.Bag[Money] == fuel && len(w.Binds) == 1, "投放已拦截，没有半个绑定或费用")
+		defended := w.View(Viewer{Player: h.Owner}).Events
+		last := defended[len(defended)-1]
+		p.require(last.Actor == h.ID && last.Action == "拦截" && last.OK && last.Rule == "intercept", "守方账本记录拦截，未下发对手私有命令")
 		w = old
 		p.w = w
 		h = w.Core(0)
