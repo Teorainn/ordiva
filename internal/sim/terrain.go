@@ -1,0 +1,213 @@
+package sim
+
+import (
+	"slices"
+	"sort"
+)
+
+// Noise only uses immutable inputs. Viewing a patch must never draw an RNG value.
+func (w *World) noise(p Pos, purpose uint64) uint64 {
+	x := uint64(w.Spec.Seed) ^ uint64(p.X+1)*0x9e3779b97f4a7c15 ^ uint64(p.Y+1)*0xd1b54a32d192ed03 ^ purpose
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	return x ^ (x >> 31)
+}
+func (w *World) secondary(r int) Pos {
+	o := w.Origin(r)
+	return o.Add(Pos{2 + int(w.noise(o, 20)%3), 9 + int(w.noise(o, 93)%2)})
+}
+func (w *World) natural(p Pos) Stock {
+	s := Stock{}
+	r := w.RoomID(p)
+	if r < 0 {
+		return s
+	}
+	x, y := p.X%Side, p.Y%Side
+	if (x == 9 && y == 6) || p == w.secondary(r) {
+		s[Node] = 1
+		return s
+	}
+	// The two causeways, training pads, spawn ring and core are guaranteed clear.
+	keep := x == 6 || y == 6 || (abs(x-6) <= 2 && abs(y-6) <= 2) || (x == 3 && y == 3) || (x == 9 && y == 3) || y == 9 && x <= 6 || x == padded(w.secondary(r).X) && y >= 8 || x == 2 && y == 3 || x == 3 && y == 2
+	if x == 5 && y == 4 || !keep && w.noise(p, 88)%100 < 13 {
+		s[Rock] = 2 + int(w.noise(p, 1)%3)
+	}
+	return s
+}
+func padded(x int) int { return x % Side }
+func (w *World) cell(p Pos) *Cell {
+	if !w.In(p) {
+		panic("invalid cell access")
+	}
+	i := w.Index(p)
+	c := w.Cells[i]
+	if c == nil {
+		c = &Cell{Values: w.natural(p), Last: w.Rooms[w.RoomID(p)].Last, Next: w.Config.Period}
+		w.Cells[i] = c
+	}
+	return c
+}
+func (w *World) peek(p Pos) Stock {
+	if !w.In(p) {
+		return nil
+	}
+	if c := w.Cells[w.Index(p)]; c != nil {
+		return c.Values
+	}
+	return w.natural(p)
+}
+func (w *World) Block(p Pos) bool {
+	if !w.In(p) || w.peek(p)[Rock] > 0 {
+		return true
+	}
+	x := w.Occupant(p)
+	return x != nil && x.Kind == "wall"
+}
+
+// Sight and projectile traversal never clip to a room. At a diagonal corner
+// two solid shoulders obstruct a ray. The tile at the end stays observable.
+func (w *World) Sight(a, b Pos) bool {
+	if !w.In(a) || !w.In(b) {
+		return false
+	}
+	dx, dy := abs(a.X-b.X), abs(a.Y-b.Y)
+	sx, sy := 1, 1
+	if a.X > b.X {
+		sx = -1
+	}
+	if a.Y > b.Y {
+		sy = -1
+	}
+	ix, iy := 0, 0
+	for a != b {
+		test := (1+2*ix)*dy - (1+2*iy)*dx
+		if test == 0 && w.Block(a.Add(Pos{sx, 0})) && w.Block(a.Add(Pos{0, sy})) {
+			return false
+		}
+		if test <= 0 {
+			a.X += sx
+			ix++
+		}
+		if test >= 0 {
+			a.Y += sy
+			iy++
+		}
+		if a != b && w.Block(a) {
+			return false
+		}
+	}
+	return true
+}
+func (w *World) Range(e *Entity) int {
+	if !e.Active() {
+		return 0
+	}
+	if e.Core() {
+		if w.Mode == "tutorial" || w.Mode == "practice" {
+			return 16
+		}
+		return 6
+	}
+	if e.Level == "T1" {
+		return 0
+	}
+	if w.Has(e, "sight") {
+		if e.Kind == "tower" {
+			return 6
+		}
+		return 5
+	}
+	return 2
+}
+func (w *World) Sees(e *Entity, p Pos) bool {
+	return e.Active() && e.At.Dist(p) <= w.Range(e) && w.Sight(e.At, p)
+}
+func (w *World) Vision(player string) map[int]bool {
+	cells := map[int]bool{}
+	for _, e := range w.Units {
+		if !e.Owns(player) {
+			continue
+		}
+		d := w.Range(e)
+		if e.Disabled {
+			d = 0
+		}
+		for y := max(0, e.At.Y-d); y <= min(w.Height-1, e.At.Y+d); y++ {
+			for x := max(0, e.At.X-d); x <= min(w.Width-1, e.At.X+d); x++ {
+				p := Pos{x, y}
+				if e.At.Dist(p) <= d && w.Sight(e.At, p) {
+					cells[w.Index(p)] = true
+				}
+			}
+		}
+	}
+	return cells
+}
+
+// Route returns entered positions only. No teleport edges, even at a seam.
+func (w *World) Route(start, goal Pos, radius int) []Pos {
+	if !w.In(start) || !w.In(goal) || radius < 0 {
+		return nil
+	}
+	if start.Dist(goal) <= radius && w.Sight(start, goal) {
+		return []Pos{}
+	}
+	q := []Pos{start}
+	prev := map[Pos]Pos{start: start}
+	for len(q) > 0 {
+		p := q[0]
+		q = q[1:]
+		for _, d := range Directions {
+			n := p.Add(d)
+			if _, ok := prev[n]; ok || !w.In(n) || w.Block(n) || w.Occupant(n) != nil {
+				continue
+			}
+			prev[n] = p
+			if n.Dist(goal) <= radius && w.Sight(n, goal) {
+				path := []Pos{}
+				for v := n; v != start; v = prev[v] {
+					path = append(path, v)
+				}
+				slices.Reverse(path)
+				return path
+			}
+			q = append(q, n)
+		}
+	}
+	return nil
+}
+func (w *World) awaken() {
+	for i := range w.Rooms {
+		w.Rooms[i].Sources = nil
+	}
+	for _, id := range Keys(w.Units) {
+		u := w.Units[id]
+		if !u.Active() || u.Owner == "training" || u.Level == "T4" || u.Level == "T1" || u.Fixed && u.Kind != "tower" && !u.Core() {
+			continue
+		}
+		if u.Core() && (!u.Auto && !u.Block && !u.Intercept) {
+			continue
+		}
+		if u.Hold && u.Order == nil && u.Kind != "tower" {
+			continue
+		}
+		radius := w.Range(u)
+		for r := range w.Rooms {
+			origin := w.Origin(r)
+			p := Pos{max(origin.X, min(u.At.X, origin.X+Side-1)), max(origin.Y, min(u.At.Y, origin.Y+Side-1))}
+			if p.Dist(u.At) <= radius {
+				w.Rooms[r].Sources = append(w.Rooms[r].Sources, u.ID)
+			}
+		}
+	}
+	for _, i := range w.Pending {
+		if e := w.Units[i.Cmd.Actor]; e != nil {
+			r := w.RoomID(e.At)
+			w.Rooms[r].Sources = append(w.Rooms[r].Sources, e.ID)
+		}
+	}
+	for i := range w.Rooms {
+		sort.Strings(w.Rooms[i].Sources)
+		w.Rooms[i].Sources = slices.Compact(w.Rooms[i].Sources)
+	}
+}
