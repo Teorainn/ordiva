@@ -91,6 +91,13 @@ func New(id string, s Spec) (*World, error) {
 	if s.Initial < 0 || s.Initial >= cfg.Cap {
 		return nil, errors.New("初始物资超界")
 	}
+	if s.SourceInitial < 0 || s.SourceInitial >= cfg.Cap {
+		return nil, errors.New("初始负熵点存量超界")
+	}
+	sourceInitial := s.SourceInitial
+	if sourceInitial == 0 {
+		sourceInitial = min(100, cfg.Cap-1)
+	}
 	if s.Mode != "lab" {
 		s.Blank = false
 		if s.Mode != "network" || s.Scenario != "crossing" {
@@ -140,7 +147,7 @@ func New(id string, s Spec) (*World, error) {
 	w.Binds[ClockAddress] = Binding{ID: ClockAddress, At: root.At, Rule: TickCard}
 	for r := range w.Rooms {
 		h := w.Core(r)
-		w.seedSource(h.Source, min(100, cfg.Cap-1))
+		w.seedSource(h.Source, sourceInitial)
 		w.seedSource(w.secondary(r), 0)
 		// This obstruction can be removed through the same transaction path as any other.
 		_ = w.cell(w.Origin(r).Add(Pos{5, 4}))

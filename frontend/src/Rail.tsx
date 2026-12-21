@@ -2,7 +2,7 @@ import {ArrowRight,ArrowLeft,Check,Play,Pause,RotateCcw,Boxes,CircuitBoard,Anvil
 import {IconButton,Pair,Tip,usePlay,XY,labelScope} from './context'
 import type {Panel} from './context'
 import type {Entity} from './types'
-import {eq,idx,owned,pad,tileValues,upper} from './types'
+import {eq,idx,owned,pad,tileValues,upper,explain,roomId} from './types'
 
 export const lessons:{title:string,body:string,action:string,panel:Panel}[]=[
  {title:'完成首次交付',body:'启动默认策略。采运机会前往金色的负熵点，采集 credit 并送回生产点。',action:'运行默认策略',panel:''},
@@ -78,6 +78,7 @@ function Inspect(){
  const {g,focus,unit,select,open,setLayer,setInventory}=usePlay()
  const here=Object.values(g.Units).filter(e=>eq(e.At,focus)),cell=g.Cells[idx(g,focus)]
  const clock=eq(g.Clock?.At,focus)
+ const r=g.Rooms[roomId(g,focus)]
  const vars=tileValues(g,'entity').filter(d=>d.Name!=='核心稳定度'||unit?.Level==='T4')
  return <section className="inspector">
   <div className="section-head"><h3><MousePointer2/>小格检查</h3><XY p={focus}/></div>
@@ -91,9 +92,25 @@ function Inspect(){
     <Pair label="内含价值">{unit.Value}</Pair>
     <Pair label="物理位置">{unit.Fixed?'不可移动':'可移动'}</Pair>
     {unit.Binding&&<Pair label="绑定">{unit.Binding}</Pair>}
-    <div className="chips">{unit.Cards?.map(k=><button onClick={()=>open('cards')} key={k}>{g.Cards[k]?.Name||'受限策略'} v{g.Cards[k]?.Version||'–'}</button>)}</div>
+    {unit.Cards?.map(k=>{
+     const c=g.Cards[k]
+     return c?<details key={k}><summary>{c.Name} · v{c.Version} · {c.Source}</summary>
+      <p>{c.Desc}</p>
+      <Pair label="触发条件">{explain(c.When)}</Pair>
+      <Pair label="范围 / 操作">{c.Scope} / {c.Do}</Pair>
+      <Pair label="引用">{c.Uses?.map(i=>g.Cards[i]?.Name||'受限策略').join('、')||'无'}</Pair>
+      {g.View.Debug&&<details><summary>原始规则 · {g.DSLVersion}</summary><pre>{JSON.stringify(c,null,2)}</pre></details>}
+     </details>:<p key={k}>受限策略</p>
+    })}
+    {unit.Owner===g.Me.ID&&!unit.Disabled&&['T2','T3'].includes(unit.Level)&&<button className="link" onClick={()=>open('cards')}>管理此实体的策略</button>}
    </details>
   </>}
+  {r&&<details><summary>房间 {pad(r.ID+1)} · 已知 {r.Known} 格</summary>
+    <Pair label="可见单位">{r.Units}</Pair>
+    {r.Mine&&<Pair label="调度信号">{r.Policy||'无'}</Pair>}
+    {r.Last!==undefined&&<Pair label="上次结算 / 下次检查">{r.Last} / {r.Next}</Pair>}
+    {g.View.Vision&&g.View.Intel&&<Pair label="激活源">{r.Sources?.join('、')||'无'}</Pair>}
+  </details>}
   <details open><summary>地面变量</summary>
    {tileValues(g).map(d=><button className="value-tile" key={d.Name} onClick={()=>{setLayer(d.Name);setInventory(false)}} title={d.Use}>
     <div><strong>{d.Name}</strong><small>{d.Owner} · {labelScope[d.Scope]} · {d.IncludeMin?'[':'('}{d.Min}, {d.Max}{d.IncludeMax?']':')'} · 默认 {d.Default}</small></div>

@@ -74,7 +74,19 @@ def mock(c):
     assert sum(e["Action"] == "生成" and e["OK"] for e in g["Events"]) == 1
     assert sum(e["Action"] == "交付" and "30 credit" in e["Reason"] for e in g["Events"]) == 1
     assert a["Card"] in g["Units"]["u1"]["Cards"]
-    print("Mock faults, cache, separate billing and executed threshold passed")
+    # Full early-return path from GUI genesis, without changing cargo by hand.
+    c.create("单房教程", source=12)
+    c.click("策略")
+    c.click("模拟生成")
+    assert c.action("用模拟数据生成")["Quota"] == 3
+    assert c.action(re.compile("^装载到"))["Quota"] == 2
+    c.close_dialog()
+    c.step_to(7)
+    early = c.report("mock-depleted")["Game"]
+    assert early["Units"]["h1"]["Bag"]["credit"] == 43
+    assert early["Units"]["u1"]["Trips"] == 1 and early["Me"]["Quota"] == 1
+    assert sum(e["Action"] == "交付" and "12 credit" in e["Reason"] for e in early["Events"]) == 1
+    print("Mock faults, cache, separate billing, threshold and early return passed")
 
 
 def practice(c):

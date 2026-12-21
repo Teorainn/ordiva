@@ -116,7 +116,7 @@ func Defaults() Config {
 type Spec struct {
 	Name, Mode, Scenario                                                   string
 	Seed                                                                   int64
-	Players, Cap, Initial, Period, TickMS                                  int
+	Players, Cap, Initial, SourceInitial, Period, TickMS                   int
 	Fee, Upkeep, MaintainEvery, GrantEvery, Grant, GenFee, LoadFee, Amount int
 	Blank, Extra                                                           bool
 }

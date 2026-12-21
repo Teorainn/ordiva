@@ -200,13 +200,13 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			if !w.Has(e, "route") || c.Mode == "break" && !w.Has(e, "break") || c.Mode == "attack" && !w.Has(e, "strike") || c.Mode == "invade" && !w.Has(e, "drop") {
 				return No("请装载寻路及相应行动卡")
 			}
-			if c.Mode == "break" && !w.Vision(player)[w.Index(c.At)] {
-				return No("目标不可见")
+			if c.Mode == "break" && (!w.Vision(player)[w.Index(c.At)] || w.peek(c.At)[Rock] < 1) {
+				return No("请选择当前可见的自然障碍")
 			}
 			if c.Mode == "attack" || c.Mode == "invade" {
 				u := w.Units[c.Target]
-				if u == nil || u.Owner == player {
-					return No("请选择合法敌对目标")
+				if !u.Active() || u.Owner == player || c.Mode == "attack" && !u.T2() || c.Mode == "invade" && !u.Core() && u.Level != "T4" {
+					return No("攻击需要敌方 T2，投放需要有效的敌方本体")
 				}
 				c.At = u.At
 			}

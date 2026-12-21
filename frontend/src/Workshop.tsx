@@ -20,7 +20,7 @@ function pickable(g:Game,h:Entity,fixed:boolean){
 }
 function Production(){
  const {g,guide,home,open,run,select,choose,working}=usePlay()
- const bases=owned(g).filter(e=>e.Level==='T3')
+ const bases=owned(g).filter(e=>e.Level==='T3'&&!e.Disabled)
  const [base,setBase]=useState(home?.ID||'')
  const [kind,change]=useState(guide===5?'wall':guide===4?'worker':'courier')
  const [custom,modify]=useState(guide===2)
@@ -28,8 +28,8 @@ function Production(){
  const [position,place]=useState<Pos>()
  const [amount,fuel]=useState(0)
  const [result,report]=useState<Result>()
- const h=g.Units[base]
- if(!h||h.Disabled)return <Blocked/>
+ const h=bases.find(e=>e.ID===base)||bases[0]
+ if(!h)return <Blocked/>
  const fixed=['wall','tower','bank'].includes(kind)
  const plan=g.Plans.find(b=>b.Kind===kind)!
  const options=pickable(g,h,fixed)
@@ -46,7 +46,7 @@ function Production(){
   if(r.OK){place(undefined);if(r.ID)select(pos,r.ID,true)}
  }
  return <div className="stack">
-  <SelectUnit list={bases} id={base} set={id=>{setBase(id);place(undefined)}} label="生产点"/>
+  <SelectUnit list={bases} id={h.ID} set={id=>{setBase(id);place(undefined)}} label="生产点"/>
   <div className="seg">{[['courier','移动单位'],['wall','固定设施']].map(([id,name],j)=><button key={id} className={fixed===!!j?'selected':''} onClick={()=>{change(id);setChosen(g.Plans.find(p=>p.Kind===id)?.Cards??[]);place(undefined);fuel(0);report(undefined)}}>{name}</button>)}</div>
   <div className="plan-grid">{g.Plans.filter(b=>['wall','tower','bank'].includes(b.Kind)===fixed).map(b=><button className={'plan '+(b.Kind===kind?'selected':'')} key={b.Kind} onClick={()=>{change(b.Kind);setChosen(b.Cards);fuel(0);place(undefined);report(undefined)}}>{b.Kind==='courier'?<Truck/>:b.Kind==='worker'?<Wrench/>:b.Kind==='raider'?<Scan/>:<Boxes/>}<b>{b.Name}</b><small>{b.HP} 耐久</small></button>)}</div>
   {!fixed&&<Switch label="自选已生成的策略卡" value={custom} set={modify}/>}
@@ -76,16 +76,17 @@ function Production(){
 
 function Resources(){
  const {g,home,run,open,setLayer,setInventory,working}=usePlay()
+ const bases=owned(g).filter(e=>e.Level==='T3'&&!e.Disabled)
  const [base,setBase]=useState(home?.ID||'')
  const [name,set]=useState('木材')
  const [result,report]=useState<Result>()
- const h=g.Units[base]
- if(!h||h.Disabled)return <Blocked/>
+ const h=bases.find(e=>e.ID===base)||bases[0]
+ if(!h)return <Blocked/>
  const recipes=Object.values(g.Recipes),r=g.Recipes[name]||recipes[0]
  const valuation=(s:Record<string,number>)=>Object.entries(s).reduce((v,[key,n])=>v+(g.Defs[key]?.Cents||0)*n,0)
  const layer=(key:string)=>{setLayer(key);setInventory(true);open('')}
  return <div className="stack">
-  <SelectUnit list={owned(g).filter(e=>e.Level==='T3')} id={base} set={setBase} label="制造位置"/>
+  <SelectUnit list={bases} id={h.ID} set={setBase} label="制造位置"/>
   <div className="well">
    <h3>此处库存</h3><div className="chips">{tileValues(g).filter(x=>x.Scope==='stock').map(d=><button key={d.Name} onClick={()=>layer(d.Name)}><Layers/>{d.Name} · {h.Bag?.[d.Name]||0}</button>)}</div>
    <Tip>点击资源查看实体图层。地面和随身独立计量。</Tip>
@@ -99,7 +100,7 @@ function Resources(){
     <Tip>{Object.keys(r.Out).map(k=>k+' · 登记价 '+credits(g.Defs[k]?.Cents)+' · '+g.Defs[k]?.Use).join('，')}</Tip>
    </div>
    <Feedback value={result}/>
-   <button disabled={working} className="primary" onClick={async()=>report(await run({Op:'craft',Actor:base,Name:r.Name}))}><Wrench/>执行配方 · {r.Name}</button></>:<Tip>还没有可用配方。可提交原料与配方定义。</Tip>}
+   <button disabled={working} className="primary" onClick={async()=>report(await run({Op:'craft',Actor:h.ID,Name:r.Name}))}><Wrench/>执行配方 · {r.Name}</button></>:<Tip>还没有可用配方。可提交原料与配方定义。</Tip>}
   <PricePreview/>
   <div className="row wrap"><button onClick={()=>open('variables')}><FlaskConical/>新资源与配方</button><button onClick={()=>open('production')}><Boxes/>返回生产台</button></div>
  </div>
@@ -170,7 +171,10 @@ function Dispatch(){
  const direct=['collect','deposit','withdraw','scan'].includes(mode)
  const goalMode=['deposit','withdraw','attack','invade'].includes(mode)
  const targets=Object.values(g.Units).filter(u=>u.ID!==e.ID&&(['attack','invade'].includes(mode)?(mode==='attack'?u.Level==='T2':u.Level==='T3'||u.Level==='T4')&&u.Owner!==g.Me.ID:['T2','T3'].includes(u.Level)))
- const location=p||e.At
+ const filtered=mode==='break'||mode==='source'
+ const options=Object.keys(g.Cells).map(k=>at(g,+k)).filter(q=>!filtered||g.Cells[idx(g,q)][mode==='break'?'障碍耐久':'负熵点'])
+ const location=p||(filtered?options[0]:undefined)||e.At
+ const invalid=filtered&&!options.some(q=>eq(q,location))
  const goods=mode==='scan'?['tick',...tileValues(g).map(d=>d.Name)]:mode==='collect'?['credit']:tileValues(g).filter(d=>d.Scope==='stock').map(d=>d.Name)
  const chooseGoal=(p:Pos)=>{
   place(p)
@@ -197,7 +201,8 @@ function Dispatch(){
    <span className="flex">{target?g.Units[target]?.Name||'目标已离场':xy(mode==='deposit'?e.At:location)}</span>
    <button onClick={()=>choose('点选地图上的行动目标',chooseGoal)}><MapPin/>地图选目标</button>
    {!goalMode&&<select aria-label="选择行动坐标" value={posKey(location)} onChange={evt=>place(keyPos(evt.target.value))}>
-    {Object.keys(g.Cells).map(k=>at(g,+k)).filter(q=>mode!=='break'&&mode!=='source'||mode==='break'&&g.Cells[idx(g,q)]['障碍耐久']||mode==='source'&&g.Cells[idx(g,q)]['负熵点']).map(q=><option key={posKey(q)} value={posKey(q)}>{xy(q)}</option>)}
+    {!options.some(q=>eq(q,location))&&<option value={posKey(location)}>{invalid?'无有效目标':xy(location)+' · 未知'}</option>}
+    {options.map(q=><option key={posKey(q)} value={posKey(q)}>{xy(q)}</option>)}
    </select>}
   </div>}
   {direct&&<div className="cols">
@@ -209,7 +214,7 @@ function Dispatch(){
   {mode==='source'&&<Tip>从负熵点中选定路线。换产点只影响此单位。</Tip>}
   <Feedback value={result}/>
   <div className="row wrap"><button onClick={()=>run({Op:'assign',Mode:'auto',Actor:id})}>恢复自动</button>
-  <button className="primary flex" disabled={working||goalMode&&mode!=='deposit'&&!target} onClick={send}><Waypoints/>{mode==='guard'&&e.Intercept?'撤销护卫':'下令 · '+actions[mode]}</button></div>
+  <button className="primary flex" disabled={working||invalid||goalMode&&mode!=='deposit'&&!target} onClick={send}><Waypoints/>{mode==='guard'&&e.Intercept?'撤销护卫':'下令 · '+actions[mode]}</button></div>
  </div>
 }
 

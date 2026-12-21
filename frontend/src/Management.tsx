@@ -15,7 +15,7 @@ const choices=[
 export function Worlds({preferred}:{preferred?:string}){
  const {snap,g,run,open,working}=usePlay()
  const [mode,setMode]=useState(preferred||'saves')
- const [spec,setSpec]=useState<Spec>({Mode:'',Seed:731,Name:'',Players:3,Initial:0,Cap:1000,Period:12,TickMS:1000,Fee:1,Upkeep:1,MaintainEvery:12,GrantEvery:30,Grant:8,GenFee:3,LoadFee:2,Amount:100,Blank:false,Extra:true,Scenario:''})
+ const [spec,setSpec]=useState<Spec>({Mode:'',Seed:731,Name:'',Players:3,Initial:0,SourceInitial:0,Cap:1000,Period:12,TickMS:1000,Fee:1,Upkeep:1,MaintainEvery:12,GrantEvery:30,Grant:8,GenFee:3,LoadFee:2,Amount:100,Blank:false,Extra:true,Scenario:''})
  const [crossing,setCrossing]=useState(false)
  const patch=(data:Partial<Spec>)=>setSpec(s=>({...s,...data}))
  const single=mode==='tutorial'||mode==='practice'
@@ -52,6 +52,7 @@ export function Worlds({preferred}:{preferred?:string}){
     {crossing&&<Tip>第 1、2 席各从生产点支付 {101+spec.Fee} credit 和 {5*spec.LoadFee} 额度。先锋机用 5 步抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。</Tip>}</div>}
    <details className="well"><summary>试验参数</summary>
     <div className="cols"><NumberField label="初始 credit（0 使用预设）" value={spec.Initial} set={Initial=>patch({Initial})}/>
+     <NumberField label="起始负熵点存量（0 使用预设）" value={spec.SourceInitial} set={SourceInitial=>patch({SourceInitial})}/>
      <NumberField label="整数库存上界（不含）" value={spec.Cap} set={Cap=>patch({Cap})} min={128}/>
      <NumberField label="发行周期（步）" value={spec.Period} set={Period=>patch({Period})} min={2}/>
      <NumberField label="每期最多发行" value={spec.Amount} set={Amount=>patch({Amount})} min={1}/>

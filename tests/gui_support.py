@@ -115,7 +115,7 @@ class Client:
         expect(self.dialog).to_have_count(0)
 
     def create(self, mode, *, scenario="", extra=False, seats=2, seed=731, initial=None,
-               tick_ms=None, blank=False, crossing=False, name=""):
+               tick_ms=None, source=None, blank=False, crossing=False, name=""):
         self.click("世界与存档")
         self.click("新建世界")
         self.click(re.compile("^" + mode + r"\s"), self.dialog)
@@ -131,10 +131,12 @@ class Client:
             self.switch("空白资源注册表", True)
         if crossing:
             self.switch("附加双人争格演练", True)
-        if initial or tick_ms:
+        if initial or tick_ms or source is not None:
             self.dialog.get_by_text("试验参数", exact=True).click()
             if initial:
                 self.field("初始 credit（0 使用预设）").fill(str(initial))
+            if source is not None:
+                self.field("起始负熵点存量（0 使用预设）").fill(str(source))
             if tick_ms:
                 self.field("每步毫秒").fill(str(tick_ms))
         btn = {"单房教程": "新建单房间演练", "独立练习": "新建独立练习"}.get(mode, "创建" + mode)
