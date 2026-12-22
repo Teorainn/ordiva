@@ -9,8 +9,10 @@ import (
 )
 
 const (
-	Side         = 13
-	RulesVersion = "orbit-1"
+	Side         = 16
+	CoreSide     = Side - 1
+	Center       = Side / 2
+	RulesVersion = "orbit-2"
 	DSLVersion   = "card-1"
 	ClockAddress = "engine/time@t4"
 	TickCard     = "engine/tick"
@@ -232,12 +234,26 @@ func (w *World) Sandbox() bool {
 func (w *World) In(p Pos) bool   { return p.X >= 0 && p.Y >= 0 && p.X < w.Width && p.Y < w.Height }
 func (w *World) Index(p Pos) int { return p.X + p.Y*w.Width }
 func (w *World) XY(i int) Pos    { return Pos{i % w.Width, i / w.Width} }
-func (w *World) RoomID(p Pos) int {
+
+// VolumeID indexes storage, terrain and visibility, including the two shared
+// axes of a T3V. It does not grant its T3 any authority over those axes.
+func (w *World) VolumeID(p Pos) int {
 	if !w.In(p) {
 		return -1
 	}
 	return p.X/Side + p.Y/Side*(w.Width/Side)
 }
+
+// RoomID is the direct T3 jurisdiction. Local coordinates 1..15 form
+// a 15×15 core with centre (8,8). The 31 cells on x=0 or y=0 have only
+// T4 authority. Crossing a seam therefore costs exactly one ordinary step.
+func (w *World) RoomID(p Pos) int {
+	if p.X%Side == 0 || p.Y%Side == 0 {
+		return -1
+	}
+	return w.VolumeID(p)
+}
+func (w *World) Center() Pos { return Pos{w.Width / 2, w.Height / 2} }
 func (w *World) Origin(room int) Pos {
 	return Pos{room % (w.Width / Side) * Side, room / (w.Width / Side) * Side}
 }

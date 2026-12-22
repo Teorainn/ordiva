@@ -12,6 +12,36 @@ func (w *World) noise(p Pos, purpose uint64) uint64 {
 	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
 	return x ^ (x >> 31)
 }
+
+// Choose each starting core near the map centre within its own T3V.
+// A fixed seed reproduces positions across reloads and clients. Allow space
+// for the starting courier and a three-step supply line inside that core.
+func (w *World) startPosition(room int) Pos {
+	o := w.Origin(room)
+	t4 := w.Center()
+	n := int(w.noise(o, 42) % 25)
+	axis := func(center, jitter int) int {
+		if center >= Side {
+			return Side - 4 - jitter%3
+		}
+		if center <= 0 {
+			return 3 + jitter%3
+		}
+		return Center + jitter - 2
+	}
+	x, y := axis(t4.X-o.X, n%5), axis(t4.Y-o.Y, n/5)
+	if y == 4 && x <= 5 || y == 3 && x >= 6 && x <= 9 {
+		y = 5
+	}
+	if o.Y+y == t4.Y && o.X+x <= t4.X && o.X+x+3 >= t4.X {
+		y++
+	}
+	if p := w.secondary(room); p.Y == o.Y+y && p.X >= o.X+x && p.X <= o.X+x+3 {
+		y--
+	}
+	return o.Add(Pos{x, y})
+}
+
 func (w *World) secondary(r int) Pos {
 	o := w.Origin(r)
 	return o.Add(Pos{2 + int(w.noise(o, 20)%3), 9 + int(w.noise(o, 93)%2)})
@@ -23,12 +53,16 @@ func (w *World) natural(p Pos) Stock {
 		return s
 	}
 	x, y := p.X%Side, p.Y%Side
-	if (x == 9 && y == 6) || p == w.secondary(r) {
+	h := w.Core(r)
+	if p == h.Source || p == w.secondary(r) {
 		s[Node] = 1
 		return s
 	}
 	// The two causeways, training pads, spawn ring and core are guaranteed clear.
-	keep := x == 6 || y == 6 || (abs(x-6) <= 2 && abs(y-6) <= 2) || (x == 3 && y == 3) || (x == 9 && y == 3) || y == 9 && x <= 6 || x == w.secondary(r).X%Side && y >= 8 || x == 2 && y == 3 || x == 3 && y == 2
+	keep := x == Center || y == Center || p.X == h.At.X || p.Y == h.At.Y ||
+		(abs(p.X-h.At.X) <= 2 && abs(p.Y-h.At.Y) <= 2) || (x == 9 && y == 3) ||
+		y == 9 && x <= Center || x == w.secondary(r).X%Side && y >= Center ||
+		x == 6 || y == 6 || p == w.Center()
 	if x == 5 && y == 4 || !keep && w.noise(p, 88)%100 < 13 {
 		s[Rock] = 2 + int(w.noise(p, 1)%3)
 	}
@@ -41,7 +75,7 @@ func (w *World) cell(p Pos) *Cell {
 	i := w.Index(p)
 	c := w.Cells[i]
 	if c == nil {
-		c = &Cell{Values: w.natural(p), Last: w.Rooms[w.RoomID(p)].Last, Next: w.Config.Period}
+		c = &Cell{Values: w.natural(p), Last: w.Rooms[w.VolumeID(p)].Last, Next: w.Config.Period}
 		w.Cells[i] = c
 	}
 	return c
@@ -222,7 +256,7 @@ func (w *World) awaken() {
 	}
 	for _, i := range w.Pending {
 		if e := w.Units[i.Cmd.Actor]; e != nil {
-			r := w.RoomID(e.At)
+			r := w.VolumeID(e.At)
 			w.Rooms[r].Sources = append(w.Rooms[r].Sources, e.ID)
 		}
 	}

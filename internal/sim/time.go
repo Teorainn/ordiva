@@ -101,7 +101,7 @@ func (w *World) maintenance() {
 func (w *World) periodic() {
 	if w.Tick%w.Config.Period == 0 {
 		for r := range w.Rooms {
-			for _, pos := range []Pos{w.Origin(r).Add(Pos{9, 6}), w.secondary(r)} {
+			for _, pos := range []Pos{w.Core(r).Source, w.secondary(r)} {
 				w.settleCell(pos, w.Tick)
 			}
 		}

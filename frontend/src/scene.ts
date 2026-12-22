@@ -1,7 +1,7 @@
 import 'pixi.js/unsafe-eval'
 import { Application, Sprite, Texture } from 'pixi.js'
 import type { Entity, Game, Pos } from './types'
-import { at, idx, inside, origin, roomId } from './types'
+import { at, idx, inside, origin, volumeId, boundary, eq } from './types'
 import {
   A,
   B,
@@ -65,16 +65,7 @@ export function camera(g: Game, v: Camera) {
   }
 }
 export function included(g: Game, v: Camera, p: Pos) {
-  if (!inside(g, p)) return false
-  if (v.world || roomId(g, p) === v.room) return true
-  const o = origin(g, v.room)
-  return (
-    p.X >= o.X - 2 &&
-    p.Y >= o.Y - 2 &&
-    p.X <= o.X + g.Side + 1 &&
-    p.Y <= o.Y + g.Side + 1 &&
-    !!g.Cells[idx(g, p)]
-  )
+  return inside(g, p) && (v.world || volumeId(g, p) === v.room)
 }
 function region(g: Game, v: Camera) {
   const all: Pos[] = []
@@ -182,7 +173,7 @@ function baseline(c: Pen, img: Picture, tiles: Pos[]) {
   c.save()
   c.translate(cx, cy + 55 * s)
   c.scale(1, 0.54)
-  halo(c, 0, 0, s * A * (v.world ? g.Width + g.Height : 28) * 0.53, '#071428ec')
+  halo(c, 0, 0, s * A * (v.world ? g.Width + g.Height : g.Side * 2) * 0.53, '#071428ec')
   c.restore()
   for (const p of tiles) {
     const [x, y] = to(p)
@@ -199,35 +190,39 @@ function baseline(c: Pen, img: Picture, tiles: Pos[]) {
     c.save()
     c.translate(x, y)
     c.scale(s, s)
-    ground(c, 0, 0, p.X, p.Y, !!d, !!d?.['障碍耐久'], p.Y % 13 === 6 && p.X % 13 >= 6 && p.X % 13 <= 9, 731)
-    if (p.X > 0 && p.X % 13 === 0)
-      line(
-        c,
-        [
-          [-A, 0],
-          [0, -B],
-        ],
-        '#dbf6ffad',
-        2.2,
-      )
-    if (p.Y > 0 && p.Y % 13 === 0)
-      line(
-        c,
-        [
-          [0, -B],
-          [A, 0],
-        ],
-        '#dbf6ffad',
-        2.2,
-      )
-    if (!v.world && roomId(g, p) !== v.room) rhomb(c, 0, 0, A, B, '#0f26358f')
+    const home = g.Units[g.Rooms[volumeId(g, p)].Core]
+    const road = home && home.At.Y === p.Y && p.X >= home.At.X && p.X <= home.Source.X
+    ground(c, 0, 0, p.X, p.Y, !!d, !!d?.['障碍耐久'], !!road, 731)
+    // The isometric basis vectors are (A,B) and (-A,B). Each
+    // half-step segment meets the next one at the shared edge midpoint.
+    if (boundary(g, p)) {
+      rhomb(c, 0, 0, A, B, '#38899836')
+      if (p.X % g.Side === 0)
+        line(
+          c,
+          [
+            [A / 2, -B / 2],
+            [-A / 2, B / 2],
+          ],
+          '#96efe8dd',
+          2.5,
+        )
+      if (p.Y % g.Side === 0)
+        line(
+          c,
+          [
+            [-A / 2, -B / 2],
+            [A / 2, B / 2],
+          ],
+          '#96efe8dd',
+          2.5,
+        )
+    }
     c.restore()
   }
   for (const p of tiles) {
     const [x, y] = to(p),
-      d = g.Cells[idx(g, p)],
-      u = p.X % 13,
-      b = p.Y % 13
+      d = g.Cells[idx(g, p)]
     c.save()
     c.translate(x, y)
     c.scale(s, s)
@@ -239,7 +234,8 @@ function baseline(c: Pen, img: Picture, tiles: Pos[]) {
       p.Y,
       !!d,
       d?.['障碍耐久'] || 0,
-      !d?.['负熵点'] && !((u === 9 && b === 3) || (u === 3 && b === 3)),
+      !d?.['负熵点'] && !boundary(g, p) && !Object.values(g.Units).some((e) => e.Fixed && eq(e.At, p)),
+      g.Side,
     )
     c.restore()
   }
@@ -364,7 +360,14 @@ function activity(c: Pen, img: Picture, tiles: Pos[], t: number, positions: Map<
     c.save()
     c.translate(x, y)
     c.scale(s, s)
-    node(c, 0, 0, t, !!d.credit, p.X % 13 === 9)
+    node(
+      c,
+      0,
+      0,
+      t,
+      !!d.credit,
+      team.some((e) => e.Level === 'T3' && eq(e.Source, p)),
+    )
     c.restore()
   }
   for (const e of team) {

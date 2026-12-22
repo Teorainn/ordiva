@@ -17,8 +17,11 @@ type Crossing struct {
 	Seq    int
 }
 
+func seamTarget() Pos    { return Pos{Side, Center} }
+func seamStarts() [2]Pos { return [2]Pos{{Side - 1, Center}, {Side + 1, Center}} }
+
 func (w *World) prepareCrossing() error {
-	d := &Crossing{Target: Pos{12, 6}, Units: map[string]string{}, Ready: map[string]bool{}}
+	d := &Crossing{Target: seamTarget(), Units: map[string]string{}, Ready: map[string]bool{}}
 	for j := 0; j < 2; j++ {
 		h := w.Core(j)
 		dir := 1 - 2*j
@@ -32,7 +35,12 @@ func (w *World) prepareCrossing() error {
 		unit.Order = &Command{Op: "navigate", At: d.Target.Add(Pos{-dir, 0})}
 	}
 	// The shorter route waits on its own side. Both finish with Hold set.
-	w.Advance(5, false)
+	for w.Tick < Side*2 {
+		if w.Units[d.Units["p1"]].Hold && w.Units[d.Units["p2"]].Hold {
+			break
+		}
+		w.Step()
+	}
 	for _, id := range d.Units {
 		u := w.Units[id]
 		if !u.Active() || !u.Hold || u.At.Dist(d.Target) != 1 {

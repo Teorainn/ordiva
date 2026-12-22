@@ -124,7 +124,7 @@ func New(id string, s Spec) (*World, error) {
 		} else if r == n && s.Extra {
 			owner = "p1"
 		}
-		base := w.Origin(r)
+		startAt := w.startPosition(r)
 		start := s.Initial
 		if start == 0 {
 			start = 240
@@ -136,13 +136,13 @@ func New(id string, s Spec) (*World, error) {
 			}
 			start = min(cfg.Cap-1, start)
 		}
-		core := &Entity{ID: fmt.Sprintf("h%d", r+1), Name: fmt.Sprintf("%d 号生产点", r+1), Kind: "core", Level: "T3", Fixed: true, Owner: owner, At: base.Add(Pos{6, 6}), Source: base.Add(Pos{9, 6}), Bag: Stock{Money: start}, Cards: []string{"base"}, HP: 30, MaxHP: 30}
+		core := &Entity{ID: fmt.Sprintf("h%d", r+1), Name: fmt.Sprintf("%d 号生产点", r+1), Kind: "core", Level: "T3", Fixed: true, Owner: owner, At: startAt, Source: startAt.Add(Pos{3, 0}), Bag: Stock{Money: start}, Cards: []string{"base"}, HP: 30, MaxHP: 30}
 		core.Home = core.ID
 		w.Rooms = append(w.Rooms, Room{ID: r, Core: core.ID, Next: cfg.Period})
 		w.Units[core.ID] = core
 		w.Log(Event{Actor: core.ID, Action: "初始配给", OK: true, Reason: fmt.Sprintf("世界初配 · 生产点收到 %d credit", start), After: core.Bag.Clone(), Rule: "genesis"})
 	}
-	root := &Entity{ID: "world", Name: "天穹中枢", Level: "T4", Kind: "world", At: Pos{3, 3}, Fixed: true, Bag: Stock{Money: min(900, cfg.Cap-1), "核心稳定度": 100}, Cards: []string{"genesis", "issue", "aegis"}, HP: 100, MaxHP: 100, Intercept: true, Maintained: true}
+	root := &Entity{ID: "world", Name: "天穹中枢", Level: "T4", Kind: "world", At: w.Center(), Fixed: true, Bag: Stock{Money: min(900, cfg.Cap-1), "核心稳定度": 100}, Cards: []string{"genesis", "issue", "aegis"}, HP: 100, MaxHP: 100, Intercept: true, Maintained: true}
 	w.Units[root.ID] = root
 	w.Binds[ClockAddress] = Binding{ID: ClockAddress, At: root.At, Rule: TickCard}
 	for r := range w.Rooms {
@@ -243,13 +243,16 @@ func (w *World) Validate() error {
 			}
 		case "T3":
 			r := w.RoomID(v.At)
+			if r < 0 || w.RoomID(v.Source) != r {
+				return errors.New("生产点和初始产点必须在同一个 T3 核心区域")
+			}
 			count[r]++
 			if w.Rooms[r].Core != v.ID || w.Rooms[r].ID != r {
 				return errors.New("本体绑定不一致")
 			}
 		case "T4":
 			t4++
-			if k != "world" {
+			if k != "world" || v.At != w.Center() {
 				return errors.New("重复 T4")
 			}
 		case "T1":
@@ -276,6 +279,11 @@ func (w *World) Validate() error {
 	for id, a := range w.Rooms {
 		if a.Policy != "" && signalValue(a.Policy) == 0 {
 			return errors.New("房间调度信号无效")
+		}
+		for _, p := range a.Targets {
+			if w.RoomID(p) != id {
+				return errors.New("调度目标不在本房核心区域")
+			}
 		}
 		for index, mode := range a.Overrides {
 			if w.RoomID(w.XY(index)) != id || signalValue(mode) == 0 {
@@ -344,7 +352,7 @@ func (w *World) scenario(name string) error {
 		if _, ok := w.Defs[Wood]; !ok {
 			return errors.New("请先启用示例资源")
 		}
-		x := w.addTarget(Pos{7, 6}, true)
+		x := w.addTarget(w.Core(0).At.Add(Pos{1, 0}), true)
 		x.Owner = "p1"
 		x.Name = "载货试验机"
 		x.Home = "h1"
@@ -362,7 +370,7 @@ func (w *World) scenario(name string) error {
 		if len(w.Rooms) < 2 {
 			return errors.New("边界试验至少两间房")
 		}
-		for j, p := range []Pos{{11, 6}, {13, 6}} {
+		for j, p := range seamStarts() {
 			x := w.addTarget(p, true)
 			x.Owner = fmt.Sprintf("p%d", j+1)
 			x.Name = "边界试验机"
@@ -372,13 +380,13 @@ func (w *World) scenario(name string) error {
 		if len(w.Rooms) < 2 {
 			return errors.New("争格试验至少两间房")
 		}
-		for j, p := range []Pos{{11, 6}, {13, 6}} {
+		for j, p := range seamStarts() {
 			x := w.addTarget(p, true)
 			x.Owner = fmt.Sprintf("p%d", j+1)
 			x.Name = "争格试验机"
 			x.Home = w.Core(j).ID
 			x.Hold = false
-			x.Order = &Command{Op: "navigate", At: Pos{12, 6}}
+			x.Order = &Command{Op: "navigate", At: seamTarget()}
 		}
 	default:
 		return errors.New("不存在的隔离方案")

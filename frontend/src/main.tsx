@@ -23,7 +23,7 @@ import {
 import { useServer, standalone } from './net'
 import type { Panel, Play, Selection } from './context'
 import { GameContext, IconButton } from './context'
-import { eq, origin, owned, pad, roomId, modes } from './types'
+import { eq, center, owned, pad, roomId, volumeId, modes } from './types'
 import type { Snapshot, Pos } from './types'
 import MapView from './MapView'
 import Rail from './Rail'
@@ -44,10 +44,10 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
   const g = snap.Game
   const initial = owned(g).find((e) => e.Level === 'T2') || owned(g).find((e) => e.Level === 'T3')
   const [selection, setSelection] = useState<Selection>({
-    at: initial?.At || { X: 6, Y: 6 },
+    at: initial?.At || center(g, 0),
     id: initial?.ID,
   })
-  const [whichRoom, setRoom] = useState(roomId(g, selection.at))
+  const [whichRoom, setRoom] = useState(volumeId(g, selection.at))
   const [inspect, setInspect] = useState(!['tutorial', 'practice'].includes(g.Mode))
   const [panel, open] = useState<Panel>('')
   const [pick, setPick] = useState<Play['pick']>()
@@ -63,22 +63,22 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
   const [menu, show] = useState(false)
   const unit = selection.id ? g.Units[selection.id] : undefined
   const focus = unit?.At || selection.at
-  const room = unit ? roomId(g, focus) : whichRoom
+  const room = unit ? volumeId(g, focus) : whichRoom
   const home =
     (unit?.Home && g.Units[unit.Home]?.Owner === g.Me.ID ? g.Units[unit.Home] : undefined) ||
-    (g.Rooms[room]?.Mine ? g.Units[g.Rooms[room].Core] : undefined) ||
+    (roomId(g, focus) === room && g.Rooms[room]?.Mine ? g.Units[g.Rooms[room].Core] : undefined) ||
     owned(g).find((e) => e.Level === 'T3')
   const layer = g.Defs[whichLayer] ? whichLayer : ''
   const select = (p: Pos, id?: string, details = true) => {
     const u = id ? g.Units[id] : Object.values(g.Units).find((e) => eq(e.At, p))
     setSelection({ id: id || u?.ID, at: p })
-    setRoom(roomId(g, p))
+    setRoom(volumeId(g, p))
     setWorld(false)
     setInspect(details)
   }
   const changeRoom = (id: number) => {
-    const o = origin(g, id)
-    select({ X: o.X + 6, Y: o.Y + 6 }, g.Rooms[id].Core, true)
+    const h = g.Units[g.Rooms[id].Core]
+    select(h?.At ?? center(g, id), h?.ID, true)
     setRoom(id)
   }
   useEffect(() => {

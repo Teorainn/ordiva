@@ -8,11 +8,11 @@ func TestCrossingBothOrdersAndReload(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if w.Tick != 5 || w.Crossing == nil || w.Counter != 2 {
+		if w.Tick < 1 || w.Tick > Side*2 || w.Crossing == nil || w.Counter != 2 {
 			t.Fatal("setup")
 		}
 		for _, p := range []string{"p1", "p2"} {
-			if w.Players[p].Spent != 10 || w.Units[w.Crossing.Units[p]].Bag[Money] < 30 {
+			if w.Players[p].Spent != 10 || w.Units[w.Crossing.Units[p]].Bag[Money] < 36-w.Tick {
 				t.Fatal("setup charges")
 			}
 		}

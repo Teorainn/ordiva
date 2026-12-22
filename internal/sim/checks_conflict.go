@@ -32,7 +32,7 @@ func init() {
 		a := p.spawn(h, "courier", Pos{1, 0})
 		a.Hold = true
 		a.Bag[Money] = 22
-		b := base.addTarget(Pos{5, 6}, true)
+		b := base.addTarget(h.At.Add(Pos{-1, 0}), true)
 		b.Owner = "p2"
 		b.Home = "h2"
 		p.require(p.recharge(h, "lock", "allow").OK, "封锁与白名单已各计一次装载费")
@@ -94,18 +94,21 @@ func init() {
 		p.require(w.Stats["生产"] == 0 && h.Owner == "p1" && h == w.Core(0), "重放后没有自动生产，房间身份未转移")
 	}
 	cases[16] = func(p *probe) {
-		w, h, u := p.breach("h1", "breach")
+		// A 3×3 layout puts the world centre inside a T3 core.
+		w := p.start(Spec{Mode: "lab", Players: 6, Extra: true})
 		root := w.Units["world"]
-		root.At = h.At
-		w.Binds[ClockAddress] = Binding{ID: ClockAddress, At: h.At, Rule: TickCard}
+		h := w.Core(w.RoomID(root.At))
+		h.Owner, h.At = "p1", root.At
+		u := w.addTarget(h.At, true)
+		u.Owner, u.Home = "p2", "h2"
 		before, q := h.Bag.Clone(), w.Players["p1"].Quota
 		cmds := []Intent{
-			one("p1", Command{Op: "produce", Actor: h.ID, Kind: "courier", At: Pos{7, 6}, Request: "birth"}),
+			one("p1", Command{Op: "produce", Actor: h.ID, Kind: "courier", At: h.At.Add(Pos{1, 0}), Request: "birth"}),
 			one("p2", Command{Op: "invade", Actor: u.ID, Target: h.ID, Request: "drop"}),
 		}
 		w.Pending = cmds
 		w.Step()
-		p.require(h.Disabled && w.Results["drop"].OK && !w.Results["birth"].OK && reflect.DeepEqual(h.Bag, before) && q == w.Players["p1"].Quota && w.Occupant(Pos{7, 6}) == nil, "先投放，未提交的生产没有扣费、装卡或占位")
+		p.require(h.Disabled && w.Results["drop"].OK && !w.Results["birth"].OK && reflect.DeepEqual(h.Bag, before) && q == w.Players["p1"].Quota && w.Occupant(h.At.Add(Pos{1, 0})) == nil, "先投放，未提交的生产没有扣费、装卡或占位")
 		for _, id := range []string{h.ID, h.Invader, u.ID} {
 			p.require(!p.tick(w.Units[id].Owner, Command{Op: "write", Actor: id, Target: h.ID, At: h.At, Name: Money, Value: 999}).OK && reflect.DeepEqual(before, h.Bag), "%s 不能改信用余额", id)
 		}
@@ -139,6 +142,10 @@ func init() {
 		w := p.start(Spec{Mode: "lab", Players: 5})
 		// The unused room has its own neutral T3, but no controlling player.
 		r := 5
+		// Keep other core observers beyond the seam for the sleep control.
+		for j := 0; j < r; j++ {
+			w.Core(j).At = w.Origin(j).Add(Pos{Center, Center})
+		}
 		mid := w.Core(r).At
 		a, b := w.addTarget(mid.Add(Pos{-1, 0}), true), w.addTarget(mid.Add(Pos{1, 0}), true)
 		a.Owner = "p1"
@@ -237,7 +244,7 @@ func init() {
 		u.Hold = true
 		c := Command{Op: "generate", Mode: "mock", Actor: u.ID, Goal: "带回 30，来源空了先回来"}
 		r := p.tick("p1", c)
-		x := Pos{0, 0}
+		x := Pos{1, 1}
 		if w.Cells[w.Index(x)] != nil {
 			panic("试验点提前生成")
 		}
@@ -249,7 +256,7 @@ func init() {
 		before := u.Bag.Clone()
 		u.Hold = false
 		w.Step()
-		p.require(u.At == (Pos{7, 6}) && reflect.DeepEqual(before, u.Bag) && strings.Contains(u.Why, "占"), "重新查询路径，未瞬移或重复消费")
+		p.require(u.At == h.At.Add(Pos{1, 0}) && reflect.DeepEqual(before, u.Bag) && strings.Contains(u.Why, "占"), "重新查询路径，未瞬移或重复消费")
 	}
 	cases[24] = func(p *probe) {
 		w := p.tutorial()

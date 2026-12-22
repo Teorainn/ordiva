@@ -29,7 +29,7 @@ import {
 import { IconButton, Pair, Tip, usePlay, XY, labelScope } from './context'
 import type { Panel } from './context'
 import type { Entity } from './types'
-import { eq, idx, owned, pad, tileValues, upper, explain, roomId } from './types'
+import { eq, idx, owned, pad, tileValues, upper, explain, roomId, center } from './types'
 
 export const lessons: { goal: string; title: string; body: string; action: string; panel: Panel }[] = [
   {
@@ -337,6 +337,9 @@ function Inspect() {
           小格检查
         </h3>
         <XY p={focus} />
+      </div>
+      <div className="eyebrow">
+        {!r ? 'T2 边界 · T4 直属' : eq(focus, center(g, r.ID)) ? 'T3 核心中心格' : 'T3 核心区域'}
       </div>
       {!cell ? (
         <Tip>此格在当前视野以外，无法读取。</Tip>

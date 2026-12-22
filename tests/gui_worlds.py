@@ -135,10 +135,13 @@ def live(c):
     assert c.action("生产采运机")["Queued"]
     c.close_dialog()
     now = int(c.page.locator(".tick b").inner_text())
-    expect(c.page.locator(".tick b")).to_have_text(f"{now + 8:04}", timeout=11000)
+    # On a busy machine the browser may receive more than one elapsed tick per snapshot.
+    c.page.wait_for_function("t => Number(document.querySelector('.tick b')?.textContent) >= t",
+                             arg=now + 8, timeout=11000)
     g = c.report("live-trip")["Game"]
     assert g["Units"]["u1"]["Trips"] >= 1 and g["Me"]["Spent"] == 6
-    assert create_unit(c, "工程机", "5,6")["Queued"]
+    home = g["Units"]["h1"]["At"]
+    assert create_unit(c, "工程机", f"{home['X']-1},{home['Y']}")["Queued"]
     expect(c.page.locator(".right-info")).to_contain_text("2 个单位")
     before = c.report("live-second")["Game"]
     assert before["Units"]["u2"]["Home"] == "h1" and before["Me"]["Spent"] == 12

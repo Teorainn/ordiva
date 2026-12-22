@@ -24,7 +24,7 @@ import {
   Focus,
 } from './icons'
 import { IconButton, usePlay } from './context'
-import { at, idx, inside, roomId, origin, tileValues, xy, pad, eq, dist } from './types'
+import { at, idx, inside, volumeId, boundary, center, tileValues, xy, pad, eq, dist } from './types'
 import type { Pos } from './types'
 import type { Dot } from './paint'
 import { camera, included, startScene, quantity } from './scene'
@@ -125,7 +125,7 @@ export default function MapView() {
       return
     }
     if (world) {
-      changeRoom(roomId(g, p))
+      changeRoom(volumeId(g, p))
       setWorld(false)
       return
     }
@@ -256,13 +256,12 @@ export default function MapView() {
       )}
       {world &&
         g.Rooms.map((r) => {
-          const o = origin(g, r.ID),
-            p = { X: o.X + 6, Y: o.Y + 6 },
+          const p = center(g, r.ID),
             [x, y] = to(p)
           const data = layer
             ? Object.keys(g.Cells)
                 .map((i) => at(g, +i))
-                .filter((q) => roomId(g, q) === r.ID)
+                .filter((q) => volumeId(g, q) === r.ID)
                 .map((q) => quantity(g, q, layer, inventory))
                 .filter((n): n is number => n !== undefined)
             : []
@@ -298,7 +297,7 @@ export default function MapView() {
           className="map-hint"
           style={{ left: Math.max(78, Math.min(w - 94, hx)), top: Math.min(h - 28, hy + 28 * s + 6) }}
         >
-          <span>{xy(hover)}</span> {hoverText(hover)}
+          <span>{xy(hover)}</span> {boundary(g, hover) && 'T2 · T4'} {hoverText(hover)}
         </div>
       )}
       <div className="map-tools">
@@ -399,7 +398,7 @@ export default function MapView() {
       </div>
       <div className="map-bottom">
         <div className="place">
-          <span className="eyebrow">{world ? 'WORLD' : 'SECTOR ' + pad(room + 1)}</span>
+          <span className="eyebrow">{world ? '世界' : 'T3V ' + pad(room + 1)}</span>
           <b>{world ? '群岛全图' : '房间 ' + pad(room + 1)}</b>
           <span>{world ? g.Width + ' × ' + g.Height : g.Side + ' × ' + g.Side}</span>
         </div>

@@ -256,12 +256,19 @@ export const dist = (a: Pos, b: Pos) => Math.abs(a.X - b.X) + Math.abs(a.Y - b.Y
 export const idx = (g: Game, p: Pos) => p.Y * g.Width + p.X
 export const at = (g: Game, i: number): Pos => ({ X: i % g.Width, Y: Math.floor(i / g.Width) })
 export const inside = (g: Game, p: Pos) => p.X >= 0 && p.X < g.Width && p.Y >= 0 && p.Y < g.Height
-export const roomId = (g: Game, p: Pos) =>
+export const volumeId = (g: Game, p: Pos) =>
   Math.floor(p.Y / g.Side) * (g.Width / g.Side) + Math.floor(p.X / g.Side)
+// T3V ownership mirrors World.RoomID. A viewport still includes its T4-only axes.
+export const boundary = (g: Game, p: Pos) => p.X % g.Side === 0 || p.Y % g.Side === 0
+export const roomId = (g: Game, p: Pos) => (inside(g, p) && !boundary(g, p) ? volumeId(g, p) : -1)
 export const origin = (g: Game, r: number): Pos => ({
   X: (r % (g.Width / g.Side)) * g.Side,
   Y: Math.floor(r / (g.Width / g.Side)) * g.Side,
 })
+export const center = (g: Game, r: number) => {
+  const o = origin(g, r)
+  return { X: o.X + g.Side / 2, Y: o.Y + g.Side / 2 }
+}
 export const stock = (s?: Stock | null) =>
   s
     ? Object.entries(s)

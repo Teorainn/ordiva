@@ -44,7 +44,7 @@ func init() {
 			p.require(!w.Command("p1", Command{Op: op, Actor: "world", Name: "tick"}, true).OK, "%s 不属于世界动作", op)
 		}
 		w.Step()
-		p.require(w.Tick == 4 && root.At.Dist(Pos{4, 3}) == 1, "时间与距离保持底层语义")
+		p.require(w.Tick == 4 && root.At == w.Center() && root.At.Dist(w.Center().Add(Pos{1, 0})) == 1, "时间与距离保持底层语义")
 	}
 	cases[28] = func(p *probe) {
 		w := p.lab()
@@ -65,7 +65,7 @@ func init() {
 		}
 	}
 	cases[29] = func(p *probe) {
-		w := p.lab()
+		w := p.start(Spec{Mode: "lab", Players: 1})
 		x := Pos{5, 4}
 		u := p.spawn(w.Core(0), "worker", Pos{-1, 0})
 		p.require(p.tick("p1", Command{Op: "move", Actor: u.ID, At: Pos{5, 5}}).OK, "工程机相邻")
@@ -112,7 +112,7 @@ func init() {
 		for _, d := range []Variable{variable("温度", "global", 4, 0), variable("湿度", "cell", 0, 0), variable("序号", "entity", 2, 0)} {
 			p.require(p.register(d).OK && p.tick("p1", Command{Op: "setVar", Actor: u.ID, At: u.At, Name: d.Name, Value: 7}).OK, "%s · %s 写入 7", d.Name, d.Scope)
 		}
-		x, y := u.At, Pos{8, 6}
+		x, y := u.At, u.At.Add(Pos{1, 0})
 		p.require(p.tick("p1", Command{Op: "move", Actor: u.ID, At: y}).OK, "带着序号前进")
 		v := p.observe()
 		p.require(v.Globals["温度"] == 7 && v.Cells[w.Index(x)]["湿度"] == 7 && v.Cells[w.Index(y)]["湿度"] == 0 && v.Units[u.ID].Bag["序号"] == 7, "全局、逐格、随身互相独立")
@@ -148,7 +148,7 @@ func init() {
 		w = p.lab()
 		v = p.observe()
 		p.require(v.Rooms[0].Mine && v.Rooms[2].Mine && v.Units[v.Rooms[2].Core].At == w.Core(2).At, "房间索引可定位另一座本体")
-		p.require(v.Cells[w.Index(Pos{5, 4})][Rock] > 0 && v.Cells[w.Index(Pos{7, 6})] != nil, "障碍与空格的数据来自同一世界")
+		p.require(v.Cells[w.Index(w.Core(0).At.Add(Pos{1, 0}))] != nil && v.Cells[w.Index(w.Core(0).Source)][Node] == 1, "产点与空格的数据来自同一世界")
 	}
 	cases[34] = func(p *probe) {
 		w := p.start(Spec{Mode: "lab", Blank: true, Players: 2})
@@ -163,7 +163,7 @@ func init() {
 	}
 	cases[35] = func(p *probe) {
 		w := p.start(Spec{Mode: "lab", Players: 2, Scenario: "layers"})
-		x := Pos{7, 6}
+		x := w.Core(0).At.Add(Pos{1, 0})
 		e := w.Occupant(x)
 		v := p.observe()
 		p.require(v.Cells[w.Index(x)][Wood] == 12 && v.Units[e.ID].Bag[Wood] == 5, "地面 12，随身 5")
@@ -172,7 +172,7 @@ func init() {
 			v = p.observe()
 			p.require(v.Cells[w.Index(x)][Wood] == 15 && v.Units[e.ID].Bag[Wood] == 2 && e.Bag[Money] == 49, "请求 %d 的结果 %t · 地面 15，随身 2，行动费累计 1", n, r.OK)
 		}
-		p.require(p.tick("p1", Command{Op: "move", Actor: e.ID, At: Pos{8, 6}}).OK && w.peek(x)[Wood] == 15 && p.observe().Units[e.ID].Bag[Wood] == 2, "移动只有随身库存改变位置")
+		p.require(p.tick("p1", Command{Op: "move", Actor: e.ID, At: x.Add(Pos{1, 0})}).OK && w.peek(x)[Wood] == 15 && p.observe().Units[e.ID].Bag[Wood] == 2, "移动只有随身库存改变位置")
 		before := w.Seq
 		p.require(p.tick("p1", Command{Op: "revealVar", Name: Wood, Enable: false}).OK, "收回变量权限")
 		v = p.observe()

@@ -215,7 +215,7 @@ func (w *World) View(v Viewer) View {
 			}
 		}
 		out.Cells[index] = w.filterStock(s)
-		out.Rooms[w.RoomID(p)].Known++
+		out.Rooms[w.VolumeID(p)].Known++
 	}
 	for id, e := range w.Units {
 		own := e.Owns(v.Player)
@@ -269,7 +269,7 @@ func (w *World) View(v Viewer) View {
 			}
 		}
 		out.Units[id] = u
-		out.Rooms[w.RoomID(e.At)].Units++
+		out.Rooms[w.VolumeID(e.At)].Units++
 	}
 	if d := w.Crossing; d != nil && d.Units[v.Player] != "" {
 		out.Crossing = d

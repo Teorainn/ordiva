@@ -229,8 +229,8 @@ function Locate() {
             <div className="flex">
               <h4>{e.Name}</h4>
               <p>
-                房间 {pad(roomId(g, e.At) + 1)} · {xy(e.At)} ·{' '}
-                {e.Owner === g.Me.ID ? '己方' : g.Seats[e.Owner] || '世界'} {e.Hint}
+                {roomId(g, e.At) < 0 ? 'T2 边界 · T4 直属' : '房间 ' + pad(roomId(g, e.At) + 1)} · {xy(e.At)}{' '}
+                · {e.Owner === g.Me.ID ? '己方' : g.Seats[e.Owner] || '世界'} {e.Hint}
               </p>
             </div>
             <MapPin />

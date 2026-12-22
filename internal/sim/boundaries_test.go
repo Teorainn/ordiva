@@ -11,7 +11,7 @@ func TestPursuitAndRouteStayInsideKnowledge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, b := w.Occupant(Pos{11, 6}), w.Occupant(Pos{13, 6})
+	a, b := w.Occupant(seamStarts()[0]), w.Occupant(seamStarts()[1])
 	if r := w.Command("p1", Command{Op: "assign", Mode: "attack", Actor: a.ID, Target: b.ID}, false); !r.OK {
 		t.Fatal(r)
 	}
@@ -20,14 +20,14 @@ func TestPursuitAndRouteStayInsideKnowledge(t *testing.T) {
 		t.Fatal("fixture")
 	}
 	w.Step()
-	if !a.Hold || a.Order != nil || a.At.X != 11 || !strings.Contains(a.Why, "失去") {
+	if !a.Hold || a.Order != nil || a.At != seamStarts()[0] || !strings.Contains(a.Why, "失去") {
 		t.Fatal("tracking invisible target", a)
 	}
 	w2 := w.Clone()
 	// Unseen enemies and obstacles must not affect proposed path, even its visible prefix.
-	w2.Units[b.ID].At = Pos{17, 6}
-	w2.cell(Pos{18, 6}).Values[Rock] = 2
-	dest := Pos{21, 6}
+	w2.Units[b.ID].At = Pos{Side + 6, Center}
+	w2.cell(Pos{Side + 7, Center}).Values[Rock] = 2
+	dest := Pos{Side + 10, Center}
 	if !reflect.DeepEqual(w.plannedRoute(a, a.At, dest, 0), w2.plannedRoute(w2.Units[a.ID], a.At, dest, 0)) {
 		t.Fatal("unseen data steered planning")
 	}
@@ -38,8 +38,8 @@ func TestTransferNeverRevealsEnemyLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, b := w.Occupant(Pos{11, 6}), w.Occupant(Pos{13, 6})
-	b.At = Pos{12, 6}
+	a, b := w.Occupant(seamStarts()[0]), w.Occupant(seamStarts()[1])
+	b.At = seamTarget()
 	b.Bag[Money] = 998
 	cmd := Intent{Player: "p1", Cmd: Command{Op: "deposit", Actor: a.ID, Target: b.ID, Amount: 3}}
 	if v := w.transfer(cmd); v.OK || strings.Contains(v.Message, "只能再放") {

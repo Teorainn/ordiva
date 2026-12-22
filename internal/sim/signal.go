@@ -28,7 +28,11 @@ func signalValue(mode string) int {
 }
 func (w *World) signalAddress(p Pos) string { return fmt.Sprintf("cell/%d/%s", w.Index(p), Signal) }
 func (w *World) setSignal(p Pos, mode string) {
-	room := &w.Rooms[w.RoomID(p)]
+	r := w.RoomID(p)
+	if r < 0 {
+		return
+	}
+	room := &w.Rooms[r]
 	if room.Overrides == nil {
 		room.Overrides = map[int]string{}
 	}
@@ -72,6 +76,9 @@ func (w *World) regulate(i Intent, local map[int]bool) Result {
 		return w.Reject(i, "不支持的房间策略")
 	}
 	r := w.RoomID(e.At)
+	if r < 0 {
+		return w.Reject(i, "T2 边界不接受房间指令")
+	}
 	a := &w.Rooms[r]
 	seen := map[int]bool{}
 	for _, p := range c.Targets {
@@ -85,7 +92,7 @@ func (w *World) regulate(i Intent, local map[int]bool) Result {
 	}
 	count := len(c.Targets)
 	if count == 0 {
-		count = Side * Side
+		count = CoreSide * CoreSide
 	}
 	exceptions := map[int]string{}
 	for index := range local {

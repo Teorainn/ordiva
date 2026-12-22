@@ -32,7 +32,7 @@ export function Worlds({ preferred }: { preferred?: string }) {
   const [mode, setMode] = useState(preferred || 'saves')
   const [spec, setSpec] = useState<Spec>({
     Mode: '',
-    Seed: 731,
+    Seed: 1 + Math.floor(Math.random() * 2147483647),
     Name: '',
     Players: 3,
     Initial: 0,
@@ -200,8 +200,8 @@ export function Worlds({ preferred }: { preferred?: string }) {
               <Switch label="附加双人争格演练" value={crossing} set={setCrossing} />
               {crossing && (
                 <Tip>
-                  第 1、2 席各从生产点支付 {101 + spec.Fee} credit 和 {5 * spec.LoadFee} 额度。先锋机用 5
-                  步抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。
+                  第 1、2 席各从生产点支付 {101 + spec.Fee} credit 和 {5 * spec.LoadFee}{' '}
+                  额度。先锋机沿实际路线抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。
                 </Tip>
               )}
             </div>

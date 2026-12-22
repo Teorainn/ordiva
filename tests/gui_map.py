@@ -4,6 +4,33 @@ import re
 from gui_support import Client, expect, host, suite
 
 
+def check_boundary_lines(c):
+    # Measure the actual isometric drawing calls. The two axes intersect in
+    # one tile. A stroke on either tile edge has a non-zero local midpoint.
+    c.page.add_init_script("""{
+        window.seams = new Map()
+        const ctx = CanvasRenderingContext2D.prototype
+        const start = ctx.moveTo, end = ctx.lineTo, stroke = ctx.stroke
+        ctx.moveTo = function(x,y) { this.beginPoint = [x,y]; start.call(this,x,y) }
+        ctx.lineTo = function(x,y) { this.endPoint = [x,y]; end.call(this,x,y) }
+        ctx.stroke = function(...args) {
+            const a=this.beginPoint,b=this.endPoint
+            if(this.lineWidth===2.5 && a && b && Math.abs(b[0]-a[0])===48 && b[1]-a[1]===25) {
+                const {e,f}=this.getTransform()
+                window.seams.set([e,f,a[0]].join('/'),[e,f,a,b])
+            }
+            stroke.apply(this,args)
+        }
+    }""")
+    c.page.reload()
+    c.startup()
+    c.page.wait_for_function("window.seams.size >= 32")
+    lines = c.page.evaluate("Array.from(window.seams.values())")
+    assert len(lines) == 32 and len({(x,y) for x,y,_,_ in lines}) == 31, len(lines)
+    assert all(a[0]+b[0] == a[1]+b[1] == 0 for _,_,a,b in lines)
+    print("16 × 16 · 32 half-step strokes cross 31 tile centres")
+
+
 def reset_tutorial(c):
     c.step_to(3)
     original = c.report("before-reset")["Game"]
@@ -16,7 +43,8 @@ def reset_tutorial(c):
     c.page.locator(".district").click()
     after = c.report("after-reset")["Game"]
     assert original["ID"] != after["ID"]
-    assert len(after["Rooms"]) == 1 and after["Width"] == after["Height"] == 13
+    assert len(after["Rooms"]) == 1 and after["Width"] == after["Height"] == after["Side"] == 16
+    assert after["Clock"]["At"] == {"X": 8, "Y": 8}
     assert sum(u["Level"] == "T3" for u in after["Units"].values()) == 1
     assert after["Me"]["Quota"] == 6 and after["Units"]["h1"]["Bag"]["credit"] == 31
     c.click("世界与存档")
@@ -44,6 +72,9 @@ def inspect(c):
         expect(rail.locator(".machine-name")).to_contain_text(tier)
         expect(rail).to_contain_text("实体变量与已装卡")
     expect(rail).to_contain_text("control/h1")
+    g = c.report("co-located")["Game"]
+    core = g["Units"]["h1"]["At"]
+    assert {u["Level"] for u in g["Units"].values() if u["At"] == core} == {"T1", "T2", "T3"}
     c.photo("13-layers-at-core")
     c.click("图层")
     c.click("障碍耐久", c.page.locator(".layer-menu"))
@@ -64,8 +95,14 @@ def inspect(c):
     canvas.press("Enter")
     expect(rail.locator(".machine-name")).to_have_count(0)
     expect(rail).to_contain_text("地面变量")
-    canvas.press("ArrowUp")
-    canvas.press("ArrowUp")
+    for _ in range(core["X"] - 1):
+        canvas.press("ArrowLeft")
+    canvas.press("Enter")
+    expect(rail).to_contain_text("T2 边界 · T4 直属")
+    for _ in range(5):
+        canvas.press("ArrowRight")
+    for _ in range(core["Y"] - 4):
+        canvas.press("ArrowUp")
     canvas.press("Enter")
     rock = rail.locator(".value-tile").filter(has_text="障碍耐久")
     expect(rock.locator("span").last).to_have_text("4")
@@ -78,8 +115,6 @@ def inspect(c):
     c.click("T1 · 时钟", rail)
     expect(c.dialog).to_contain_text("engine/time@t4")
     c.close_dialog()
-    g = c.report("co-located")["Game"]
-    assert {u["Level"] for u in g["Units"].values() if u["At"] == {"X": 6, "Y": 6}} == {"T1", "T2", "T3"}
     assert g["Units"]["h1"]["Disabled"] and not g["Units"]["h3"]["Disabled"]
     print("Co-located T1/T2/T3, empty floor, rock, overlay, second room and clock reference passed")
 
@@ -87,6 +122,7 @@ def inspect(c):
 if __name__ == "__main__":
     with suite() as (browser, directory), host(directory) as (app, launcher):
         client = Client(browser, launcher.read_text()).startup()
+        check_boundary_lines(client)
         reset_tutorial(client)
         inspect(client)
         client.end(app)

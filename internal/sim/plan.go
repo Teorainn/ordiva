@@ -48,7 +48,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 		}
 		for _, d := range Directions {
 			at := e.At.Add(d)
-			if w.Occupant(at) == nil && !w.Block(at) {
+			if w.RoomID(at) == w.RoomID(e.At) && w.Occupant(at) == nil && !w.Block(at) {
 				return Intent{Player: e.Owner, Rule: card.ID, Cmd: Command{Op: "produce", Kind: kind, Actor: e.ID, At: at}}, true
 			}
 		}

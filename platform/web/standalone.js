@@ -4,7 +4,7 @@
   const range = (id) => IDBKeyRange.bound([id], [id, []])
   const database = () =>
     new Promise((resolve, reject) => {
-      const req = indexedDB.open('ordiva.orbit-1', 1)
+      const req = indexedDB.open('ordiva.orbit-2', 1)
       req.onupgradeneeded = () => tables.forEach((name) => req.result.createObjectStore(name))
       req.onsuccess = () => resolve(req.result)
       req.onerror = req.onblocked = () => reject(new Error('无法打开 IndexedDB 存档，请检查浏览器权限。'))
@@ -68,7 +68,7 @@
       return
     }
     navigator.locks
-      .request('ordiva.orbit-1', { ifAvailable: true }, async (lock) => {
+      .request('ordiva.orbit-2', { ifAvailable: true }, async (lock) => {
         if (!lock) throw new Error('已有标签页正在运行群岛。请先关闭该页，再刷新。')
         const db = await database()
         window.ordivaDB = (op, arg, done) => transact(db, op, JSON.parse(arg)).then(done, () => done(null))

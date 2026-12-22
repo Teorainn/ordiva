@@ -238,7 +238,7 @@ func init() {
 		}
 		p.require(w.Stats["攻击"] > 0 && w.Stats["损毁"] > 0 && reflect.DeepEqual(w.Events, replay.Events), "模拟实战攻击 %d，摧毁 %d，重放相同", w.Stats["攻击"], w.Stats["损毁"])
 		p.note("此局可定位的房内命中 %d，跨界命中 %d", local, cross)
-		for _, x := range []int{5, 11} {
+		for _, x := range []int{5, Side - 1} {
 			w = p.start(Spec{Mode: "bots", Players: 2})
 			for _, e := range w.Units {
 				if e.T2() {

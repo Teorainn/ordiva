@@ -791,8 +791,8 @@ function Defense() {
       <details className="well">
         <summary>房间调度 · 全房或选格</summary>
         <Tip>
-          不选格时覆盖本房。仅控制本方移动单位，指令保存在地面调度信号中。每次成功设置消耗 {g.Config.Fee}{' '}
-          credit。
+          不选格时覆盖本房 15 × 15 核心，T2 边界由 T4
+          直属。仅控制本方移动单位，指令保存在地面调度信号中。每次成功设置消耗 {g.Config.Fee} credit。
         </Tip>
         <div className="chips">
           {points.map((p) => (
@@ -802,9 +802,13 @@ function Defense() {
           ))}
           <button
             onClick={() =>
-              choose('选择本房小格，可重复添加', (p) =>
-                mark((ps) => (ps.some((q) => eq(q, p)) ? ps : [...ps, p])),
-              )
+              choose('选择本房小格，可重复添加', (p) => {
+                if (roomId(g, p) !== roomId(g, h.At)) {
+                  report({ OK: false, Message: '只能选择本房 T3 核心区域' })
+                  return
+                }
+                mark((ps) => (ps.some((q) => eq(q, p)) ? ps : [...ps, p]))
+              })
             }
           >
             <Plus />

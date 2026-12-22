@@ -381,6 +381,7 @@ export function decorate(
   known: boolean,
   rock: number,
   empty: boolean,
+  side: number,
 ) {
   const r = random(2199 + gx * 4471 + gy * 9971)
   c.save()
@@ -415,10 +416,10 @@ export function decorate(
         r() > 0.5 ? '#608d50' : '#97af58',
       )
   } else if (empty) {
-    const u = gx % 13,
-      v = gy % 13
-    const border = Math.min(u, v, 12 - u, 12 - v)
-    const canTree = Math.abs(u - 6) + Math.abs(v - 6) > 4 && v !== 6 && u !== 6
+    const u = gx % side,
+      v = gy % side
+    const border = Math.min(u, v, side - 1 - u, side - 1 - v)
+    const canTree = Math.abs(u - side / 2) + Math.abs(v - side / 2) > 4 && v !== side / 2 && u !== side / 2
     const grove = canTree && r() > (border < 1 ? 0.4 : border < 3 ? 0.59 : 0.85)
     if (grove) {
       fir(c, -11, -3, 0.62 + r() * 0.48, r() > 0.45)
