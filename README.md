@@ -83,6 +83,12 @@ python3 scripts/build.py desktop
 
 `desktop` 同时生成 Windows 和 Linux 游戏包，输出目录为 `out/`。也可单独指定 `windows`、`linux`、`macos`、`web` 或 `ios`。macOS 目标生成 Apple 芯片用的测试包。Web 版使用 WebAssembly 与 IndexedDB。iOS 需要 macOS 和 Xcode，生成未签名的 arm64 应用。详见[平台构建与验证](docs/BUILD.md)。
 
+## GitHub Actions
+
+分支推送、Pull Request 或手动运行 **Ordiva CI** 会构建 Linux x64、Windows x64 与 macOS ARM64。成功的包在运行页面的 **Artifacts** 中保留 14 天。手动入口需要默认分支包含[入口工作流](.github/workflows/ci.yml)。
+
+新推送 `v1.2.3` 这类正式版本标签时，所有目标通过后会创建 GitHub Release，只附 Windows 和 Linux 包以及说明中的 SHA-256。预发布标签不会触发正式发布。详见[调整目标、安全设置与跨仓库复用](docs/BUILD.md#github-actions)。
+
 ## 验收与维护
 
 开发版已通过 47 个 Go 顶层测试、竞态检测、9 组 Chromium 回归和静态网页版测试。进入「调试中心 → 图形化测试中心」可复跑 53 项引擎检查。完整的 60 项列表中还有 4 项未执行、3 项受阻。个人接口使用本机模拟响应验证。真实模型、两台独立设备联机及原生 Windows、iOS 测试尚未完成。详见[验收报告](docs/ACCEPTANCE.md)。

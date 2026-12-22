@@ -1,0 +1,49 @@
+name: Ordiva CI
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.event.deleted != true
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux
+            arch: amd64
+            paths: out/Ordiva-linux-x86_64.tar.gz
+          - runner: windows-2025
+            target: windows
+            arch: amd64
+            paths: out/Ordiva-windows-x86_64.zip
+          - runner: macos-15
+            target: macos
+            arch: arm64
+            paths: out/Ordiva-macos-arm64.tar.gz
+    uses: ./.github/workflows/build.yml
+    with:
+      runner: ${{ matrix.runner }}
+      target: ${{ matrix.target }}
+      arch: ${{ matrix.arch }}
+      paths: ${{ matrix.paths }}
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    permissions:
+      contents: write # Allow the tag-only publisher to create a release.
+    uses: ./.github/workflows/release.yml
+    with:
+      assets: |
+        Ordiva-linux-x86_64.tar.gz
+        Ordiva-windows-x86_64.zip

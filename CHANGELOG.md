@@ -30,6 +30,8 @@
 
 #### 构建与发布
 
+- 新增可复用的 GitHub Actions 构建与发布工作流。分支推送、PR 和手动运行按项目矩阵构建，保存 14 天。Windows 改为验证当前提交的包。保留 macOS 上的 iOS 链接检查。
+- 正式版本标签在全部目标通过后仅发布 Windows 与 Linux 包，附 SHA-256。构建只读，发布单独授权。已用本地模拟服务检查上传、下载及发布失败分支，尚未在 GitHub 执行新流程。
 - 新增 `make macos`，为 Apple 芯片生成独立的 ARM64 测试包。已在 Linux 上交叉编译、核对 Mach-O 架构和压缩包校验值。原生启动仍待验证。`make desktop` 继续只生成 Windows 和 Linux 包。
 
 #### 验证

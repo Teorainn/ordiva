@@ -1,0 +1,70 @@
+name: Publish tagged artifacts
+
+on:
+  workflow_call:
+    inputs:
+      assets:
+        description: 'Exact release filenames, one per line, unique across artifacts'
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Create the release and upload its assets.
+    steps:
+      # Only this run. Keep artifacts in separate directories and never run their contents.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+          digest-mismatch: error
+
+      - name: Verify tag and publish only the requested files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSETS: ${{ inputs.assets }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a vMAJOR.MINOR.PATCH tag"
+            exit 1
+          fi
+          # download-artifact omits the enclosing directory for a single artifact.
+          shopt -s nullglob globstar
+          files=()
+          declare -A names=()
+          while IFS= read -r name; do
+            [[ -n "$name" ]] || continue
+            if [[ ! "$name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ || -v "names[$name]" ]]; then
+              echo "::error::Invalid or repeated release filename"
+              exit 1
+            fi
+            matches=(artifacts/**/"$name")
+            if (( ${#matches[@]} != 1 )) || [[ ! -f "${matches[0]}" || ! -s "${matches[0]}" || -L "${matches[0]}" ]]; then
+              echo "::error::Expected exactly one non-empty file named $name"
+              exit 1
+            fi
+            names[$name]=1
+            files+=("${matches[0]}")
+          done <<< "$ASSETS"
+          if (( ${#files[@]} == 0 )); then
+            echo "::error::No release assets specified"
+            exit 1
+          fi
+
+          checksums=$(sha256sum -- "${files[@]}" | sed -e 's|  .*/|  |' -e 's/^/    /')
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$commit" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag no longer points at the build commit"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --notes "$(printf '### SHA-256\n\n%s' "$checksums")" \
+            "${files[@]}"

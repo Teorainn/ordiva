@@ -41,6 +41,45 @@ go test -race -count=1 ./...
 - Web 版通过 Web Locks 限制同一来源的并发写入。IndexedDB 按来源保存世界、复现点和回执。换端口、切换浏览器或清除站点数据都会影响可用存档。运行中的世界会在重新进入时补算，单机和推演可用，无法开设局域网。要复验请在构建后运行 `python3 tests/web.py`。
 - iOS 脚本将 Go Host 编译成静态库，用 UIKit 和 WKWebView 打开本机回环地址，存档写入应用沙盒。脚本不读取签名身份，不创建 IPA 或上传至商店。真机安装需自行配置有效的 Bundle ID、开发者签名和描述文件。[macOS 运行器](https://github.com/Teorainn/ordiva/actions/runs/50807491519/job/156796851785)曾为早期版本使用 Xcode 完成链接，验证了 Info.plist、arm64 和 iPhoneOS 平台。iOS 请使用提交 `7a7905d` 或更新的构建脚本，旧版在链接后的架构检查会误报。本次新增的语言资源和固定来源尚未在 Xcode 中重新链接，未做签名和真机验证。
 
+## GitHub Actions
+
+入口为 `.github/workflows/ci.yml`。推送任意分支、打开或更新 Pull Request、重新打开 Pull Request 都会自动构建。该文件进入默认分支后，可从 **Actions → Ordiva CI → Run workflow** 选择分支或标签手动构建。手动运行只构建和保存产物。
+
+| Runner | 目标与产物名 | 项目执行的检查 | 正式发布附件 |
+| --- | --- | --- | --- |
+| `ubuntu-24.04` | `linux-amd64` | `make test` 和解压后启动回归 | `Ordiva-linux-x86_64.tar.gz` |
+| `windows-2025` | `windows-amd64` | 启动器单测和解压后启动回归 | `Ordiva-windows-x86_64.zip` |
+| `macos-15` | `macos-arm64` | 启动器单测、解压后启动回归、未签名 iPhoneOS 链接检查 | 仅保留 macOS 测试包作为 Actions 产物 |
+
+每个目标独立执行。某个目标失败时，其他目标继续运行。通过检查的包保留 14 天，打开对应运行的 **Artifacts** 即可下载。解开外层 ZIP 后再按本地构建格式使用。下载 PR 产物前请先核实代码来源。
+
+### 发正式版本
+
+1. 在仓库规则中限制 `v*` 标签的创建、更新和删除权限。检查目标提交和工作流改动，确认要发布的代码已推送。
+2. 以 `v1.2.3` 为例，在待发布提交上执行 `git tag -a v1.2.3 -m "Ordiva 1.2.3"`，再执行 `git push origin refs/tags/v1.2.3`。请替换成实际版本。仅新建的 `v数字.数字.数字` 标签触发正式发布，移动、删除标签和 `-alpha` 等后缀均不发布。
+3. 全部目标成功后，发布任务只下载同一次运行的产物，核对摘要、附件清单和远端标签对应的提交，再用 GitHub CLI 创建正式 Release。发布说明附 SHA-256 和 GitHub 自动生成的变更记录。缺包、空包、同名冲突、标签已移动或已存在同名 Release 时停止，避免覆盖。
+
+构建只读仓库，不持久化检出凭据，不传入仓库 Secrets。Fork PR 使用 `pull_request` 和 GitHub 托管的临时运行器。请勿为 Fork PR 启用写令牌或发送 Secrets。仅发布任务获得 `contents: write`，使用内置令牌，无需个人访问令牌。发布任务不检出仓库，也不执行产物。外部 Actions 固定到完整提交 SHA，升级时核对官方版本和对应提交。
+
+### 调整或复用
+
+- 在 `ci.yml` 的 `matrix.include` 增删目标。每行明确写出 `runner`、`target`、`arch` 和 `paths`。Runner 表示编译机器，目标和架构交给项目处理。每个 `target-arch` 组合必须唯一。修改目标时同步核对 `release.with.assets`。
+- 通用的 `build.yml` 检出调用方代码，然后运行调用方的 `.github/actions/build/action.yml`。项目在该组合 Action 中指定工具链、Shell、依赖、编译和测试步骤。环境变量为 `BUILD_TARGET`、`BUILD_ARCH`、`BUILD_PATHS`。例如只需运行一个脚本的项目可将组合 Action 写成下方示例。
+
+```yaml
+name: Build project
+description: Run the repository build script
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash scripts/build.sh "$BUILD_TARGET" "$BUILD_ARCH"
+```
+
+- `paths` 使用 `upload-artifact` 的文件、目录或匹配模式，每行一条。没有任何匹配会报错。请将需要保留权限的程序先打成 tar 包。只选择本次要交付的文件，排除存档、凭据、测试导出和日志。
+- 可选的 `release.yml` 从 `assets` 逐行读取准确的文件名。每个名称需在所有产物中唯一，可用英文字母、数字、下划线、点和连字符，首字符限字母、数字或下划线。只做构建时删除入口的 `release` 任务即可。
+- 其他仓库可复制通用工作流和入口，替换矩阵、项目组合 Action 与发布清单。也可将入口的 `uses` 改成 `OWNER/REPO/.github/workflows/build.yml@完整提交SHA` 和对应的 `release.yml`。调用方仍保留自己的组合 Action。矩阵和发布清单使用受版本控制的配置，避免把 PR 标题等事件内容当命令。
+
 ## 验证与分发
 
 已安装 Python Playwright 和 Chromium 时运行下列命令。使用其他 Chromium 可执行文件时设置 `CHROMIUM` 环境变量。所有浏览器回归都使用独立临时数据目录。
@@ -87,6 +126,6 @@ make package
 
 使用临时目录执行 `python3 tests/desktop.py out/Ordiva`，Windows 下改用 `python tests/desktop.py out/Ordiva.exe`。在装有 Wine 的 Linux 上也可运行 `python3 tests/desktop.py out/Ordiva.exe --wine wine64`。测试会在含中文和空格的目录里启动程序，检查第 6 步交付、退出、重新加载和相同请求去重。该测试使用无界面模式，默认浏览器唤起仍需原生桌面验证。
 
-[桌面发布工作流](https://github.com/Teorainn/ordiva/actions/runs/50806794634)只匹配 `v0.1.0-alpha.2` 标签。运行 `python3 scripts/release_notes.py v0.1.0-alpha.2` 可在本地检查两个压缩包的清单和程序架构，生成 `out/desktop-notes.md`。实际下载校验以 GitHub 发布页显示的哈希值为准。
+[历史桌面发布记录](https://github.com/Teorainn/ordiva/actions/runs/50806794634)对应 `v0.1.0-alpha.2`。在该版本的源码中运行 `python3 scripts/release_notes.py v0.1.0-alpha.2` 可在本地检查两个压缩包的清单和程序架构，生成 `out/desktop-notes.md`。实际下载校验以 GitHub 发布页显示的哈希值为准。
 
 本次仅分发 Windows ZIP 和 Linux tar.gz。请勿上传整个 `out/` 目录、Web、iOS、存档、启动凭据或测试导出。

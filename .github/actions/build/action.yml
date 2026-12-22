@@ -1,0 +1,76 @@
+name: Build Ordiva
+description: Package the current checkout and test the extracted launcher.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: '1.26.x'
+        cache: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.12'
+
+    - name: Install Pandoc on Linux
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y --no-install-recommends pandoc
+    - name: Install Pandoc on macOS
+      if: runner.os == 'macOS'
+      shell: bash
+      run: brew install pandoc
+    - name: Install Pandoc on Windows
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $zip = Join-Path $env:RUNNER_TEMP pandoc.zip
+        Invoke-WebRequest https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-windows-x86_64.zip -OutFile $zip
+        if ((Get-FileHash $zip).Hash -ne 'e2a4ef90759932b574f4e4afcf624b7f8b9b14cbba8744e86266a9096d351247') {
+          throw 'Pandoc archive checksum mismatch'
+        }
+        Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+
+    - name: Package and test the requested desktop target
+      shell: bash
+      env:
+        PYTHONUTF8: '1'
+      run: |
+        set -euo pipefail
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          pandoc_dir=$(cygpath -u "$RUNNER_TEMP")
+          export PATH="$pandoc_dir/pandoc-3.15:$PATH"
+        fi
+        go mod download
+        go mod verify
+        npm ci --prefix frontend --no-audit --no-fund
+        python scripts/build.py "$BUILD_TARGET"
+        if [[ "$BUILD_TARGET" == linux ]]; then
+          make test
+        else
+          go test -count=1 ./cmd/ordiva
+        fi
+
+        mkdir out/check
+        if [[ "$BUILD_TARGET" == windows ]]; then
+          python -m zipfile -e "$BUILD_PATHS" out/check
+          exe=out/check/Ordiva/Ordiva.exe
+        else
+          tar -xzf "$BUILD_PATHS" -C out/check
+          exe=out/check/Ordiva/Ordiva
+        fi
+        go version -m "$exe" | grep -F "GOARCH=$BUILD_ARCH"
+        python tests/desktop.py "$exe"
+
+    - name: Verify the unsigned iPhoneOS build on the Mac runner
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        python scripts/build.py ios
+        xcrun vtool -show-build out/ios/Ordiva.app/Ordiva | grep -E 'platform +IOS$'

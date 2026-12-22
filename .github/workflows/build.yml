@@ -1,0 +1,46 @@
+name: Build one target
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      target:
+        required: true
+        type: string
+      arch:
+        required: true
+        type: string
+      paths:
+        description: 'Files or patterns for upload-artifact, one per line'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ inputs.target }}-${{ inputs.arch }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Relative to the checked-out caller, including when reused across repos.
+      - name: Run project build and checks
+        uses: ./.github/actions/build
+        env:
+          BUILD_TARGET: ${{ inputs.target }}
+          BUILD_ARCH: ${{ inputs.arch }}
+          BUILD_PATHS: ${{ inputs.paths }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.target }}-${{ inputs.arch }}
+          path: ${{ inputs.paths }}
+          if-no-files-found: error
+          retention-days: 14
