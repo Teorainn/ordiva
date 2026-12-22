@@ -230,7 +230,45 @@ def guest_api(browser, h, service):
     print("An independent non-Host seat generated and loaded a T3 card, private balances passed")
 
 
+def restart(browser, directory, service):
+    with host(directory) as (app, launcher):
+        previous = launcher.read_text()
+        client = Client(browser, previous).startup()
+        enter(client)
+        client.field("接口地址").fill(service.base)
+        client.field("模型名称").fill(MODEL)
+        client.field("API 密钥").fill(KEY)
+        client.field("本机口令").fill(PASSWORD)
+        client.click("加密保存并解锁")
+        expect(client.dialog).to_contain_text("个人接口已解锁")
+        client.close_dialog()
+        client.end(app)
+        client.click("切换到英语")
+        client.page.goto("about:blank")  # fresh document, same browser storage
+    with host(directory) as (app, launcher):
+        link = launcher.read_text()
+        assert link != previous, "launch secret must rotate"
+        assert urlsplit(link).netloc == urlsplit(previous).netloc, "default origin changed on restart"
+        client.page.goto(link)
+        client.startup()
+        client.click("Cards")
+        client.click("Personal API")
+        expect(client.dialog).to_contain_text("Unlock personal API")
+        client.field("Local passphrase").fill(PASSWORD)
+        client.click("Unlock API")
+        expect(client.dialog).to_contain_text("Personal API unlocked")
+        assert_private(client, [KEY, PASSWORD, MODEL, service.base])
+        client.click("Close")
+        client.click("Switch to Chinese")
+        client.end(app)
+        client.finish()
+    print("Restart kept browser origin, language and locked profile, launcher secret rotated")
+
+
 if __name__ == "__main__":
+    with suite() as (browser, directory), provider() as stub:
+        restart(browser, directory, stub)
+        assert not stub.calls
     with suite() as (browser,directory), host(directory) as (app,launcher), provider() as stub:
         client = Client(browser,launcher.read_text()).startup()
         flow(client,stub,directory)

@@ -3,8 +3,10 @@
 package main
 
 import (
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -42,6 +44,52 @@ func TestLaunchURL(t *testing.T) {
 	for _, invalid := range []string{link + "\n", link + "?x", "file:///test", strings.Replace(link, ":12345", ":12345@example.org", 1)} {
 		if launchURL.MatchString(invalid) {
 			t.Fatal("invalid launcher accepted")
+		}
+	}
+}
+
+func TestBrowserOrigin(t *testing.T) {
+	dir := t.TempDir()
+	preferred := filepath.Join(dir, "browser.port")
+	listen := func() *net.TCPAddr {
+		ln, err := profileListener(dir, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ln.Close() })
+		addr := ln.Addr().(*net.TCPAddr)
+		if addr.IP.String() != "127.0.0.1" || addr.Port < 1024 {
+			t.Fatal(addr)
+		}
+		return addr
+	}
+	first, err := profileListener(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	original := first.Addr().String()
+	if listen().String() == original {
+		t.Fatal("busy preference should fall back")
+	}
+	if ln, err := profileListener(dir, first.Addr().(*net.TCPAddr).Port); err == nil {
+		ln.Close()
+		t.Fatal("explicit busy port should fail")
+	}
+	if err = first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := listen().String(); got != original {
+		t.Fatalf("reopened at %s, want %s", got, original)
+	}
+	for _, v := range []string{"0.0.0.0:8000", "-1", "80", "70000", ""} {
+		if err = os.WriteFile(preferred, []byte(v), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got := listen()
+		raw, err := os.ReadFile(preferred)
+		if err != nil || string(raw) != strconv.Itoa(got.Port) {
+			t.Fatal("invalid preference was not replaced")
 		}
 	}
 }
