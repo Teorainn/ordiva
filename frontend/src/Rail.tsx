@@ -28,7 +28,7 @@ import {
   MousePointer2,
   Factory,
 } from './icons'
-import { IconButton, Pair, Tip, usePlay, XY, labelScope } from './context'
+import { RulePreview, IconButton, Pair, Tip, usePlay, XY, labelScope } from './context'
 import type { Panel } from './context'
 import type { Entity } from './types'
 import { eq, idx, owned, pad, tileValues, upper, explain, roomId, center } from './types'
@@ -388,12 +388,7 @@ function Inspect() {
                       <Pair label="引用">
                         {c.Uses?.map((i) => g.Cards[i]?.Name || '受限策略').join('、') || '无'}
                       </Pair>
-                      {g.View.Debug && (
-                        <details>
-                          <summary>原始规则 · {g.DSLVersion}</summary>
-                          <pre>{JSON.stringify(c, null, 2)}</pre>
-                        </details>
-                      )}
+                      {g.View.Debug && <RulePreview key={c.ID} card={c} />}
                     </details>
                   ) : (
                     <p key={k}>受限策略</p>

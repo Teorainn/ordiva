@@ -25,6 +25,8 @@ IDENTIFIERS = {
 def scan(page, locale, panel):
     expect(page.locator("html")).to_have_attribute("lang", locale)
     texts = page.evaluate(STRINGS)
+    if locale == "en":
+        texts.extend(page.locator(".rule-preview pre").all_text_contents())
     assert texts
     for text in texts:
         if locale == "en":
@@ -67,6 +69,9 @@ def tour(c):
     both(c, "world map")
     page.locator(".district").click()
     for button in ["定位实体", "世界与存档", "局域网联机", "设置与退出", "生产", "策略", "制造", "防御", "账本", "调整指令"]:
+        if button == "策略":
+            c.debug()
+            c.close_dialog()
         if button == "调整指令":
             c.click("定位实体")
             c.click(re.compile("采运机"), c.dialog)
@@ -93,6 +98,18 @@ def tour(c):
             c.click("固定设施", c.dialog)
             both(c, "structures")
         if button == "策略":
+            preview = c.dialog.locator(".rule-preview")
+            preview.locator("summary").click()
+            c.switch("显示原始 JSON", True)
+            original = preview.locator("pre").text_content()
+            c.switch("显示原始 JSON", False)
+            toggle(c)
+            expect(preview).to_contain_text("Rule preview")
+            assert not re.search(r"[一-鿿]", preview.locator("pre").text_content())
+            c.switch("Show original JSON", True)
+            expect(preview.locator("pre")).to_have_text(original)
+            c.switch("Show original JSON", False)
+            toggle(c)
             for pane in ["个人接口", "异地导入", "模拟生成"]:
                 c.click(pane, c.dialog)
                 both(c, pane)

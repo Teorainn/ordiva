@@ -16,7 +16,7 @@ import {
   BookOpen,
 } from './icons'
 import { api, saveFile } from './net'
-import { usePlay, Pair, Tip, NumberField, Field, Switch, labelScope } from './context'
+import { RulePreview, usePlay, Pair, Tip, NumberField, Field, Switch, labelScope } from './context'
 import { owned, credits, xy, unitsLabel, explain, stock } from './types'
 import type { Check, Clause, Variable, Card, Result, Recipe, Stock } from './types'
 import { Export } from './Dialogs'
@@ -244,10 +244,7 @@ function Rules() {
         <Pair label="实际行动费 / 装载费">
           {g.Config.Fee} credit / {g.Config.LoadFee} Chip
         </Pair>
-        <details>
-          <summary>查看结构化 DSL</summary>
-          <pre>{JSON.stringify(draft, null, 2)}</pre>
-        </details>
+        <RulePreview key={base.ID} card={draft} draft />
       </div>
       <Field label="目标实体">
         <select value={id || ''} onChange={(e) => assign(e.target.value)}>

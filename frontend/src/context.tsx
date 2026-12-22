@@ -1,6 +1,7 @@
-import { createContext, useContext, useRef } from 'react'
+import { createContext, useContext, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Entity, Game, Pos, Snapshot, Run, Result } from './types'
+import { cardTitle, cardTextIsCustom, t } from './i18n/display'
+import type { Card, Entity, Game, Pos, Snapshot, Run, Result } from './types'
 import { language, local, setLanguage } from './language'
 import { Globe2 } from './icons'
 import { xy } from './types'
@@ -213,6 +214,29 @@ export function Switch({
     </button>
   )
 }
+// Only localize descriptive metadata in the preview. Keys, executable DSL,
+// bindings and player-authored text remain unchanged. Raw mode exposes the
+// exact card object for reproducing a decision, independent of UI language.
+export function RulePreview({ card, draft = false }: { card: Card; draft?: boolean }) {
+  const { g } = usePlay()
+  const [raw, showRaw] = useState(false)
+  const info = raw
+    ? card
+    : {
+        ...card,
+        Name: draft ? card.Name : cardTitle(card),
+        Desc: draft || !cardTextIsCustom(card) ? t(card.Desc) : card.Desc,
+        Source: t(card.Source),
+      }
+  return (
+    <details className="rule-preview">
+      <summary>{draft ? '查看结构化 DSL' : '规则预览 · ' + g.DSLVersion}</summary>
+      <Switch label="显示原始 JSON" value={raw} set={showRaw} />
+      <pre>{JSON.stringify(info, null, 2)}</pre>
+    </details>
+  )
+}
+
 export function NumberField({
   label,
   value,

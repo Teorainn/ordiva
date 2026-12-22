@@ -293,6 +293,29 @@ def guest_api(browser, h, service):
     print("An independent non-Host seat generated and loaded a T3 card, private balances passed")
 
 
+def without_secure_storage(browser, link, service):
+    # Simulate a browser that cannot protect a key locally. Card drafting
+    # and import must remain available without exposing the credential fields.
+    c = Client(browser, link).startup()
+    c.page.add_init_script("Object.defineProperty(window.crypto, 'subtle', {value: undefined})")
+    try:
+        c.page.reload()
+        c.startup()
+        enter(c)
+        expect(c.dialog).to_contain_text("请勿在明文局域网页面输入密钥")
+        expect(c.field("API 密钥")).to_have_count(0)
+        c.click("切换到英语", c.dialog)
+        expect(c.dialog).to_contain_text("Never enter a key over plain HTTP on a LAN")
+        c.click("External import")
+        c.field("Decision card JSON").fill(json.dumps(CARD))
+        receipt = c.action("Validate and import")
+        assert receipt["Card"] and not receipt.get("Token") and not receipt.get("Chip")
+        assert not service.calls and not c.external
+        print("No credential entry without Web Crypto, external prompt and import available")
+    finally:
+        c.finish()
+
+
 def restart(browser, directory, service):
     with host(directory) as (app, launcher):
         previous = launcher.read_text()
@@ -329,6 +352,8 @@ def restart(browser, directory, service):
 
 
 if __name__ == "__main__":
+    with suite() as (browser, directory), host(directory) as (app, launcher), provider() as stub:
+        without_secure_storage(browser, launcher.read_text(), stub)
     with suite() as (browser, directory), provider() as stub:
         restart(browser, directory, stub)
         assert not stub.calls

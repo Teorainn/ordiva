@@ -18,7 +18,7 @@ import {
   Waypoints,
   Wrench,
 } from './icons'
-import { Field, NumberField, Pair, Switch, Tip, usePlay } from './context'
+import { RulePreview, Field, NumberField, Pair, Switch, Tip, usePlay } from './context'
 import type { Card, Entity, Game, Pos, Result } from './types'
 import {
   xy,
@@ -399,12 +399,7 @@ function CardInfo({ c }: { c: Card }) {
       <Pair label="引用">{c.Uses?.map((k) => g.Cards[k]?.Name).join('、') || '无'}</Pair>
       <Pair label="装载费 / 运行费">{g.Config.LoadFee} / 0 Chip</Pair>
       <Tip>实际行动逐次另付 {g.Config.Fee} credit。装载新版本将替换同类旧版。</Tip>
-      {g.View.Debug && (
-        <details>
-          <summary>原始规则 · {g.DSLVersion}</summary>
-          <pre>{JSON.stringify(c, null, 2)}</pre>
-        </details>
-      )}
+      {g.View.Debug && <RulePreview key={c.ID} card={c} />}
     </div>
   )
 }
