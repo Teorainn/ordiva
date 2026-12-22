@@ -29,19 +29,22 @@ def check_room_grid(c):
     c.startup()
     c.page.wait_for_function("() => window.tiles.length >= 225")
     tiles = c.page.evaluate("window.tiles")
-    assert len(tiles) == len(set(map(tuple,tiles))) == 225
+    assert len(tiles) == len(set(map(tuple, tiles))) == 225
     top, bottom = min(tiles, key=lambda p: p[1]), max(tiles, key=lambda p: p[1])
     left, right = min(tiles), max(tiles)
-    cx, cy = (top[0]+bottom[0])/2, (top[1]+bottom[1])/2
-    sx, sy = (right[0]-left[0])/28, (bottom[1]-top[1])/28
-    lattice = {(round(((x-cx)/sx+(y-cy)/sy)/2), round(((y-cy)/sy-(x-cx)/sx)/2)) for x,y in tiles}
-    assert lattice == {(x,y) for x in range(-7,8) for y in range(-7,8)}
+    cx, cy = (top[0] + bottom[0]) / 2, (top[1] + bottom[1]) / 2
+    sx, sy = (right[0] - left[0]) / 28, (bottom[1] - top[1]) / 28
+    lattice = set()
+    for x, y in tiles:
+        dx, dy = (x - cx) / sx, (y - cy) / sy
+        lattice.add((round((dx + dy) / 2), round((dy - dx) / 2)))
+    assert lattice == {(x, y) for x in range(-7, 8) for y in range(-7, 8)}
     canvas = c.page.locator(".map canvas")
     coords = c.page.locator(".tile-coordinates .coords")
     c.click("隐藏名称")
-    for x,y in [(-7,-7), (7,7), (-7,7), (7,-7), (0,0)]:
-        canvas.click(position={"x": cx+(x-y)*sx,"y":cy+(x+y)*sy})
-        expect(coords).to_have_text([f"({x}, {y})"]*2)
+    for x, y in [(-7, -7), (7, 7), (-7, 7), (7, -7), (0, 0)]:
+        canvas.click(position={"x": cx + (x - y) * sx, "y": cy + (x + y) * sy})
+        expect(coords).to_have_text([f"({x}, {y})"] * 2)
     expect(c.page.locator(".inspector")).to_contain_text("房间中心")
     c.click("切换到英语")
     expect(c.page.locator(".tile-coordinates")).to_contain_text("Local (0, 0)")
@@ -164,13 +167,41 @@ def inspect(c):
     print("Co-located T1/T2/T3, empty floor, rock, overlay, second room and clock reference passed")
 
 
+def cross_room(c):
+    c.create("隔离试验", seats=3, scenario="duel")
+    coords = c.page.locator(".tile-coordinates .coords")
+    expect(coords).to_have_text(["(7, 0)", "(-8, 0)"])
+    start = c.report("cross-start")["Game"]
+    actor = next(u for u in start["Units"].values() if u["Level"] == "T2" and u["Owner"] == "p1")
+    for tick, x, local in [(1, -7, -7), (2, -8, 7)]:
+        c.click("调整指令")
+        c.click("行进", c.dialog)
+        target = c.field("选择行动坐标")
+        target.select_option(f"{x},0")
+        expect(target.locator("option:checked")).to_have_text(f"局部 ({local}, 0) · 世界 ({x}, 0)")
+        c.action("下令 · 行进")
+        c.close_dialog()
+        c.step_to(tick)
+        expect(coords).to_have_text([f"({local}, 0)", f"({x}, 0)"])
+        game = c.report(f"cross-step-{tick}")["Game"]
+        unit = game["Units"][actor["ID"]]
+        assert unit["At"] == {"X": x, "Y": 0} and unit["Home"] == actor["Home"]
+        assert unit["Bag"]["credit"] == actor["Bag"]["credit"] - tick
+        moves = [e for e in game["Events"] if e["Action"] == "移动" and e["Actor"] == actor["ID"]]
+        assert len(moves) == tick and moves[-1]["At"] == unit["At"] and moves[-1]["Fee"] == 1
+    c.page.reload()
+    c.startup()
+    expect(coords).to_have_text(["(7, 0)", "(-8, 0)"])
+    print("Traversed a negative world coordinate room edge in both directions, paid exactly two steps and reloaded")
+
+
 def largest_world(c):
     # Check the entire drawn footprint, not only the room count in the snapshot.
     c.create("隔离试验", seats=6, extra=True)
     c.click("世界")
     expect(c.page.locator(".district")).to_have_count(9)
     c.page.wait_for_function("() => window.tiles.length === 45*45")
-    for width, height in [(1440,900),(1024,768),(768,1024),(480,800),(390,844),(360,740)]:
+    for width, height in [(1440, 900), (1024, 768), (768, 1024), (480, 800), (390, 844), (360, 740)]:
         c.page.set_viewport_size({"width": width, "height": height})
         for language in ["zh-CN","en"]:
             if language == "en":
@@ -203,6 +234,7 @@ if __name__ == "__main__":
         check_room_grid(client)
         reset_tutorial(client)
         inspect(client)
+        cross_room(client)
         largest_world(client)
         client.end(app)
         client.finish()
