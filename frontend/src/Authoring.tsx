@@ -1,6 +1,6 @@
-import { t, cardTitle } from './i18n/display'
+import { cardTitle } from './i18n/display'
 import { useEffect, useRef, useState } from 'react'
-import { Field, Tip, usePlay } from './context'
+import { ConfirmButton, FilePicker, Field, Tip, usePlay } from './context'
 import { Clipboard } from './Dialogs'
 import { saveFile } from './net'
 import { cardPrompt } from './cardPrompt'
@@ -80,13 +80,12 @@ export function Authoring({ actor, mode, onResult }: Props) {
       lock()
       setConfig(value)
     } catch (err) {
-      tell(err instanceof Error ? err.message : '无法保存个人接口')
+      tell(err instanceof Error && err.constructor === Error ? err.message : '无法保存个人接口')
     } finally {
       pause(false)
     }
   }
   const forget = () => {
-    if (!confirm(t('删除这台设备上本席位的加密配置？'))) return
     try {
       localStorage.removeItem(slot)
       setStored('')
@@ -125,7 +124,7 @@ export function Authoring({ actor, mode, onResult }: Props) {
       })
       if (!controller.signal.aborted) onResult(result)
     } catch (err) {
-      tell(err instanceof Error ? err.message : '卡片生成失败')
+      tell(err instanceof Error && err.constructor === Error ? err.message : '卡片生成失败')
     } finally {
       current.current = null
       pause(false)
@@ -186,9 +185,7 @@ export function Authoring({ actor, mode, onResult }: Props) {
               onChange={(e) => write(e.target.value)}
             />
           </Field>
-          <Field label="读取卡片文件">
-            <input type="file" accept=".json,.txt" onChange={(e) => void file(e.target.files?.[0])} />
-          </Field>
+          <FilePicker label="读取卡片文件" accept=".json,.txt" read={file} />
           <button className="primary" disabled={busy || !draft.trim()} onClick={submit}>
             校验并导入
           </button>
@@ -276,11 +273,7 @@ export function Authoring({ actor, mode, onResult }: Props) {
                 {vault ? '解锁接口' : '加密保存并解锁'}
               </button>
               {restoring && <button onClick={lock}>取消恢复</button>}
-              {!vault && (
-                <Field label="恢复加密配置">
-                  <input type="file" accept=".json" onChange={(e) => void file(e.target.files?.[0])} />
-                </Field>
-              )}
+              {!vault && <FilePicker label="恢复加密配置" accept=".json" read={file} />}
             </>
           )}
           {stored && (
@@ -291,9 +284,14 @@ export function Authoring({ actor, mode, onResult }: Props) {
               >
                 导出加密配置
               </button>
-              <button disabled={busy} className="warn" onClick={forget}>
+              <ConfirmButton
+                disabled={busy}
+                className="warn"
+                onConfirm={forget}
+                message="删除这台设备上本席位的加密配置？"
+              >
                 删除个人接口
-              </button>
+              </ConfirmButton>
             </div>
           )}
           <Tip>更换设备、浏览器或本机端口前，请导出加密配置。口令丢失后无法恢复。</Tip>

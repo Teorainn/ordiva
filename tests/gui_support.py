@@ -189,8 +189,8 @@ class Client:
 
     def end(self, app):
         self.click("设置与退出")
-        self.page.once("dialog", lambda prompt: prompt.accept())
         self.click("保存并退出主机")
+        self.click("确认", self.page.get_by_role("alertdialog"))
         expect(self.page.get_by_text("世界已保存")).to_be_visible()
         assert app.wait(timeout=10) == 0
 

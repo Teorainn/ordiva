@@ -359,7 +359,8 @@ function App() {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                void join(code)
+                if (!code.trim()) return
+                void join(code.trim())
                 setCode('')
               }}
             >
@@ -370,13 +371,17 @@ function App() {
                 value={code}
                 placeholder="输入邀请码"
                 onChange={(e) => setCode(e.target.value)}
-                required
               />
-              <button className="primary">
+              <button className="primary" disabled={!code.trim()}>
                 加入世界 <ArrowRight />
               </button>
             </form>
             {feedback && <p className="warn">{feedback.Message}</p>}
+          </>
+        ) : status === 'storage' ? (
+          <>
+            <h2>无法使用浏览器存储</h2>
+            <p>请允许此页面保存本机数据，检查可用空间后重新打开游戏。</p>
           </>
         ) : status === 'offline' ? (
           <>

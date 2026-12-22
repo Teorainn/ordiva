@@ -231,6 +231,12 @@ export const messages: Record<string, string> = {
   '格 · ? 未知': 'tiles · ? Unknown',
   退出图层: 'Close layer',
   取消: 'Cancel',
+  确认: 'Confirm',
+  保存并退出: 'Save and exit',
+  无法使用浏览器存储: 'Browser storage unavailable',
+  '请允许此页面保存本机数据，检查可用空间后重新打开游戏。':
+    'Allow local storage for this page, check available space and reopen the game.',
+  本地会话不可用: 'Local session unavailable.',
   放大地图: 'Zoom in',
   缩小地图: 'Zoom out',
   复位视角: 'Reset view',

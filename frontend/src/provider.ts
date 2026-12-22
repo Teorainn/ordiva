@@ -126,7 +126,17 @@ export function cardText(raw: string, secret?: string): string {
     .trim()
   if (enc.encode(text).length > 8192) throw new Error('卡片超出 8192 字节或编码无效')
   try {
-    const obj = JSON.parse(text)
+    // Reject accidental pastes of an API profile before sending anything to
+    // the game. Rule syntax and access remain authoritative on the Host.
+    const obj = JSON.parse(text, (field, value) => {
+      if (
+        /^(api[_-]?key|key|password|authorization|secret|access[_-]?token|credentials|endpoint|model)$/i.test(
+          field,
+        )
+      )
+        throw new Error()
+      return value
+    })
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error()
     // Preserve the original bytes so duplicate keys are still rejected by Go.
     // Refuse accidental model echoes before they reach the game's retry queue.
@@ -175,7 +185,7 @@ export async function completeCard(settings: Provider, prompt: string, signal: A
     if (typeof content !== 'string' || !content.trim()) throw new ProviderError('模型没有返回可用的卡片内容')
     return cardText(content, p.key)
   } catch (err) {
-    if (err instanceof ProviderError) throw err
+    if (err instanceof ProviderError) throw new Error(err.message)
     if (controller.signal.aborted) throw new Error('请求超时或已取消')
     throw new Error('未取得有效的模型回复，请检查网络、跨域许可和返回格式')
   } finally {

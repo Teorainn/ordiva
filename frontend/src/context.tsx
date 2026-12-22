@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { Entity, Game, Pos, Snapshot, Run, Result } from './types'
 import { language, local, setLanguage } from './language'
@@ -75,6 +75,95 @@ export function IconButton({
     <button className={'icon ' + cls} aria-label={label} title={label} onClick={onClick} disabled={disabled}>
       {children}
     </button>
+  )
+}
+// Browser confirm() uses the system locale, even after the player switches
+// language. Keep the cancel action first, and contain Escape in this dialog.
+export function ConfirmButton({
+  message,
+  onConfirm,
+  children,
+  disabled,
+  className,
+}: {
+  message?: string
+  onConfirm: () => void
+  children: ReactNode
+  disabled?: boolean
+  className?: string
+}) {
+  const prompt = useRef<HTMLDialogElement>(null)
+  const close = () => prompt.current?.close()
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        disabled={disabled}
+        onClick={() => (message ? prompt.current?.showModal() : onConfirm())}
+      >
+        {children}
+      </button>
+      {message && (
+        <dialog
+          ref={prompt}
+          className="confirm"
+          role="alertdialog"
+          aria-label={message}
+          onCancel={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <p>{message}</p>
+          <div className="row">
+            <button type="button" onClick={close}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="warn"
+              disabled={disabled}
+              onClick={() => {
+                close()
+                onConfirm()
+              }}
+            >
+              确认
+            </button>
+          </div>
+        </dialog>
+      )}
+    </>
+  )
+}
+
+export function FilePicker({
+  label,
+  accept,
+  read,
+}: {
+  label: string
+  accept: string
+  read: (f: File) => void
+}) {
+  const picker = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <button type="button" onClick={() => picker.current?.click()}>
+        {label}
+      </button>
+      <input
+        hidden
+        ref={picker}
+        type="file"
+        accept={accept}
+        aria-label={label}
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0]
+          e.currentTarget.value = ''
+          if (file) read(file)
+        }}
+      />
+    </>
   )
 }
 export function Pair({ label, children }: { label: ReactNode; children: ReactNode }) {

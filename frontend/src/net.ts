@@ -12,9 +12,20 @@ export const standalone = Boolean(window.ordivaWeb)
 export const nonce = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(14)), (n) => n.toString(16).padStart(2, '0')).join('')
 const sid = standalone ? 'ordiva.web.session' : 'ordiva.session'
-const device = localStorage.getItem('ordiva.device') || nonce()
-localStorage.setItem('ordiva.device', device)
-let token = standalone ? '' : localStorage.getItem(sid) || ''
+// Some browsers throw even when reading window.localStorage. Never send
+// a request if the retry journal or seat credentials cannot be persisted.
+let device = '',
+  token = '',
+  storageReady = false
+try {
+  device = localStorage.getItem('ordiva.device') || nonce()
+  localStorage.setItem('ordiva.device', device)
+  token = standalone ? '' : localStorage.getItem(sid) || ''
+  sessionStorage.getItem(sid)
+  storageReady = true
+} catch {
+  token = ''
+}
 let bootstrap = standalone ? null : new URLSearchParams(location.hash.slice(1)).get('host')
 if (bootstrap) history.replaceState({}, '', location.pathname)
 const pendingKey = () => (standalone ? sid + '.retry' : sid + '.retry.' + token.slice(0, 12))
@@ -130,11 +141,13 @@ export function saveFile(data: unknown, name: string) {
 }
 export function useServer() {
   const [state, setState] = useState<Snapshot>()
-  const [status, setStatus] = useState<'loading' | 'online' | 'offline' | 'join' | 'ended'>('loading')
+  const [status, setStatus] = useState<'loading' | 'online' | 'offline' | 'join' | 'ended' | 'storage'>(
+    'loading',
+  )
   const [feedback, setFeedback] = useState<Result>()
   const [working, setWorking] = useState(false)
   const [connection, setConnection] = useState(0)
-  const [pending, setPending] = useState(!!sessionStorage.getItem(pendingKey()))
+  const [pending, setPending] = useState(storageReady && !!sessionStorage.getItem(pendingKey()))
   const dirty = useRef(0),
     busy = useRef(false),
     latest = useRef<Snapshot | undefined>(undefined),
@@ -199,6 +212,10 @@ export function useServer() {
     }
   }, [disconnect])
   useEffect(() => {
+    if (!storageReady) {
+      setStatus('storage')
+      return
+    }
     if (window.ordivaWeb) {
       let closed = false
       let timer = 0

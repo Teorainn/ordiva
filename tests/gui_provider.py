@@ -147,8 +147,11 @@ def flow(c, service, directory):
     assert g["Units"]["u1"]["Trips"] == 1 and g["Units"]["h1"]["Bag"]["credit"] == 61
     assert all(s not in json.dumps(report) for s in secrets)
     enter(c)
-    c.page.once("dialog",lambda dialog:dialog.accept())
     c.click("删除个人接口")
+    c.click("取消", c.page.get_by_role("alertdialog"))
+    expect(c.button("导出加密配置")).to_be_visible()
+    c.click("删除个人接口")
+    c.click("确认", c.page.get_by_role("alertdialog"))
     c.field("恢复加密配置").set_input_files({"name":"vault.json","mimeType":"application/json","buffer":encrypted.encode()})
     c.field("本机口令").fill(PASSWORD)
     c.click("解锁接口")
@@ -161,6 +164,12 @@ def flow(c, service, directory):
     c.click("策略")
     c.click("异地导入")
     assert c.field("完整生成提示词").input_value()
+    before = len(submissions)
+    for value in ({"api_key":KEY}, {**CARD, "When":{"key":KEY}}, {"password":PASSWORD}):
+        c.field("决策卡 JSON").fill(json.dumps(value))
+        c.click("校验并导入")
+        expect(c.dialog.get_by_role("alert")).to_contain_text("不要包含凭据")
+        assert len(submissions) == before and not unsafe
     c.field("决策卡 JSON").fill(json.dumps({**CARD,"Family":"issue"}))
     assert not c.action("校验并导入",ok=False).get("Token")
     c.field("决策卡 JSON").fill(json.dumps(CARD).replace('"Amount": 30','"Amount": 20, "Amount": 30'))

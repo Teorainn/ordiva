@@ -1261,6 +1261,24 @@ pre {
   background: #0c1924;
   color: #99deca;
 }
+.confirm {
+  width: min(360px, calc(100vw - 32px));
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid #87a6b548;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 16px 60px #0007;
+}
+.confirm::backdrop {
+  background: #030e18bd;
+}
+.confirm p {
+  margin: 0 0 18px;
+}
+.confirm .row {
+  justify-content: flex-end;
+}
 .dialog[open] {
   position: fixed;
   inset: 0;

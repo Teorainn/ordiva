@@ -1,4 +1,4 @@
-import { t, worldTitle } from './i18n/display'
+import { worldTitle } from './i18n/display'
 import { language, local, setLanguage } from './language'
 import { useState } from 'react'
 import {
@@ -16,7 +16,7 @@ import {
   LogOut,
   Globe2,
 } from './icons'
-import { usePlay, Field, NumberField, Pair, Switch, Tip } from './context'
+import { ConfirmButton, usePlay, Field, NumberField, Pair, Switch, Tip } from './context'
 import { modes } from './types'
 import type { Spec } from './types'
 import { Clipboard, Export } from './Dialogs'
@@ -329,6 +329,7 @@ function NetworkPanel() {
   const [adapters, setAdapters] = useState<string[]>()
   const [adapter, setAdapter] = useState('')
   const [adapterError, alertAdapter] = useState(false)
+  const [addressError, setAddressError] = useState(false)
   const refreshAdapters = async () => {
     try {
       const options = await api<string[]>('interfaces')
@@ -355,7 +356,7 @@ function NetworkPanel() {
         throw Error('private')
       window.open(u.origin, '_blank', 'noopener,noreferrer')
     } catch {
-      alert(t('请输入 Host 提供的完整局域网地址，例如 http://192.168.1.8:32100'))
+      setAddressError(true)
     }
   }
   if (creating) return <Worlds preferred="network" />
@@ -446,14 +447,12 @@ function NetworkPanel() {
                 </>
               )}
               {snap.Host && id !== 'p1' && (
-                <button
-                  onClick={() => {
-                    if (!lobby.Occupied[id] || confirm(t('旧连接将失效，确认重发邀请码？')))
-                      void run({ Op: 'renewLAN', Target: id })
-                  }}
+                <ConfirmButton
+                  message={lobby.Occupied[id] ? '旧连接将失效，确认重发邀请码？' : undefined}
+                  onConfirm={() => void run({ Op: 'renewLAN', Target: id })}
                 >
                   重发
-                </button>
+                </ConfirmButton>
               )}
             </div>
           ))}
@@ -539,11 +538,19 @@ function NetworkPanel() {
             className="flex"
             placeholder="Host 提供的局域网地址"
             value={address}
-            onChange={(e) => setAddress(e.target.value)}
+            onChange={(e) => {
+              setAddress(e.target.value)
+              setAddressError(false)
+            }}
           />
           <button onClick={join}>前往加入</button>
         </div>
       </Field>
+      {addressError && (
+        <p role="alert" className="warn">
+          请输入 Host 提供的完整局域网地址，例如 http://192.168.1.8:32100
+        </p>
+      )}
     </div>
   )
 }
@@ -588,20 +595,14 @@ export default function Management() {
               ? '存档只保存在这个浏览器里。请勿清除网站数据。'
               : '完全退出会关闭本机服务和联机。再次双击启动器时，运行中的世界按离线时长补算。'}
           </Tip>
-          <button
+          <ConfirmButton
             className="warn"
-            onClick={() => {
-              if (
-                confirm(
-                  t(standalone ? '保存并退出当前页面的游戏？' : '保存并关闭本机 Host？所有联机会话将结束。'),
-                )
-              )
-                leave(true)
-            }}
+            message={standalone ? '保存并退出当前页面的游戏？' : '保存并关闭本机 Host？所有联机会话将结束。'}
+            onConfirm={() => leave(true)}
           >
             <Power />
-            保存并退出 Host
-          </button>
+            {standalone ? '保存并退出' : '保存并退出 Host'}
+          </ConfirmButton>
         </>
       ) : (
         <button onClick={() => leave()}>

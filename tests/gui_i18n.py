@@ -30,7 +30,7 @@ def scan(page, locale, panel):
         if locale == "en":
             assert not re.search(r"[\u3400-\u9fff。，；、（）]", text), (panel, text[:150])
         elif not text.startswith(("为 Ordiva", "https://")):
-            words = re.findall(r"[a-zA-Z]{2,}", text)
+            words = re.findall(r"[a-zA-Z]{2,}", re.sub(r"https?://[0-9.:]+", "", text))
             unexpected = [w for w in words if w not in IDENTIFIERS and not re.fullmatch("[a-f]+", w)]
             assert not unexpected, (panel, unexpected[:3])
 
@@ -73,6 +73,12 @@ def tour(c):
         c.click(button, page.locator(".dock") if button in ("生产", "策略", "制造", "防御") else None)
         expect(c.dialog).to_be_visible()
         both(c, button)
+        if button == "局域网联机":
+            c.click("前往加入")
+            expect(c.dialog.get_by_role("alert")).to_contain_text("完整局域网地址")
+            both(c, "address error")
+            c.page.locator("input[type=url]").fill("http://127.0.0.1:32100")
+            expect(c.dialog.get_by_role("alert")).to_have_count(0)
         if button == "设置与退出":
             c.click("全局变量", c.dialog)
             both(c, "globals")
@@ -123,6 +129,18 @@ def playing_in_english(c):
     c.click("设置与退出")
     c.field("界面语言").select_option("en")
     expect(c.dialog).to_have_accessible_name("Settings & exit")
+    confirm = c.page.get_by_role("alertdialog")
+    for action in ("Cancel", "Escape"):
+        c.click("Save and stop host")
+        expect(confirm).to_have_accessible_name(re.compile("Save and stop this host"))
+        expect(c.button("Confirm", confirm)).to_be_visible()
+        expect(c.button("Cancel", confirm)).to_be_focused()
+        if action == "Escape":
+            c.page.keyboard.press("Escape")
+        else:
+            c.click("Cancel", confirm)
+        expect(confirm).to_have_count(0)
+        expect(c.dialog).to_be_visible()
     c.click("Close")
     c.page.reload()
     c.startup()
@@ -175,6 +193,18 @@ def playing_in_english(c):
     print("English play, retained drafts, prompts, receipts, search and wire values passed")
 
 
+def unavailable_storage(browser, link):
+    page = browser.new_page(locale="en-US")
+    try:
+        page.add_init_script("""Object.defineProperty(window, 'localStorage', {get() {throw new DOMException('denied')}})""")
+        page.goto(link.split("#")[0])
+        expect(page.get_by_text("Browser storage unavailable")).to_be_visible()
+        page.locator(".language").click()
+        expect(page.get_by_text("无法使用浏览器存储")).to_be_visible()
+    finally:
+        page.context.close()
+
+
 def english_join(browser, url):
     c = Client(browser, url.split("#")[0], locale="en-US")
     try:
@@ -193,6 +223,7 @@ def english_join(browser, url):
 
 if __name__ == "__main__":
     with suite() as (browser, directory), host(directory) as (app, launcher):
+        unavailable_storage(browser, launcher.read_text())
         english_join(browser, launcher.read_text())
         client = Client(browser, launcher.read_text()).startup()
         try:

@@ -74,12 +74,19 @@
         window.ordivaDB = (op, arg, done) => transact(db, op, JSON.parse(arg)).then(done, () => done(null))
         window.ordivaReady = (key, error) => (error ? fail(new Error(error)) : ready({ key }))
         const go = new Go()
-        const response = await fetch('./ordiva.wasm')
-        if (!response.ok) throw new Error('无法读取 ordiva.wasm')
-        const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject)
+        let instance
+        try {
+          const response = await fetch('./ordiva.wasm')
+          if (!response.ok) throw new Error()
+          const result = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject)
+          instance = result.instance
+        } catch {
+          db.close()
+          throw new Error('无法读取 ordiva.wasm')
+        }
         await go.run(instance)
         db.close()
       })
       .catch(fail)
-  }).catch((error) => ({ error: error.message || '无法载入本地游戏' }))
+  }).catch((error) => ({ error: /^[\u3400-\u9fff]/.test(error?.message) ? error.message : '无法载入本地游戏' }))
 })()
