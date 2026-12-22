@@ -2,7 +2,9 @@
 
 按日期记录玩家可见的变化、影响存档或联机的修复及验收进展。[当前用法](README.md) · [待办事项](TODO.md)
 
-## 未发布
+## [v0.1.0](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0) · 2026-12-22
+
+**升级提醒**　请先退出主机并备份整个 `Ordiva-data`。本版单独保存 `orbit-3` 世界，旧存档请用原版本打开。
 
 ### 2026-12-22
 
@@ -31,13 +33,13 @@
 #### 构建与发布
 
 - 新增可复用的 GitHub Actions 构建与发布工作流。分支推送、PR 和手动运行按项目矩阵构建，保存 14 天。Windows 改为验证当前提交的包。保留 macOS 上的 iOS 链接检查。
-- 正式版本标签在全部目标通过后仅发布 Windows 与 Linux 包，附 SHA-256。构建只读，发布单独授权。已用本地模拟服务检查上传、下载及发布失败分支，尚未在 GitHub 执行新流程。
-- 新增 `make macos`，为 Apple 芯片生成独立的 ARM64 测试包。已在 Linux 上交叉编译、核对 Mach-O 架构和压缩包校验值。原生启动仍待验证。`make desktop` 继续只生成 Windows 和 Linux 包。
+- 正式版本标签在全部目标通过后仅发布 Windows 与 Linux 包，附 SHA-256。构建只读，发布单独授权。已用本地模拟服务检查上传、下载及发布失败分支。实际运行结果见 [Ordiva CI](https://github.com/Teorainn/ordiva/actions/workflows/ci.yml)。
+- 新增 `make macos`，为 Apple 芯片生成独立的 ARM64 测试包。已在 Linux 上交叉编译、核对 Mach-O 架构和压缩包校验值。Mac 图形桌面仍待验证。`make desktop` 继续只生成 Windows 和 Linux 包。
 
 #### 验证
 
 - 通过 47 个 Go 顶层测试及竞态检测、9 组浏览器回归和静态网页版测试。覆盖 500 局采运、九课实际达成与跳过、模拟接口修订、来宾权限及 360 到 1440 像素的布局。
-- 已校验并解压两个桌面包。Linux 原生程序和 Wine 下的 Windows 程序均通过重启、重复请求及 Chromium 教程与模拟制卡复测。真实模型、独立设备联机、原生 Windows 和本次 iOS 构建仍待验证。见[验收报告](docs/ACCEPTANCE.md)。
+- 已校验并解压两个桌面包。Linux 原生程序和 Wine 下的 Windows 程序均通过重启、重复请求及 Chromium 教程与模拟制卡复测。真实模型、独立设备联机、Windows 图形桌面和 iOS 真机仍待验证。见[验收报告](docs/ACCEPTANCE.md)。
 
 ### 2026-12-21
 
