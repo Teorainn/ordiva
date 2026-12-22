@@ -38,7 +38,7 @@ go test -race -count=1 ./...
 
 - 本地测试 Web 时，在根目录运行 `python3 -m http.server 3000 --bind 127.0.0.1 --directory out/web`，打开 `http://127.0.0.1:3000/`。远程静态托管需要 HTTPS。直接打开 HTML 文件无法加载 WebAssembly。请为游戏使用独立来源。
 - Web 版通过 Web Locks 限制同一来源的并发写入。IndexedDB 按来源保存世界、复现点和回执。换端口、切换浏览器或清除站点数据都会影响可用存档。运行中的世界会在重新进入时补算，单机和推演可用，无法开设局域网。要复验请在构建后运行 `python3 tests/web.py`。
-- iOS 脚本将 Go Host 编译成静态库，用 UIKit 和 WKWebView 打开本机回环地址，存档写入应用沙盒。脚本不读取签名身份，不创建 IPA 或上传至商店。真机安装需自行配置有效的 Bundle ID、开发者签名和描述文件。[macOS 运行器](https://github.com/Teorainn/ordiva/actions/runs/50807491519/job/156796851785)已使用 Xcode 完成链接，验证了 Info.plist、arm64 和 iPhoneOS 平台。iOS 请使用提交 `7a7905d` 或更新的构建脚本，旧版在链接后的架构检查会误报。未做签名和真机验证。
+- iOS 脚本将 Go Host 编译成静态库，用 UIKit 和 WKWebView 打开本机回环地址，存档写入应用沙盒。脚本不读取签名身份，不创建 IPA 或上传至商店。真机安装需自行配置有效的 Bundle ID、开发者签名和描述文件。[macOS 运行器](https://github.com/Teorainn/ordiva/actions/runs/50807491519/job/156796851785)曾为早期版本使用 Xcode 完成链接，验证了 Info.plist、arm64 和 iPhoneOS 平台。iOS 请使用提交 `7a7905d` 或更新的构建脚本，旧版在链接后的架构检查会误报。本次新增的语言资源和固定来源尚未在 Xcode 中重新链接，未做签名和真机验证。
 
 ## 验证与分发
 

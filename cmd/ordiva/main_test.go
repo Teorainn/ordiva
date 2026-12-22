@@ -3,12 +3,16 @@
 package main
 
 import (
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
+
+	"ordiva/internal/host"
 )
 
 func TestExclusiveProfile(t *testing.T) {
@@ -52,7 +56,7 @@ func TestBrowserOrigin(t *testing.T) {
 	dir := t.TempDir()
 	preferred := filepath.Join(dir, "browser.port")
 	listen := func() *net.TCPAddr {
-		ln, err := profileListener(dir, 0)
+		ln, err := host.BrowserListener(dir, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +67,7 @@ func TestBrowserOrigin(t *testing.T) {
 		}
 		return addr
 	}
-	first, err := profileListener(dir, 0)
+	first, err := host.BrowserListener(dir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +76,7 @@ func TestBrowserOrigin(t *testing.T) {
 	if listen().String() == original {
 		t.Fatal("busy preference should fall back")
 	}
-	if ln, err := profileListener(dir, first.Addr().(*net.TCPAddr).Port); err == nil {
+	if ln, err := host.BrowserListener(dir, first.Addr().(*net.TCPAddr).Port); err == nil {
 		ln.Close()
 		t.Fatal("explicit busy port should fail")
 	}
@@ -90,6 +94,18 @@ func TestBrowserOrigin(t *testing.T) {
 		raw, err := os.ReadFile(preferred)
 		if err != nil || string(raw) != strconv.Itoa(got.Port) {
 			t.Fatal("invalid preference was not replaced")
+		}
+	}
+}
+
+func TestLaunchMessage(t *testing.T) {
+	for _, err := range []error{errNoClient, errBusy, errors.Join(errOpen, errors.New("private OS detail")), &net.OpError{Op: "listen"}, errors.New("private OS detail")} {
+		for _, zh := range []bool{true, false} {
+			msg := launchMessage(err, zh)
+			hasHan := strings.IndexFunc(msg, func(r rune) bool { return unicode.Is(unicode.Han, r) }) >= 0
+			if msg == "" || hasHan != zh || strings.Contains(msg, "private OS detail") {
+				t.Fatal(msg)
+			}
 		}
 	}
 }

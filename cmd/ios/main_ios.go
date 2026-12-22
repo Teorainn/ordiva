@@ -6,7 +6,6 @@ import "C"
 
 import (
 	"context"
-	"net"
 	"time"
 
 	"ordiva/internal/host"
@@ -18,11 +17,12 @@ func OrdivaStart(dir *C.char) *C.char {
 	if !ui.Ready() {
 		return nil
 	}
-	s, err := host.Start(C.GoString(dir), nil)
+	directory := C.GoString(dir)
+	s, err := host.Start(directory, nil)
 	if err != nil {
 		return nil
 	}
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	ln, err := host.BrowserListener(directory, 0)
 	if err != nil {
 		s.Close()
 		return nil

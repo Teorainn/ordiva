@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -16,7 +15,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -28,10 +26,47 @@ import (
 // the desktop URL handler, even if a profile was copied from another machine.
 var launchURL = regexp.MustCompile(`^http://127[.]0[.]0[.]1:[0-9]{1,5}/#host=[a-f0-9]{48}$`)
 
+var (
+	errNoClient = errors.New("build the browser client before starting Ordiva")
+	errBusy     = errors.New("this save directory is already in use")
+	errOpen     = errors.New("could not open the default browser")
+)
+
+// The launcher may fail before a browser (and its preferred language)
+// exists. Show localized instructions, and keep raw OS errors in the log.
+func launchMessage(err error, zh bool) string {
+	local := func(cn, en string) string {
+		if zh {
+			return cn
+		}
+		return en
+	}
+	var op *net.OpError
+	switch {
+	case errors.Is(err, errNoClient):
+		return local("请先构建浏览器客户端。", "Build the browser client before starting Ordiva.")
+	case errors.Is(err, errBusy):
+		return local("已有主机正在使用这个存档目录。", "A host is already using this save directory.")
+	case errors.Is(err, errOpen):
+		return local("无法打开默认浏览器。请检查系统浏览器设置。", "Cannot open the default browser. Check your browser settings.")
+	case errors.As(err, &op):
+		return local("无法启动本机服务。请检查本机端口是否可用。", "Cannot start the local service. Check that the local port is available.")
+	default:
+		return local("无法启动群岛。请检查存档目录的读写权限和可用空间。", "Cannot start Ordiva. Check save directory permissions and available space.")
+	}
+}
+
+func openBrowser(link string) error {
+	if err := launch(link); err != nil {
+		return errors.Join(errOpen, err)
+	}
+	return nil
+}
+
 func main() {
 	if err := run(); err != nil {
 		log.Print(err)
-		showError(err)
+		showError(launchMessage(err, chineseUI()))
 		os.Exit(1)
 	}
 }
@@ -45,7 +80,7 @@ func run() error {
 	noBrowser := flag.Bool("headless", false, "skip desktop open")
 	flag.Parse()
 	if !ui.Ready() {
-		return errors.New("请先构建浏览器客户端")
+		return errNoClient
 	}
 	if err = os.MkdirAll(*data, 0700); err != nil {
 		return err
@@ -58,20 +93,20 @@ func run() error {
 	address := filepath.Join(*data, "launcher")
 	if err = lockProfile(lock); err != nil {
 		if !lockBusy(err) {
-			return fmt.Errorf("无法锁定存档目录 · %w", err)
+			return err
 		}
 		b, err := os.ReadFile(address)
 		if err == nil && !*noBrowser && launchURL.Match(b) {
-			return launch(string(b))
+			return openBrowser(string(b))
 		}
-		return errors.New("该存档目录有 Host 正在运行")
+		return errBusy
 	}
 	s, err := host.Start(*data, nil)
 	if err != nil {
 		return err
 	}
 	defer s.Close()
-	ln, err := profileListener(*data, *port)
+	ln, err := host.BrowserListener(*data, *port)
 	if err != nil {
 		return err
 	}
@@ -89,7 +124,7 @@ func run() error {
 	}
 	defer os.Remove(address)
 	if !*noBrowser {
-		if err := launch(link); err != nil {
+		if err := openBrowser(link); err != nil {
 			return err
 		}
 	}
@@ -104,32 +139,4 @@ func run() error {
 		}
 		return err
 	}
-}
-
-// Browser-local encrypted profiles and preferences are scoped to the origin.
-// Remember only the automatically selected port. Never reuse the launch secret
-// or an address from disk. If the port is busy, leave the preference intact.
-func profileListener(directory string, port int) (net.Listener, error) {
-	listen := func(p int) (net.Listener, error) {
-		return net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", p))
-	}
-	if port != 0 {
-		return listen(port)
-	}
-	path := filepath.Join(directory, "browser.port")
-	if raw, err := os.ReadFile(path); err == nil {
-		if saved, err := strconv.ParseUint(string(raw), 10, 16); err == nil && saved >= 1024 {
-			if ln, err := listen(int(saved)); err == nil {
-				return ln, nil
-			}
-			return listen(0)
-		}
-	}
-	ln, err := listen(0)
-	if err != nil {
-		return nil, err
-	}
-	// Preferences are optional. A read-only preference file must not prevent play.
-	_ = os.WriteFile(path, []byte(strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)), 0600)
-	return ln, nil
 }

@@ -4,6 +4,8 @@
 <dict>
     <key>CFBundleExecutable</key><string>Ordiva</string>
     <key>CFBundleIdentifier</key><string>io.github.teorainn.ordiva</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
     <key>CFBundleName</key><string>Ordiva</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
@@ -16,6 +18,6 @@
     <key>NSAppTransportSecurity</key>
     <dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>在你主动开启联机时，允许同一局域网的玩家加入群岛。</string>
+    <string>Allow nearby players to join Ordiva when you enable local multiplayer.</string>
 </dict>
 </plist>

@@ -2,7 +2,7 @@
 #import <WebKit/WebKit.h>
 #import "Host.h"
 
-@interface OrdivaApp : UIResponder <UIApplicationDelegate, WKUIDelegate, WKNavigationDelegate>
+@interface OrdivaApp : UIResponder <UIApplicationDelegate, WKNavigationDelegate>
 @property(strong, nonatomic) UIWindow *window;
 @property(strong, nonatomic) NSURL *entry;
 @end
@@ -19,7 +19,6 @@
     WKWebView *view = [[WKWebView alloc] initWithFrame:CGRectZero];
     view.translatesAutoresizingMaskIntoConstraints = NO;
     view.navigationDelegate = self;
-    view.UIDelegate = self;
     [root.view addSubview:view];
     UILayoutGuide *area = root.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
@@ -37,7 +36,11 @@
         free(link);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!url) {
-                [view loadHTMLString:@"<body style='font:40px system-ui'>无法打开本机存档，请检查可用空间。</body>" baseURL:nil];
+                BOOL zh = [NSBundle.mainBundle.preferredLocalizations.firstObject hasPrefix:@"zh"];
+                NSString *message = zh ? @"无法打开本机存档，请检查可用空间。"
+                                       : @"Cannot open local saves. Check available storage.";
+                NSString *page = [NSString stringWithFormat:@"<body style='font:40px system-ui'>%@</body>", message];
+                [view loadHTMLString:page baseURL:nil];
                 return;
             }
             self.entry = url;
@@ -51,16 +54,6 @@
     if (self.entry) [webView loadRequest:[NSURLRequest requestWithURL:self.entry]];
 }
 
-- (void)webView:(WKWebView *)view runJavaScriptConfirmPanelWithMessage:(NSString *)message
-  initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL))reply {
-    UIAlertController *prompt = [UIAlertController alertControllerWithTitle:@"Ordiva" message:message
-                                                             preferredStyle:UIAlertControllerStyleAlert];
-    [prompt addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel
-                                             handler:^(UIAlertAction *action){ reply(NO); }]];
-    [prompt addAction:[UIAlertAction actionWithTitle:@"确认" style:UIAlertActionStyleDefault
-                                             handler:^(UIAlertAction *action){ reply(YES); }]];
-    [self.window.rootViewController presentViewController:prompt animated:YES completion:nil];
-}
 @end
 
 int main(int argc, char **argv) {

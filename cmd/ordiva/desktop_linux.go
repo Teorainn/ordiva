@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 )
 
@@ -22,8 +23,17 @@ func launch(link string) error {
 	return nil
 }
 
-func showError(err error) {
+func chineseUI() bool {
+	for _, key := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		if v := os.Getenv(key); v != "" {
+			return strings.HasPrefix(strings.ToLower(v), "zh")
+		}
+	}
+	return false
+}
+
+func showError(message string) {
 	if os.Getenv("DISPLAY") != "" {
-		_ = exec.Command("xmessage", "-center", "Ordiva · "+err.Error()).Run()
+		_ = exec.Command("xmessage", "-center", "Ordiva · "+message).Run()
 	}
 }

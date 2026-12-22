@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"strings"
 
 	"golang.org/x/sys/windows"
 )
@@ -21,8 +22,13 @@ func launch(link string) error {
 	return windows.ShellExecute(0, nil, url, nil, nil, windows.SW_SHOWNORMAL)
 }
 
-func showError(err error) {
-	message, _ := windows.UTF16PtrFromString(err.Error())
+func chineseUI() bool {
+	names, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME)
+	return err == nil && len(names) > 0 && strings.HasPrefix(strings.ToLower(names[0]), "zh")
+}
+
+func showError(text string) {
+	message, _ := windows.UTF16PtrFromString(text)
 	title, _ := windows.UTF16PtrFromString("Ordiva")
 	_, _ = windows.MessageBox(0, message, title, windows.MB_ICONERROR)
 }
