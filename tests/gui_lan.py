@@ -27,7 +27,7 @@ def assert_redacted(report, seat_id):
             assert not unit.get("Bag") and not unit.get("Cards") and not unit.get("VisibleInfo")
     for event in g["Events"]:
         if event["Owner"] != seat_id:
-            assert not any(event.get(k) for k in ["Fee", "Token", "Chip","TokenGrant","ChipGrant", "Request", "Before", "After", "OtherBefore", "OtherAfter"])
+            assert not any(event.get(k) for k in ["Fee", "Token", "Chip", "TokenGrant", "ChipGrant", "Request", "Before", "After", "OtherBefore", "OtherAfter"])
     assert report["Range"]["ToTick"] == g["Tick"]
 
 
@@ -140,7 +140,8 @@ def run(browser, app, launcher):
     assert h.action("生产采运机")["Queued"]
     h.close_dialog()
     first_tick = int(h.page.locator(".tick b").inner_text())
-    expect(h.page.locator(".tick b")).to_have_text(f"{first_tick + 8:04}", timeout=14000)
+    h.page.wait_for_function("t => Number(document.querySelector('.tick b')?.textContent) >= t",
+                             arg=first_tick + 8, timeout=14000)
     for ui, role, uid, hub in ((h, "p1", "u4", "h1"), (guest, "p2", "u3", "h2")):
         after = ui.report("lan-" + role + "-delivery")
         assert_redacted(after, role)

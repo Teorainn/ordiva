@@ -56,11 +56,8 @@ def mock(c):
     c.create("单房教程")
     c.debug()
     c.click(re.compile("^模型与用量"))
-    c.click("真实模型")
-    expect(c.button("授权连接并复试")).to_be_disabled()
-    expect(c.dialog).to_contain_text("真实验收未执行")
-    c.click("模拟模型")
-    c.click("模拟生成、校验与装载")
+    expect(c.dialog).to_contain_text("策略资源与本席位用量")
+    c.click("生成、导入与装载")
     c.click("模拟生成")
     for fault in ("invalid", "denied", "timeout", "deep"):
         c.field("返回场景").select_option(fault)

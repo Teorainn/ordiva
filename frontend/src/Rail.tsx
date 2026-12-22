@@ -56,8 +56,8 @@ export const lessons: { goal: string; title: string; body: string; action: strin
   {
     goal: '装载一张自建回运卡',
     title: '创建一张回运卡',
-    body: '选择采运机，用模拟模型描述回运条件，校验后装载。已装好的卡不会再次请求模型。',
-    action: '模拟生成与装载',
+    body: '选择采运机，通过个人接口、异地导入或本地模拟创建回运卡。校验后装载，运行时不会再次请求模型。',
+    action: '生成或导入并装载',
     panel: 'cards',
   },
   {

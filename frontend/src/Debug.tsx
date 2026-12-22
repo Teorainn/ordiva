@@ -525,75 +525,49 @@ function Variables() {
 }
 function Models() {
   const { g, open } = usePlay()
-  const [live, on] = useState(false)
   return (
     <div className="stack">
-      <div className="seg">
-        <button className={!live ? 'selected' : ''} onClick={() => on(false)}>
-          模拟模型
-        </button>
-        <button className={live ? 'selected' : ''} onClick={() => on(true)}>
-          真实模型
-        </button>
+      <div className="well">
+        <h3>策略资源与本席位用量</h3>
+        <Tip>
+          玩家可自行连接兼容接口，或将异地生成的决策卡导入。主机只校验卡片。外部导入不调用模型，不消耗
+          Token。模型服务商的实际账单请向服务商核对。
+        </Tip>
+        <Pair label="可用 Token">
+          {g.Me.Token} / {g.Config.TokenMax}
+        </Pair>
+        <Pair label="可用 Chip">
+          {g.Me.Chip} / {g.Config.ChipMax}
+        </Pair>
+        <Pair label="生成 / 实际装载">
+          {g.Me.Generated} / {g.Me.Loaded} 次
+        </Pair>
+        <Pair label="单次生成 / 每份装载">
+          {g.Config.GenFee} Token / {g.Config.LoadFee} Chip
+        </Pair>
+        <Pair label="累计支出">
+          {g.Me.TokenSpent} Token / {g.Me.ChipSpent} Chip
+        </Pair>
+        <Pair label="外部导入">{g.Me.Imported}</Pair>
+        <Tip>
+          每 {g.Config.GrantEvery} 步补给 {g.Config.TokenGrant} Token、{g.Config.ChipGrant}{' '}
+          Chip。执行已装卡不重复计费。模拟复用不扣 Token。
+        </Tip>
       </div>
-      {live ? (
-        <div className="well">
-          <h3>Host 连接 · 未启用</h3>
-          <p>本版仅运行模拟路径。真实接口已保留，未配置 API，未下载或调用模型。真实验收未执行。</p>
-          <fieldset disabled>
-            <Field label="兼容服务">
-              <input placeholder="HTTPS 接口地址" />
-            </Field>
-            <Field label="模型名称">
-              <input placeholder="未配置" />
-            </Field>
-            <Field label="密钥">
-              <input type="password" placeholder="当前不接收密钥" autoComplete="off" />
-            </Field>
-            <button>授权连接并复试</button>
-          </fieldset>
-        </div>
-      ) : (
-        <>
-          <div className="well">
-            <h3>确定性回运规则 · 本地模拟</h3>
-            <Pair label="可用 Token">
-              {g.Me.Token} / {g.Config.TokenMax}
-            </Pair>
-            <Pair label="可用 Chip">
-              {g.Me.Chip} / {g.Config.ChipMax}
-            </Pair>
-            <Pair label="生成 / 实际装载">
-              {g.Me.Generated} / {g.Me.Loaded} 次
-            </Pair>
-            <Pair label="单次生成 / 每份装载">
-              {g.Config.GenFee} Token / {g.Config.LoadFee} Chip
-            </Pair>
-            <Pair label="累计支出">
-              {g.Me.TokenSpent} Token / {g.Me.ChipSpent} Chip
-            </Pair>
-            <Pair label="真实费用">0</Pair>
-            <Tip>
-              每 {g.Config.GrantEvery} 步补发 {g.Config.TokenGrant} Token、{g.Config.ChipGrant} Chip
-              。同一玩家、模型、目标和能力可复用卡版本。执行已装卡的条件判断不扣 Token 和 Chip。
-            </Tip>
+      <button className="primary" onClick={() => open('cards')}>
+        <FlaskConical />
+        生成、导入与装载
+      </button>
+      {g.Events.filter((e) => ['生成', '导入', '复用', '装载', '生产', '策略资源补发'].includes(e.Action))
+        .reverse()
+        .map((e) => (
+          <div className="well" key={e.Seq}>
+            <b>
+              #{e.Seq} · {e.Action} · {e.Token} Token / {e.Chip} Chip
+            </b>
+            <p>{e.Reason}</p>
           </div>
-          <button className="primary" onClick={() => open('cards')}>
-            <FlaskConical />
-            模拟生成、校验与装载
-          </button>
-          {g.Events.filter((e) => e.Action === '生成' || e.Action === '复用' || e.Action === '装载')
-            .reverse()
-            .map((e) => (
-              <div className="well" key={e.Seq}>
-                <b>
-                  #{e.Seq} · {e.Action} · {e.Token} Token / {e.Chip} Chip
-                </b>
-                <p>{e.Reason}</p>
-              </div>
-            ))}
-        </>
-      )}
+        ))}
     </div>
   )
 }
@@ -606,7 +580,7 @@ function Center() {
   const cards = [
     ['rules', '策略与预设', '复制、编辑、校验、试跑与版本装载', Code2],
     ['variables', '变量与配方', '动态注册、估值、图层、权限', Database],
-    ['models', '模型与用量', '模拟数据与真实接口状态', FlaskConical],
+    ['models', '模型与用量', '个人接口、外部导入和资源账单', FlaskConical],
     ['checks', '图形化测试中心', '隔离复现、逐条复验和导出', ClipboardCheck],
     ['logs', '事件与账本', '动作、费用和结果追踪', BookOpen],
     ['worlds', '复现与存档', '复制试验、重开及恢复', FolderClock],

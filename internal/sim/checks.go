@@ -78,7 +78,7 @@ func Checks(id string) []Check {
 		p := probe{Check: &Check{ID: key, Title: title, Status: "未执行", Detail: "需独立的 GUI 或系统证据", Seed: 731, Trace: []string{}}}
 		switch n {
 		case 42:
-			p.Detail = "按本版要求不配置或调用真实模型"
+			p.Detail = "需要玩家授权的真实模型回执，模拟服务不计入"
 		case 48, 49, 50:
 			p.Status = "受阻"
 			p.Detail = "必须在两台独立设备的可信局域网上复验"

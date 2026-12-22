@@ -164,11 +164,11 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 		}
 		w.Recipes[r.Name] = r
 		return Yes(fmt.Sprintf("配方已登记，价值 %d → %d（百分之一 credit）", in, out))
-	case "generate":
-		if c.Mode != "mock" {
-			return No("请由 Host 单独配置并授权真实模型")
+	case "generate", "import":
+		if c.Op == "generate" && c.Mode == "mock" && c.Payload == "" {
+			return w.Generate(player, c, "mock", Mock)
 		}
-		return w.Generate(player, c, "mock", Mock)
+		return w.registerCandidate(i)
 	case "setAuto":
 		if !e.Core() || w.Equipped(e, "factory") == nil {
 			return No("先为生产点装载再生产策略")

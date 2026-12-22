@@ -23,7 +23,8 @@ type UnitView struct {
 	Entity
 	VisibleInfo bool
 	Hint        string
-	Path        []Pos `json:",omitempty"`
+	Path        []Pos            `json:",omitempty"`
+	Authoring   *CardPermissions `json:",omitempty"`
 }
 type View struct {
 	ID, Name, Mode, RuleVersion, DSLVersion string
@@ -223,6 +224,9 @@ func (w *World) View(v Viewer) View {
 			continue
 		}
 		u := UnitView{Entity: *e, VisibleInfo: own || v.Intel}
+		if own {
+			u.Authoring = w.cardPermissions(e)
+		}
 		if u.VisibleInfo {
 			u.Hint = w.Hint(e)
 			u.Bag = w.filterStock(e.Bag)

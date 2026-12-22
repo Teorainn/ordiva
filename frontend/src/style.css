@@ -1457,6 +1457,19 @@ pre {
   background: #23433f;
   color: var(--hi);
 }
+.author code, .author textarea, .author input {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.author .code-field {
+  width: 100%;
+  margin: 8px 0;
+  font: 13px/1.6 var(--mono);
+  white-space: pre-wrap;
+}
+.author input[type="file"] { font-size: 12px; }
+.card-tabs { flex-wrap: wrap; }
+.card-tabs button { flex: 1 1 95px; }
 .plan-grid {
   display: flex;
   gap: 8px;

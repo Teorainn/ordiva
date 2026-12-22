@@ -21,6 +21,7 @@ qa: build test
 	python3 tests/gui_logistics.py
 	python3 tests/gui_worlds.py
 	python3 tests/gui_lan.py
+	python3 tests/gui_provider.py
 
 package: build
 	python3 scripts/package.py

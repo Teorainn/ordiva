@@ -241,6 +241,11 @@ func (w *World) loadCost(player, scope, kind string, cards []string) (int, error
 		if kind == "wall" && c.Do != "wall" || kind == "bank" && c.Do != "storage" || kind == "tower" && !slices.Contains([]string{"sight", "strike", "scan", "shield"}, c.Do) || !isFixed(kind) && (c.Do == "wall" || c.Do == "storage") {
 			return 0, errors.New("固定属性不允许这张卡")
 		}
+		if c.Owner != "" {
+			if err := w.CheckCard(c, false); err != nil {
+				return 0, err
+			}
+		}
 		seen[c.Family] = true
 	}
 	return len(cards) * w.Config.LoadFee, nil
@@ -391,7 +396,7 @@ func (w *World) Generate(owner string, c Command, model string, call func(string
 		return w.Reject(i, "Token 不足")
 	}
 	if len([]rune(c.Goal)) < 2 || len([]rune(c.Goal)) > 240 || call == nil {
-		return w.Reject(i, "目标无效或真实模型尚未授权")
+		return w.Reject(i, "模拟目标无效或模拟服务不可用")
 	}
 	raw, err := call(c.Goal, c.Fault)
 	if err != nil {

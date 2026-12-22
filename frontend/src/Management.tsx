@@ -479,7 +479,7 @@ function NetworkPanel() {
         <>
           <Tip>
             只在可信局域网开启。使用机内私有网卡与明文
-            HTTP，适用于互通的家庭或测试网络。两台设备需要允许本机端口通讯。主机密钥和模型设置不会分享。
+            HTTP，适用于互通的家庭或测试网络。两台设备需要允许本机端口通讯。个人接口凭据由各自设备保管。
           </Tip>
           {snap.Host &&
             (g.Mode === 'network' ? (
@@ -559,7 +559,7 @@ export default function Management() {
           {g.RuleVersion} / {g.DSLVersion}
         </Pair>
         <Pair label="模拟模型">本地 · 无 API 费用</Pair>
-        <Pair label="真实模型">按本版约定关闭</Pair>
+        <Pair label="决策卡生成">个人接口或异地导入</Pair>
         <Pair label="自动保存">每次结算 · {standalone ? 'IndexedDB' : 'SQLite'}</Pair>
       </div>
       <div className="row wrap">

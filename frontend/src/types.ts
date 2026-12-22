@@ -121,6 +121,7 @@ export type Entity = {
   Trips: number
   Kills: number
   Cargo: number
+  Authoring?: { Families: string[]; Fields: string[]; MaxAmount: number }
   VisibleInfo: boolean
   Hint: string
   Path?: Pos[]
@@ -196,7 +197,6 @@ export type Snapshot = {
   Session: string
   Device: string
   Error: string
-  Model: string
   Lobby?: {
     ID: string
     Address: string
@@ -214,6 +214,7 @@ export type Cmd = {
   Item?: string
   Card?: string
   Mode?: string
+  Payload?: string
   Goal?: string
   Fault?: string
   At?: Pos

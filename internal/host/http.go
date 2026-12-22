@@ -108,7 +108,6 @@ func (s *Server) Handler(local bool) http.Handler {
 			view.Lobby.Address = ""
 		}
 		view.Worlds = nil
-		view.Model = ""
 		view.Marks = nil
 		s.mu.Unlock()
 		send(w, 200, view)
@@ -158,7 +157,6 @@ func (s *Server) Handler(local bool) http.Handler {
 			send(w, 200, sim.Yes("已保存并退出"))
 			s.Stop()
 		})
-		mux.HandleFunc("POST /api/model", s.modelAction)
 		mux.HandleFunc("GET /api/checks", s.checks)
 	}
 	mux.HandleFunc("GET /api/stream", func(w http.ResponseWriter, r *http.Request) { s.stream(w, r, local) })
@@ -166,7 +164,7 @@ func (s *Server) Handler(local bool) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
 		if !correctOrigin(r) {
 			send(w, 403, sim.No("只接受同源操作"))
 			return

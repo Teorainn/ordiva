@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Authoring } from './Authoring'
 import PricePreview from './PricePreview'
 import {
   Boxes,
@@ -408,7 +409,8 @@ function Cards() {
   const { g, unit, home, guide, run, working, open } = usePlay()
   const all = owned(g).filter((e) => ['T2', 'T3'].includes(e.Level))
   const [id, set] = useState(selectOwn(g, unit)?.ID || home?.ID || '')
-  const [generated, make] = useState(guide === 3)
+  const [pane, show] = useState<'library' | 'mock' | 'external' | 'api'>(guide === 3 ? 'external' : 'library')
+  const generated = pane === 'mock'
   const [selected, select] = useState('')
   const [goal, request] = useState('有 30 就交回生产点，来源空了时有货也先回来')
   const [result, report] = useState<Result>()
@@ -438,15 +440,41 @@ function Cards() {
         }}
         label="装载对象"
       />
-      <div className="seg">
-        <button className={!generated ? 'selected' : ''} onClick={() => make(false)}>
-          已有策略
-        </button>
-        <button className={generated ? 'selected' : ''} onClick={() => make(true)}>
-          模拟生成
-        </button>
+      <div className="seg card-tabs">
+        {(
+          [
+            ['library', '已有策略'],
+            ['api', '个人接口'],
+            ['external', '异地导入'],
+            ['mock', '模拟生成'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            className={pane === key ? 'selected' : ''}
+            onClick={() => {
+              show(key)
+              report(undefined)
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      {generated ? (
+      {pane === 'api' || pane === 'external' ? (
+        <Authoring
+          key={[g.ID, g.Me.ID, u.ID, pane].join('.')}
+          mode={pane}
+          actor={u}
+          onResult={(r) => {
+            report(r)
+            if (r.OK && r.Card) {
+              select(r.Card)
+              show('library')
+            }
+          }}
+        />
+      ) : generated ? (
         <>
           <Field label="本地模拟 · 一个回运条件">
             <textarea value={goal} maxLength={240} onChange={(e) => request(e.target.value)} />
@@ -493,7 +521,7 @@ function Cards() {
         </div>
       )}
       <Feedback value={result} />
-      {c && (!generated || c.Owner === g.Me.ID) && (
+      {c && (pane === 'library' || (generated && c.Owner === g.Me.ID)) && (
         <>
           <CardInfo c={c} />
           <div className="row wrap">
@@ -528,7 +556,7 @@ function Cards() {
         />
       )}
       <Tip>
-        优先处理明确的指派，其次是可触达的攻击。运输已进入回程时不会中途折返。当前页面无需填写模型地址。
+        优先处理明确的指派，其次是可触达的攻击。运输已进入回程时不会中途折返。实际装载消耗 Chip，卸载不返还。
       </Tip>
     </div>
   )

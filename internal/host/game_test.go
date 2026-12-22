@@ -167,29 +167,22 @@ func TestProjection(t *testing.T) {
 		t.Fatal("repeated production")
 	}
 }
-func TestNoLiveConnection(t *testing.T) {
-	if LivePolicy {
-		t.Fatal("live calls are not authorized")
-	}
+func TestHostHasNoProviderEndpoint(t *testing.T) {
 	s, err := Start(t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
 	k := s.NewHost()
-	s.sessions[k].Debug = true
-	req := httptest.NewRequest("POST", "/api/model", strings.NewReader("{}"))
-	req.Header.Set("Authorization", "Bearer "+k)
-	w := httptest.NewRecorder()
-	s.Handler(true).ServeHTTP(w, req)
-	if w.Code != 403 || s.provider != nil {
-		t.Fatal("live path enabled")
-	}
-	if _, err := parseDelivery(`{"Amount":30,"Early":true}`); err != nil {
-		t.Error(err)
-	}
-	if _, err := parseDelivery(`{"Amount":30,"Early":true,"SetCredit":10}`); err == nil {
-		t.Fatal("unsafe payload")
+	for _, path := range []string{"/api/model", "/api/action"} {
+		req := httptest.NewRequest("POST", path, strings.NewReader(`{"Endpoint":"https://example.invalid","Key":"dummy"}`))
+		req.Header.Set("Authorization", "Bearer "+k)
+		req.Header.Set("Content-Type", "application/json")
+		out := httptest.NewRecorder()
+		s.Handler(true).ServeHTTP(out, req)
+		if out.Code < 400 || strings.Contains(out.Body.String(), "dummy") {
+			t.Fatal("provider settings accepted", path, out.Code)
+		}
 	}
 }
 

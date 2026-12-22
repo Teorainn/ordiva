@@ -37,7 +37,6 @@ type Server struct {
 	subscribers map[chan string]struct{}
 	LAN         *Party
 	lastError   string
-	provider    *Model
 	now         func() int64
 }
 
@@ -204,13 +203,13 @@ type Summary struct {
 	Updated        int64
 }
 type Snapshot struct {
-	Game                          sim.View
-	Host, Running                 bool
-	Speed, Backlog                int
-	Worlds                        []Summary
-	Marks                         []Mark
-	Session, Device, Error, Model string
-	Lobby                         *Lobby `json:",omitempty"`
+	Game                   sim.View
+	Host, Running          bool
+	Speed, Backlog         int
+	Worlds                 []Summary
+	Marks                  []Mark
+	Session, Device, Error string
+	Lobby                  *Lobby `json:",omitempty"`
 }
 
 func (s *Server) snapshot(session *Session, history int) Snapshot {
@@ -220,7 +219,7 @@ func (s *Server) snapshot(session *Session, history int) Snapshot {
 	if !session.Host {
 		v = sim.Viewer{Player: session.Player}
 	}
-	out := Snapshot{Game: w.View(v), Running: a.Running, Speed: a.Speed, Backlog: a.Backlog, Host: session.Host, Session: session.SessionID, Device: session.Device, Model: "未配置"}
+	out := Snapshot{Game: w.View(v), Running: a.Running, Speed: a.Speed, Backlog: a.Backlog, Host: session.Host, Session: session.SessionID, Device: session.Device}
 	if history > 0 && len(out.Game.Events) > history {
 		out.Game.Events = out.Game.Events[len(out.Game.Events)-history:]
 	}
@@ -232,9 +231,6 @@ func (s *Server) snapshot(session *Session, history int) Snapshot {
 		sort.Slice(out.Worlds, func(i, j int) bool { return out.Worlds[i].Updated > out.Worlds[j].Updated })
 		if w.Sandbox() && !w.ClockHidden {
 			out.Marks, _ = s.store.marks(w.ID)
-		}
-		if s.provider != nil {
-			out.Model = s.provider.Name
 		}
 	}
 	if s.LAN != nil && s.LAN.World == session.World {
@@ -428,8 +424,6 @@ func (s *Server) Act(key string, r Request) sim.Result {
 		}
 		checkpoint = w.Sandbox()
 		result = sim.Yes("已写入本机存档")
-	case "real":
-		return sim.No("真实模型需在 Host 界面独立授权")
 	default:
 		result = w.Command(u.Player, c, u.Host && (u.Debug || c.Op == "train" && w.Sandbox()))
 		if result.Queued && !n.Running {
