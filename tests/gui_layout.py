@@ -54,6 +54,7 @@ def layout(c):
 
 def controls(c):
     c.page.set_viewport_size({"width": 1280, "height": 800})
+    start = c.report("layout-spawn")["Game"]["Units"]["u1"]["At"]
     canvas = c.page.locator(".map canvas")
     canvas.focus()
     canvas.press("ArrowLeft")
@@ -66,7 +67,7 @@ def controls(c):
     canvas.press("ArrowRight")
     canvas.press("Enter")
     expect(c.dialog).to_be_visible()
-    expect(c.field("出生位 · 相邻空格")).to_have_value("7,6")
+    expect(c.field("出生位 · 相邻空格")).to_have_value(f"{start['X']},{start['Y']}")
     c.close_dialog()
     c.page.locator(".pin.core").click()
     expect(c.page.locator(".inspector")).to_contain_text("已装卡")

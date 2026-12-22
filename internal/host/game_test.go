@@ -51,7 +51,7 @@ func TestSaveResumeAndReceipts(t *testing.T) {
 		t.Fatalf("reload %#v", w.Units["u1"])
 	}
 	act("pause123", sim.Command{Op: "pause"})
-	c := sim.Command{Op: "produce", Actor: "h1", Kind: "courier", At: sim.Pos{X: 5, Y: 6}}
+	c := sim.Command{Op: "produce", Actor: "h1", Kind: "courier", At: w.Core(0).At.Add(sim.Pos{X: -1})}
 	a := act("order123", c)
 	before := s.worlds[id].World.Core(0).Bag[sim.Money]
 	if a.ID != "u2" {
@@ -209,5 +209,34 @@ func TestHostChoosesOnlyLocalPrivateAdapters(t *testing.T) {
 		if s.Act(key, Request{World: s.active, ID: "startnet", Cmd: sim.Command{Op: "startLAN", Name: name}}).OK || s.LAN != nil {
 			t.Fatal("accepted a non-private or arbitrary listen address")
 		}
+	}
+}
+
+func TestRandomTutorialSeedsReplay(t *testing.T) {
+	seeds, positions := map[int64]bool{}, map[sim.Pos]bool{}
+	for range 24 {
+		s, err := Start(t.TempDir(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := s.worlds[s.active].World
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+		seeds[w.Spec.Seed], positions[w.Core(0).At] = true, true
+		replay, err := createWorld(w.Spec)
+		if err != nil || replay.Core(0).At != w.Core(0).At || replay.Core(0).Source != w.Core(0).Source || w.Spec.Seed == 0 {
+			t.Fatal(w.Spec, err)
+		}
+		if w.Core(0).At.Dist(w.Center()) > 4 {
+			t.Fatal("starting position too far from T4")
+		}
+		w.Advance(13, false)
+		if w.Units["u1"].Trips != 2 || w.Core(0).Bag[sim.Money] != 124 {
+			t.Fatal("broken tutorial", w.Spec)
+		}
+	}
+	if len(seeds) < 2 || len(positions) < 2 {
+		t.Fatal("initial tutorial start is fixed")
 	}
 }

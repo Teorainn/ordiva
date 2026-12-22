@@ -43,6 +43,7 @@ def reset_tutorial(c):
     c.page.locator(".district").click()
     after = c.report("after-reset")["Game"]
     assert original["ID"] != after["ID"]
+    assert after["Units"]["h1"]["At"] == original["Units"]["h1"]["At"]
     assert len(after["Rooms"]) == 1 and after["Width"] == after["Height"] == after["Side"] == 16
     assert after["Clock"]["At"] == {"X": 8, "Y": 8}
     assert sum(u["Level"] == "T3" for u in after["Units"].values()) == 1

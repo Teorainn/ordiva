@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	maprand "math/rand/v2"
 	"regexp"
 	"runtime"
 	"slices"
@@ -47,6 +48,16 @@ func uid(n int) string {
 	}
 	return hex.EncodeToString(b)
 }
+
+// Draw once at creation, outside the deterministic engine. Saving the
+// chosen seed makes resets and replays reproduce the same starting map.
+func createWorld(spec sim.Spec) (*sim.World, error) {
+	if spec.Seed == 0 {
+		spec.Seed = 1 + maprand.Int64N(2147483647)
+	}
+	return sim.New(uid(8), spec)
+}
+
 func Start(dir string, now func() int64) (*Server, error) {
 	st, err := openStore(dir)
 	if err != nil {
@@ -67,7 +78,7 @@ func Start(dir string, now func() int64) (*Server, error) {
 	}
 	s := &Server{store: st, worlds: worlds, active: active, boot: uid(24), subscribers: map[chan string]struct{}{}, sessions: map[string]*Session{}, now: now}
 	if len(worlds) == 0 {
-		w, err := sim.New(uid(8), sim.Spec{Mode: "tutorial", Seed: 731})
+		w, err := createWorld(sim.Spec{Mode: "tutorial"})
 		if err != nil {
 			st.close()
 			return nil, err
@@ -271,7 +282,7 @@ func (s *Server) change(u *Session, r Request) sim.Result {
 			}
 			spec = a.World.Spec
 		}
-		w, err := sim.New(uid(8), spec)
+		w, err := createWorld(spec)
 		if err != nil {
 			return sim.No(err.Error())
 		}

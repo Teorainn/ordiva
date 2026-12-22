@@ -63,7 +63,7 @@ func TestFinalReceiptSurvivesRestart(t *testing.T) {
 	}
 	// The first courier must deliver before the base can afford another.
 	now += 6000
-	req := Request{World: id, ID: "payment_after_rejoin", Cmd: sim.Command{Op: "produce", Actor: "h1", Kind: "courier", At: sim.Pos{X: 5, Y: 6}}}
+	req := Request{World: id, ID: "payment_after_rejoin", Cmd: sim.Command{Op: "produce", Actor: "h1", Kind: "courier", At: s.worlds[id].World.Core(0).At.Add(sim.Pos{X: -1})}}
 	// Deliver before the initial HTTP acknowledgment, then lose the host.
 	if res := s.Act(k, req); !res.Queued {
 		t.Fatal(res)
@@ -145,7 +145,7 @@ func TestLateOrdersAndCatchup(t *testing.T) {
 		t.Fatal("hold")
 	}
 	a := s.worlds[id]
-	if a.World.Tick != 1 || a.World.Units["u1"].At.X != 8 {
+	if a.World.Tick != 1 || a.World.Units["u1"].At != a.World.Core(0).At.Add(sim.Pos{X: 2}) {
 		t.Fatal("command reached back in time", a.World.Tick)
 	}
 	now += 300000
