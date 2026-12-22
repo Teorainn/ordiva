@@ -1506,6 +1506,8 @@ export const messages: Record<string, string> = {
     'Route cost increased. Reserving withdrawal fee until path opens or supplies arrive',
   等待负熵点下一次发行: 'Waiting for next source issuance',
   '已携带 %d，未触发回运，检查卡片组合': 'Carrying %d without triggering return. Check card combination',
+  '满载收入无法覆盖往返费用，请清障或改选较近的产点':
+    'A full load cannot cover this trip. Clear the route or choose a closer source.',
   '产量不足以覆盖一轮费用，等待下一次发行': 'Yield below round-trip costs. Waiting for next issuance',
   '本次采集不足以支付回程、交付和下次取货费': 'Collection cannot cover return, delivery and next withdrawal',
   '本体失能，无法发布指令': 'Core disabled. Cannot issue orders',

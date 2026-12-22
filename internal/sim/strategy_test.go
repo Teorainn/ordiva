@@ -135,3 +135,52 @@ func TestTutorialProgressFromSettledGoals(t *testing.T) {
 		t.Fatal("final lesson")
 	}
 }
+
+func TestDefaultTripAcrossSeedsAndPrices(t *testing.T) {
+	if testing.Short() {
+		t.Skip("500 tutorial starts")
+	}
+	for fee := 1; fee <= 5; fee++ {
+		for seed := int64(1); seed <= 100; seed++ {
+			w, err := New("budget", Spec{Mode: "tutorial", Fee: fee, Seed: seed})
+			if err != nil {
+				t.Fatal(err)
+			}
+			u := w.Units["u1"]
+			for j := 0; j < 500 && u.Trips < 12; j++ {
+				w.Step()
+				if u.Bag[Money] < fee {
+					t.Fatalf("lost reserve: seed=%d fee=%d step=%d balance=%d", seed, fee, w.Tick, u.Bag[Money])
+				}
+			}
+			if u.Trips != 12 {
+				t.Fatalf("stalled: seed=%d fee=%d trips=%d reason=%s", seed, fee, u.Trips, u.Why)
+			}
+			if err = w.Validate(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func TestUnprofitableDetourWaitsBeforeRefuelling(t *testing.T) {
+	w, err := New("detour", Spec{Seed: 731, Mode: "tutorial", Fee: 5, Initial: 500})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, h := w.Units["u1"], w.Core(0)
+	before, home, here := u.Bag[Money], h.Bag[Money], u.At
+	// Four paid moves each way, collection, handoff and withdrawal cost 55.
+	// Even the full 50-credit default load would lose money on every journey.
+	block := w.cell(h.At.Add(Pos{2, 0}))
+	block.Values[Rock] = 2
+	w.Advance(100, false)
+	if u.At != here || u.Bag[Money] != before || h.Bag[Money] != home || u.Trips != 0 {
+		t.Fatal("paid for a loss-making trip", u.At, u.Bag, h.Bag)
+	}
+	block.Values[Rock] = 0
+	w.Advance(200, false)
+	if u.Trips < 10 || u.Bag[Money] < w.Cost() || u.Bag[Money]+h.Bag[Money] <= before+home {
+		t.Fatal("did not resume profitable deliveries", u.Trips, u.Why, h.Bag)
+	}
+}

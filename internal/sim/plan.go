@@ -190,6 +190,11 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 	if haul == nil && e.Cargo > 0 {
 		return wait("已保留货物，请装载运输卡或手动交付")
 	}
+	// An empty source may refill. A ceiling below the cost of transporting
+	// one full load cannot be fixed by waiting for more issuance at the source.
+	standardTrip := gather.ID == "gather" && haul != nil && haul.ID == "return" && e.Cargo == 0
+	cycleCost := func(back []Pos) int { return (2*len(back) + 3) * fee }
+	const tooFar = "满载收入无法覆盖往返费用，请清障或改选较近的产点"
 	if e.At != e.Source {
 		route := w.plannedRoute(e, e.At, e.Source, 0)
 		if len(route) == 0 {
@@ -201,6 +206,9 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 		}
 		// One collection, one deposit and one withdrawal, beyond both legs.
 		minimum := (len(route) + len(back) + 3) * fee
+		if standardTrip && min(gather.Amount, haul.Amount) <= cycleCost(back) {
+			return wait(tooFar)
+		}
 		if cash < minimum {
 			if e.At.Dist(h.At) <= 1 {
 				if cash < fee {
@@ -241,11 +249,11 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 	if want <= 0 {
 		return wait(fmt.Sprintf("已携带 %d，未触发回运，检查卡片组合", e.Cargo))
 	}
-	if gather.ID == "gather" && haul != nil && haul.ID == "return" && e.Cargo == 0 {
-		// Do not run a stream of tiny, loss-making trips on a slow source.
-		if want <= (2*len(back)+3)*fee {
-			return wait("产量不足以覆盖一轮费用，等待下一次发行")
+	if standardTrip && want <= cycleCost(back) {
+		if min(gather.Amount, haul.Amount) <= cycleCost(back) {
+			return wait(tooFar)
 		}
+		return wait("产量不足以覆盖一轮费用，等待下一次发行")
 	}
 	if cash < fee || cash-fee+want <= (len(back)+2)*fee {
 		return wait("本次采集不足以支付回程、交付和下次取货费")
