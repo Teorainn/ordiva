@@ -163,7 +163,7 @@ func TestProjection(t *testing.T) {
 	if err := json.Unmarshal(call("POST", "/api/action", guest, string(b)).Body.Bytes(), &result); err != nil || !result.OK || result.Queued || result.ID != "u1" {
 		t.Fatal(result, err)
 	}
-	if s.worlds[s.active].World.Counter != 1 || s.worlds[s.active].World.Players["p2"].Spent != 4 {
+	if s.worlds[s.active].World.Counter != 1 || s.worlds[s.active].World.Players["p2"].ChipSpent != 4 {
 		t.Fatal("repeated production")
 	}
 }

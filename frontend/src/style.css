@@ -379,6 +379,10 @@ strong.num {
 .currency span {
   color: var(--soft);
 }
+.currency .chip-icon {
+  width: 17px;
+  color: var(--hi);
+}
 .currency .gold {
   height: 15px;
   width: 15px;
@@ -1848,7 +1852,8 @@ pre {
     font-size: 14px;
   }
   .currency {
-    gap: 4px;
+    gap: 3px;
+    padding: 0 2px;
   }
   .shell {
     grid-template-rows: 49px minmax(285px, 1fr) minmax(275px, 43dvh) 32px;

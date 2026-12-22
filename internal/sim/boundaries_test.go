@@ -83,8 +83,8 @@ func TestLocalBindingAndCardChecksBeforeCommit(t *testing.T) {
 		t.Fatal("failed valid local action")
 	}
 	p := w.Players["p2"]
-	quota := p.Quota
-	if w.load(Intent{Player: "p2", Cmd: Command{Actor: h.Invader, Cards: []string{TickCard}}}).OK || p.Quota != quota {
+	quota := p.Chip
+	if w.load(Intent{Player: "p2", Cmd: Command{Actor: h.Invader, Cards: []string{TickCard}}}).OK || p.Chip != quota {
 		t.Fatal("replaced local program by clock")
 	}
 	if err := w.Validate(); err != nil {
@@ -109,12 +109,12 @@ func TestBlockedDeliveryWakesWithoutDuplicateCharges(t *testing.T) {
 }
 
 func TestNewWorldParametersNeverLeak(t *testing.T) {
-	a, err := New("exp", Spec{Mode: "practice", Initial: 500, Fee: 2, Amount: 25, Period: 7, Upkeep: 3, MaintainEvery: 14, GrantEvery: 35, Grant: 11, GenFee: 5, LoadFee: 3})
+	a, err := New("exp", Spec{Mode: "practice", Initial: 500, Fee: 2, Amount: 25, Period: 7, Upkeep: 3, MaintainEvery: 14, GrantEvery: 35, ChipGrant: 11, TokenGrant: 3, GenFee: 5, LoadFee: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	res := a.produce(Intent{Player: "p1", Cmd: Command{Op: "produce", Actor: "h1", Kind: "courier", At: Pos{7, 6}, Amount: 18}})
-	if !res.OK || res.Cost != 2 || res.Quota != 6 || a.Core(0).Bag[Money] != 420 {
+	if !res.OK || res.Cost != 2 || res.Chip != 6 || a.Core(0).Bag[Money] != 420 {
 		t.Fatal(res)
 	}
 	a.Advance(6, true)
@@ -122,7 +122,7 @@ func TestNewWorldParametersNeverLeak(t *testing.T) {
 		t.Fatal("custom fee ignored")
 	}
 	a.Advance(14, true)
-	if a.Config.GrantEvery != 35 || a.Config.GenFee != 5 || a.Config.Grant != 11 || a.Units["world"].Bag[Money] != 897 {
+	if a.Config.GrantEvery != 35 || a.Config.GenFee != 5 || a.Config.ChipGrant != 11 || a.Config.TokenGrant != 3 || a.Units["world"].Bag[Money] != 897 {
 		t.Fatal(a.Config)
 	}
 	other := fixture(t, "tutorial")

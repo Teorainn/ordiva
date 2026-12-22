@@ -41,13 +41,13 @@ func init() {
 			}
 			h, u := w.Core(0), w.Units["u1"]
 			player := w.Players["p1"]
-			p.require(h.Bag[Money] == 31 && u.Bag[Money] == 8 && u.Value == 50 && player.Spent == 4, "起点 100 → 31，随身启动 8，内含价值 50，额度支出 4")
+			p.require(h.Bag[Money] == 31 && u.Bag[Money] == 8 && u.Value == 50 && player.ChipSpent == 4, "起点 100 → 31，随身启动 8，内含价值 50，Chip 支出 4")
 			w.Advance(w.Tick+6, true)
 			p.require(h.Bag[Money] == 81 && u.Bag[Money] == 2 && u.Trips == 1 && w.peek(h.Source)[Money] == 50 && w.Stats["行动费"] == 7, "第一轮移动四次、采集和交付各一次，生产点 81，随身 2")
 			w.Advance(w.Tick+7, true)
-			p.require(h.Bag[Money] == 124 && u.Bag[Money] == 2 && u.Trips == 2 && w.Stats["取货"] == 1 && w.Stats["行动费"] == 15 && w.Stats["维护"] == 1 && player.Spent == 4, "实际转账后交付 %d 次，生产点 %d，随身 %d，额度支出 %d，费用 %d，补给 %d", u.Trips, h.Bag[Money], u.Bag[Money], player.Spent, w.Stats["行动费"], w.Stats["取货"])
+			p.require(h.Bag[Money] == 124 && u.Bag[Money] == 2 && u.Trips == 2 && w.Stats["取货"] == 1 && w.Stats["行动费"] == 15 && w.Stats["维护"] == 1 && player.ChipSpent == 4, "实际转账后交付 %d 次，生产点 %d，随身 %d，Chip 支出 %d，费用 %d，补给 %d", u.Trips, h.Bag[Money], u.Bag[Money], player.ChipSpent, w.Stats["行动费"], w.Stats["取货"])
 			p.spawn(h, "courier", Pos{-1, 0})
-			p.require(h.Bag[Money] == 48 && u.Bag[Money] == 8 && w.Stats["取货"] == 2 && player.Spent == 8, "同一步再次生产扣 69，旧机另行取货 7 并付费，生产点余 48，额度累计 8")
+			p.require(h.Bag[Money] == 48 && u.Bag[Money] == 8 && w.Stats["取货"] == 2 && player.ChipSpent == 8, "同一步再次生产扣 69，旧机另行取货 7 并付费，生产点余 48，Chip 累计 8")
 		}
 	}
 	cases[39] = func(p *probe) {
@@ -98,14 +98,14 @@ func init() {
 		p.require(p.recharge(h, "factory").OK && p.tick("p1", Command{Op: "setAuto", Actor: h.ID, Enable: true}).OK, "三个预设组合，生产点装载保留再生产")
 		w.Advance(9, true)
 		player := w.Players["p1"]
-		p.require(u.Trips > 0 && w.Units["u2"] != nil && player.Generated == 0 && player.Spent == 12, "自选组合完成回运，自动生产下一台，装载费 12")
+		p.require(u.Trips > 0 && w.Units["u2"] != nil && player.Generated == 0 && player.ChipSpent == 12, "自选组合完成回运，自动生产下一台，装载费 12")
 		// Isolate the failed birth from independent supply orders in the same tick.
 		w.Units["u1"].Hold = true
 		w.Units["u2"].Hold = true
 		before := h.Bag.Clone()
-		player.Quota = 0
+		player.Chip = 0
 		x := p.tick("p1", Command{Op: "produce", Actor: h.ID, Kind: "worker", At: h.At.Add(Pos{0, -1})})
-		p.require(!x.OK && w.Counter == 2 && reflect.DeepEqual(before, h.Bag), "额度不足时没有部分生产 · %v / %v 计数 %d · %v", before, h.Bag, w.Counter, x)
+		p.require(!x.OK && w.Counter == 2 && reflect.DeepEqual(before, h.Bag), "Chip 不足时没有部分生产 · %v / %v 计数 %d · %v", before, h.Bag, w.Counter, x)
 	}
 	cases[41] = func(p *probe) {
 		w := p.tutorial()
@@ -113,15 +113,15 @@ func init() {
 		cmd := Command{Op: "generate", Mode: "mock", Actor: u.ID, Goal: "有 30 就交回生产点，来源空了时有货也先回来"}
 		for _, fault := range []string{"invalid", "denied", "deep", "timeout"} {
 			cmd.Fault = fault
-			p.require(!p.tick("p1", cmd).OK && player.Quota == 6 && len(w.Cache) == 0, "异常 %s · 原卡和额度不变", fault)
+			p.require(!p.tick("p1", cmd).OK && player.Token == 10 && player.Chip == 6 && len(w.Cache) == 0, "异常 %s · 原卡和资源不变", fault)
 		}
 		cmd.Fault = ""
 		r := p.tick("p1", cmd)
-		p.require(r.OK && !r.Cached && w.Cards[r.Card].Source == "模拟" && p.tick("p1", cmd).Cached && player.Quota == 3, "模拟新生成 3，第二次复用 0，已标来源")
-		p.require(p.recharge(u, r.Card).OK && player.Quota == 1, "实际装载 2，替换同类运输卡")
+		p.require(r.OK && !r.Cached && w.Cards[r.Card].Source == "模拟" && p.tick("p1", cmd).Cached && player.Token == 7 && player.Chip == 6, "模拟新生成 3，第二次复用 0，已标来源")
+		p.require(p.recharge(u, r.Card).OK && player.Token == 7 && player.Chip == 4, "实际装载 2，替换同类运输卡")
 		base := w.Clone()
 		w.Advance(7, true)
-		p.require(u.Trips == 1 && w.Stats["已交付"] == 30 && u.Bag[Money] == 2 && player.Generated == 1 && player.Quota == 1, "阈值 30 交回，余 2，未再次调用")
+		p.require(u.Trips == 1 && w.Stats["已交付"] == 30 && u.Bag[Money] == 2 && player.Generated == 1 && player.Token == 7 && player.Chip == 4, "阈值 30 交回，余 2，未再次调用")
 		for _, amount := range []int{0, 20} {
 			copy := base.Clone()
 			p.w = copy
@@ -202,7 +202,7 @@ func init() {
 			h := w.Core(j)
 			u := w.Occupant(h.At.Add(Pos{1, 0}))
 			a := w.Players[h.Owner]
-			p.require(a.Bot && a.Loaded == 3 && a.Spent == 6 && a.Quota == 34 && h.Bag[Money] == 391 && u.Source == h.Source && u.Home == h.ID && slices.Equal(u.Cards, tut.Units["u1"].Cards) && reflect.DeepEqual(w.Cards["return"], tut.Cards["return"]), "%s 绑定本地来源 %s，独立装载相同版本并付费", a.ID, u.Source)
+			p.require(a.Bot && a.Loaded == 3 && a.ChipSpent == 6 && a.Chip == 34 && h.Bag[Money] == 391 && u.Source == h.Source && u.Home == h.ID && slices.Equal(u.Cards, tut.Units["u1"].Cards) && reflect.DeepEqual(w.Cards["return"], tut.Cards["return"]), "%s 绑定本地来源 %s，独立装载相同版本并付费", a.ID, u.Source)
 		}
 		w.Advance(8, true)
 		for j := range w.Rooms {

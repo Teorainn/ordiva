@@ -46,7 +46,7 @@ def reset_tutorial(c):
     assert len(after["Rooms"]) == 1 and after["Width"] == after["Height"] == after["Side"] == 16
     assert after["Clock"]["At"] == {"X": 8, "Y": 8}
     assert sum(u["Level"] == "T3" for u in after["Units"].values()) == 1
-    assert after["Me"]["Quota"] == 6 and after["Units"]["h1"]["Bag"]["credit"] == 31
+    assert after["Me"]["Chip"] == 6 and after["Units"]["h1"]["Bag"]["credit"] == 31
     c.click("世界与存档")
     c.click(re.compile(original["ID"]), c.dialog)
     expect(c.page.locator(".tick b")).to_have_text("0003")

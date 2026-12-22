@@ -5,6 +5,7 @@ import {
   Box,
   Settings2,
   Layers2,
+  CircuitBoard,
   AlertTriangle,
   Check,
   RotateCw,
@@ -171,12 +172,17 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
             >
               <Diamond className="gold" fill="currentColor" />
               <strong>{home?.Bag?.credit ?? 0}</strong>
-              <span>credit</span>
+              <span>Credit</span>
             </button>
-            <button className="currency" title="Host 策略额度" onClick={() => open('cards')}>
+            <button className="currency" title="生成与修改决策卡 · Token" onClick={() => open('cards')}>
               <Layers2 className="purple" />
-              <strong>{g.Me.Quota}</strong>
-              <span>额度</span>
+              <strong>{g.Me.Token}</strong>
+              <span>Token</span>
+            </button>
+            <button className="currency" title="装载决策卡 · Chip" onClick={() => open('cards')}>
+              <CircuitBoard className="chip-icon" />
+              <strong>{g.Me.Chip}</strong>
+              <span>Chip</span>
             </button>
             <div className="vertical" />
             <div className="desktop-actions">

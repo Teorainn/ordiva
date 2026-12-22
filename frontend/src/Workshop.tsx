@@ -106,7 +106,7 @@ function Production() {
   const pos = position || options[0]
   const ids = custom && !fixed ? chosen : plan.Cards
   const chips = Object.values(g.Cards).filter((c) => c.Scope === 'T2' && !['wall', 'storage'].includes(c.Do))
-  const quota = ids.length * g.Config.LoadFee
+  const chipCost = ids.length * g.Config.LoadFee
   const initial = amount || plan.Fuel
   const fee = (plan.BOM?.credit || 0) + initial + g.Config.Fee
   const launch = async () => {
@@ -243,8 +243,8 @@ function Production() {
         <Pair label="本地总扣款 / 现有">
           {fee} / {h.Bag?.credit || 0} credit
         </Pair>
-        <Pair label="装载 / 可用额度">
-          {quota} / {g.Me.Quota}
+        <Pair label="装载所需 / 可用 Chip">
+          {chipCost} / {g.Me.Chip}
         </Pair>
       </div>
       {!pos ? (
@@ -255,8 +255,8 @@ function Production() {
         ((h.Bag.credit || 0) < fee ||
           Object.entries(plan.BOM || {}).some(([k, n]) => (h.Bag?.[k] || 0) < n)) ? (
         <Tip>本地投入不足。可运入 credit 或先在这里制造缺少的原料。</Tip>
-      ) : quota > g.Me.Quota ? (
-        <Tip>装载额度不足。可减少卡数或等待下一次补发。</Tip>
+      ) : chipCost > g.Me.Chip ? (
+        <Tip>Chip 不足。可减少卡数或等待下一次补发。</Tip>
       ) : null}
       {fixed && <Tip>设施占有小格，不可移动。建造前在制造页准备原料。</Tip>}
       <Feedback value={result} />
@@ -393,7 +393,7 @@ function CardInfo({ c }: { c: Card }) {
         {c.Scope} · {c.Owner ? g.Seats[c.Owner] : '通用'}
       </Pair>
       <Pair label="引用">{c.Uses?.map((k) => g.Cards[k]?.Name).join('、') || '无'}</Pair>
-      <Pair label="装载费 / 运行费">{g.Config.LoadFee} / 0 额度</Pair>
+      <Pair label="装载费 / 运行费">{g.Config.LoadFee} / 0 Chip</Pair>
       <Tip>实际行动逐次另付 {g.Config.Fee} credit。装载新版本将替换同类旧版。</Tip>
       {g.View.Debug && (
         <details>
@@ -452,7 +452,8 @@ function Cards() {
             <textarea value={goal} maxLength={240} onChange={(e) => request(e.target.value)} />
           </Field>
           <Tip>
-            首次校验并保存扣 {g.Config.GenFee} 额度，复用不扣。已装卡运行不再请求模型。当前余额 {g.Me.Quota}。
+            首次校验并保存扣 {g.Config.GenFee} Token，复用不扣。已装卡运行不再请求模型。当前余额 {g.Me.Token}{' '}
+            Token。
           </Tip>
           {g.View.Debug && (
             <Field label="返回场景">
@@ -512,7 +513,7 @@ function Cards() {
                 onClick={async () => report(await run({ Op: 'load', Actor: id, Cards: [c.ID] }))}
               >
                 <CornerDownRight />
-                装载到{u.Name} · {g.Config.LoadFee} 额度
+                装载到{u.Name} · {g.Config.LoadFee} Chip
               </button>
             )}
           </div>
@@ -763,7 +764,7 @@ function Defense() {
         {needed.map((k) => (
           <button key={k} onClick={async () => report(await run({ Op: 'load', Actor: h.ID, Cards: [k] }))}>
             <Plus />
-            {g.Cards[k].Name} · {g.Config.LoadFee} 额度
+            {g.Cards[k].Name} · {g.Config.LoadFee} Chip
           </button>
         ))}
       </div>

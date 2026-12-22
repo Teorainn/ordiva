@@ -88,7 +88,7 @@ function Logs() {
       (e) =>
         (filter === 'all' ||
           (filter === 'failed' && !e.OK) ||
-          (filter === 'cost' && (e.Fee > 0 || e.Quota > 0)) ||
+          (filter === 'cost' && (e.Fee > 0 || e.Token > 0 || e.Chip > 0)) ||
           e.Actor === filter) &&
         (!custom || [e.Actor, e.Reason, e.Action, e.Rule].join(' ').includes(custom)),
     )
@@ -114,7 +114,7 @@ function Logs() {
         />
         <Export />
       </div>
-      <Tip>最近 100 条可见记录。展开查看变动前后。行动费已经计入余额变化，Host 额度单列。</Tip>
+      <Tip>最近 100 条可见记录。展开查看变动前后。行动费已经计入余额变化，Token 和 Chip 各自记账。</Tip>
       {!items.length && <div className="empty">暂无匹配事件</div>}
       <div className="ledger">
         {items.map((e) => (
@@ -124,7 +124,10 @@ function Logs() {
               <span className={e.OK ? '' : 'warn'}>{e.Action}</span>
               <span className="explain">{e.Reason}</span>
               <small>
-                {e.Fee ? '−' + e.Fee + ' cr' : ''} {e.Quota ? '−' + e.Quota + ' 额度' : ''}
+                {e.Fee ? '−' + e.Fee + ' Credit' : ''} {e.Token ? '−' + e.Token + ' Token' : ''}{' '}
+                {e.Chip ? '−' + e.Chip + ' Chip' : ''}
+                {e.TokenGrant ? '+' + e.TokenGrant + ' Token' : ''}{' '}
+                {e.ChipGrant ? '+' + e.ChipGrant + ' Chip' : ''}
               </small>
             </summary>
             <div className="well">
@@ -158,8 +161,8 @@ function Logs() {
                   {stock(e.OtherBefore)} → {stock(e.OtherAfter)}
                 </Pair>
               )}
-              <Pair label="行动费 / 额度">
-                {e.Fee} / {e.Quota}
+              <Pair label="Credit / Token / Chip">
+                {e.Fee} / {e.Token} / {e.Chip}
               </Pair>
               {e.Request && (
                 <Pair label="请求编号">

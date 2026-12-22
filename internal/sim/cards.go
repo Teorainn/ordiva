@@ -253,6 +253,15 @@ func replaceCards(w *World, prev, added []string) []string {
 	}
 	return n
 }
+
+// Loading consumes physical chips, including replacement and reinstallation.
+// A stored card has no rental cost and unloading never refunds chips.
+func (p *Player) payLoad(chips, n int) {
+	p.Chip -= chips
+	p.ChipSpent += chips
+	p.Loaded += n
+}
+
 func (w *World) load(i Intent) Result {
 	e := w.Units[i.Cmd.Actor]
 	p := w.Players[i.Player]
@@ -276,14 +285,12 @@ func (w *World) load(i Intent) Result {
 	if _, err = w.loadCost(p.ID, e.Level, e.Kind, combined); err != nil {
 		return w.Reject(i, err.Error())
 	}
-	if p.Quota < cost {
-		return w.Reject(i, "Host 额度不足，未装载")
+	if p.Chip < cost {
+		return w.Reject(i, "Chip 不足，未装载")
 	}
-	p.Quota -= cost
-	p.Loaded += len(add)
-	p.Spent += cost
+	p.payLoad(cost, len(add))
 	e.Cards = combined
-	return w.Log(Event{OK: true, Actor: e.ID, Request: i.Cmd.Request, Action: "装载", Rule: cardsLabel(add), Quota: cost, Reason: fmt.Sprintf("装载 %d 份，下一步使用新版本", len(add))})
+	return w.Log(Event{OK: true, Actor: e.ID, Request: i.Cmd.Request, Action: "装载", Rule: cardsLabel(add), Chip: cost, Reason: fmt.Sprintf("装载 %d 份，下一步使用新版本", len(add))})
 }
 
 // DecodeCard accepts structured data only. No text from a model is ever evaluated.
@@ -329,7 +336,7 @@ func Mock(goal, fault string) ([]byte, error) {
 	case "invalid":
 		return []byte("[]"), nil
 	case "timeout":
-		return nil, errors.New("模拟请求超时，未扣额")
+		return nil, errors.New("模拟请求超时，未扣 Token")
 	case "denied":
 		c.Do = "writeCredit"
 	case "deep":
@@ -380,8 +387,8 @@ func (w *World) Generate(owner string, c Command, model string, call func(string
 			return res
 		}
 	}
-	if p.Quota < w.Config.GenFee {
-		return w.Reject(i, "Host 额度不足")
+	if p.Token < w.Config.GenFee {
+		return w.Reject(i, "Token 不足")
 	}
 	if len([]rune(c.Goal)) < 2 || len([]rune(c.Goal)) > 240 || call == nil {
 		return w.Reject(i, "目标无效或真实模型尚未授权")
@@ -434,15 +441,15 @@ func (w *World) publish(i Intent, draft Card, paid bool) Result {
 	fee := 0
 	if paid {
 		fee = w.Config.GenFee
-		if fee > p.Quota {
-			return w.Reject(i, "额度不足")
+		if fee > p.Token {
+			return w.Reject(i, "Token 不足")
 		}
-		p.Quota -= fee
-		p.Spent += fee
+		p.Token -= fee
+		p.TokenSpent += fee
 		p.Generated++
 	}
 	w.Cards[draft.ID] = draft
-	res := w.Log(Event{Actor: i.Cmd.Actor, Owner: i.Player, Action: Verb(i.Cmd.Op), Rule: draft.ID, OK: true, Request: i.Cmd.Request, Quota: fee, Reason: fmt.Sprintf("%s · %s v%d 已校验并保存", draft.Source, draft.Name, draft.Version)})
+	res := w.Log(Event{Actor: i.Cmd.Actor, Owner: i.Player, Action: Verb(i.Cmd.Op), Rule: draft.ID, OK: true, Request: i.Cmd.Request, Token: fee, Reason: fmt.Sprintf("%s · %s v%d 已校验并保存", draft.Source, draft.Name, draft.Version)})
 	res.Card = draft.ID
 	if i.Cmd.Request != "" {
 		w.Results[i.Cmd.Request] = res

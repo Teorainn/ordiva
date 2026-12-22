@@ -60,28 +60,28 @@ def factory(c):
     c.switch("自选已生成的策略卡", True)
     c.click("寻路 v1")
     c.field("出生位 · 相邻空格").select_option("5,6")
-    assert c.action("生产采运机")["Quota"] == 6
+    assert c.action("生产采运机")["Chip"] == 6
     c.click("自动再生产")
     c.click("保留再生产 · v1")
-    assert c.action(re.compile("^装载到"))["Quota"] == 2
+    assert c.action(re.compile("^装载到"))["Chip"] == 2
     c.switch("自动保留余额再生产", True)
     c.close_dialog()
     c.advance(9)
     first = c.report("factory-blocked")["Game"]
     blocked = [e for e in first["Events"] if e["Actor"] == "h1" and not e["OK"]]
     assert len(blocked) == 1 and "出生格被占用" in blocked[0]["Reason"]
-    assert first["Me"]["Spent"] == 8 and "u2" not in first["Units"]
+    assert first["Me"]["ChipSpent"] == 8 and "u2" not in first["Units"]
     c.advance(6)
     g = c.report("factory")["Game"]
-    assert g["Me"]["Generated"] == 0 and g["Me"]["Spent"] == 12
+    assert g["Me"]["Generated"] == 0 and g["Me"]["ChipSpent"] == 12
     assert g["Units"]["u1"]["Trips"] >= 1 and g["Units"]["u2"]["Home"] == "h1"
     assert g["Units"]["h1"]["Auto"] and "factory" in g["Units"]["h1"]["Cards"]
-    print("Custom machine, installed reproduction policy, autonomous second machine, total quota 12")
+    print("Custom machine, installed reproduction policy, autonomous second machine, total chips 12")
 
 
 def scout(c):
     c.create("独立练习", initial=600)
-    assert create_unit(c, "全能机", "7,6")["Quota"] == 18
+    assert create_unit(c, "全能机", "7,6")["Chip"] == 18
     c.action("原地待命")
     c.click("调整指令")
     assert order(c, "获取信息", pos="9,6")["Message"] == "credit = 100"
@@ -101,7 +101,7 @@ def scout(c):
     g = c.report("scout")["Game"]
     scout = g["Units"]["u1"]
     assert scout["Trips"] >= 1 and scout["Maintained"] and scout["Intercept"]
-    assert scout["Kills"] == 1 and g["Me"]["Spent"] == 18
+    assert scout["Kills"] == 1 and g["Me"]["ChipSpent"] == 18
     assert all(op in scout["Cards"] for op in ("route", "gather", "return", "scan", "sight", "strike", "shield"))
     print("Scout used seven decisions, refused out-of-range read and excess collection, guarded, delivered and fought")
 

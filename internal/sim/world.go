@@ -53,10 +53,11 @@ func New(id string, s Spec) (*World, error) {
 		{s.Fee, &cfg.Fee, 5, "行动费"},
 		{s.Upkeep, &cfg.Upkeep, 50, "每期维护费"},
 		{s.MaintainEvery, &cfg.MaintainEvery, 10000, "维护周期"},
-		{s.GrantEvery, &cfg.GrantEvery, 10000, "额度补给周期"},
-		{s.Grant, &cfg.Grant, cfg.QuotaMax, "每期补给额度"},
-		{s.GenFee, &cfg.GenFee, cfg.QuotaMax, "生成费"},
-		{s.LoadFee, &cfg.LoadFee, cfg.QuotaMax, "单卡装载费"},
+		{s.GrantEvery, &cfg.GrantEvery, 10000, "策略资源补给周期"},
+		{s.TokenGrant, &cfg.TokenGrant, cfg.TokenMax, "每期补给 Token"},
+		{s.ChipGrant, &cfg.ChipGrant, cfg.ChipMax, "每期补给 Chip"},
+		{s.GenFee, &cfg.GenFee, cfg.TokenMax, "生成费"},
+		{s.LoadFee, &cfg.LoadFee, cfg.ChipMax, "单卡装载费"},
 		{s.Amount, &cfg.Amount, 1000000, "每期发行量"},
 	} {
 		if param.value == 0 {
@@ -111,11 +112,11 @@ func New(id string, s Spec) (*World, error) {
 	w.initDefs(s.Blank)
 	for p := 1; p <= n; p++ {
 		key := fmt.Sprintf("p%d", p)
-		quota := 40
+		opening := 40
 		if s.Mode == "tutorial" {
-			quota = 10
+			opening = 10
 		}
-		w.Players[key] = &Player{ID: key, Name: []string{"星槎", "澄湾", "余烬", "长夜", "霜岬", "青曜"}[p-1], Quota: quota, Bot: s.Mode == "bots"}
+		w.Players[key] = &Player{ID: key, Name: []string{"星槎", "澄湾", "余烬", "长夜", "霜岬", "青曜"}[p-1], Token: opening, Chip: opening, Bot: s.Mode == "bots"}
 	}
 	for r := 0; r < width*height; r++ {
 		owner := ""
@@ -202,6 +203,15 @@ func (w *World) Validate() error {
 	}
 	if w.Config.Period < 1 || w.Config.TickMS < 1 || w.Config.GrantEvery < 1 || w.Config.MaintainEvery < 1 || w.Config.Fee < 1 || w.Tick < 0 {
 		return errors.New("无效的时间或行动成本")
+	}
+	if w.Config.GenFee < 1 || w.Config.LoadFee < 1 || w.Config.TokenGrant < 1 || w.Config.ChipGrant < 1 || w.Config.TokenMax < 1 || w.Config.ChipMax < 1 {
+		return errors.New("策略资源配置无效")
+	}
+	for key, player := range w.Players {
+		if player == nil || player.ID != key || player.Token < 0 || player.Chip < 0 || player.Token > w.Config.TokenMax || player.Chip > w.Config.ChipMax || player.TokenSpent < 0 || player.ChipSpent < 0 || player.Generated < 0 || player.Loaded < 0 || player.Imported < 0 ||
+			player.TokenSpent != player.Generated*w.Config.GenFee || player.ChipSpent != player.Loaded*w.Config.LoadFee {
+			return errors.New("策略资源账本无效")
+		}
 	}
 	if w.Units["world"] == nil || w.Binds[ClockAddress].ID != ClockAddress || w.Binds[ClockAddress].Rule != TickCard || w.Binds[ClockAddress].At != w.Units["world"].At {
 		return errors.New("底层时钟或中枢无效")

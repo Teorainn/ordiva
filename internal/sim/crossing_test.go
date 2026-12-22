@@ -12,7 +12,7 @@ func TestCrossingBothOrdersAndReload(t *testing.T) {
 			t.Fatal("setup")
 		}
 		for _, p := range []string{"p1", "p2"} {
-			if w.Players[p].Spent != 10 || w.Units[w.Crossing.Units[p]].Bag[Money] < 36-w.Tick {
+			if w.Players[p].ChipSpent != 10 || w.Units[w.Crossing.Units[p]].Bag[Money] < 36-w.Tick {
 				t.Fatal("setup charges")
 			}
 		}

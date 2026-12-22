@@ -27,7 +27,7 @@ def assert_redacted(report, seat_id):
             assert not unit.get("Bag") and not unit.get("Cards") and not unit.get("VisibleInfo")
     for event in g["Events"]:
         if event["Owner"] != seat_id:
-            assert not any(event.get(k) for k in ["Fee", "Quota", "Request", "Before", "After", "OtherBefore", "OtherAfter"])
+            assert not any(event.get(k) for k in ["Fee", "Token", "Chip","TokenGrant","ChipGrant", "Request", "Before", "After", "OtherBefore", "OtherAfter"])
     assert report["Range"]["ToTick"] == g["Tick"]
 
 
@@ -125,8 +125,8 @@ def run(browser, app, launcher):
     payment = payments[0]
     assert payment["Action"] == "生产" and payment["Target"] == "u3"
     assert payment["Before"]["credit"] == original and payment["After"]["credit"] == original - 69
-    assert payment["Quota"] == 4 and payment["Fee"] == 1 and completed["Seq"] == payment["Seq"]
-    assert g["Me"]["Spent"] == 14 and g["Units"]["u3"]["Home"] == "h2"
+    assert payment["Chip"] == 4 and payment["Fee"] == 1 and completed["Seq"] == payment["Seq"]
+    assert g["Me"]["ChipSpent"] == 14 and g["Units"]["u3"]["Home"] == "h2"
     assert [e["State"] for e in guest_report["ClientActions"] if e.get("ID") == lost[0]] == [
         "发送", "回执中断", "重试", "已确认"
     ]
@@ -160,7 +160,7 @@ def run(browser, app, launcher):
     join(guest, rotated)
     expect(seat(h)).to_contain_text("已入席")
     confirm = guest.report("lan-p2-rejoined")
-    assert confirm["Game"]["ID"] == g["ID"] and confirm["Game"]["Me"]["Spent"] == 14
+    assert confirm["Game"]["ID"] == g["ID"] and confirm["Game"]["Me"]["ChipSpent"] == 14
     h.action("结束联机会话")
     expect(guest.page.get_by_text(re.compile("Host 已结束会话|会话已经结束"))).to_be_visible()
     h.close_dialog()
@@ -173,7 +173,7 @@ def run(browser, app, launcher):
         "Session": a["Session"], "World": g["ID"], "Rule": g["RuleVersion"], "DSL": g["DSLVersion"],
         "Seed": 731, "CrossingEvent": d["Seq"], "Winner": d["Winner"], "AttackEvents": sorted(shared),
         "ReplayedRequest": lost[0], "ProductionEvent": payment["Seq"],
-        "LocalDebit": original - payment["After"]["credit"], "LoadCharge": payment["Quota"],
+        "LocalDebit": original - payment["After"]["credit"], "LoadCharge": payment["Chip"],
         "BothDelivered": True, "Rejoin": True, "OldInvitationRejected": True, "HostEnded": True, "PhysicalDevices": 1,
     })
     print("Leave, rejected invitation reuse, rejoin, Host end passed (one computer only)")

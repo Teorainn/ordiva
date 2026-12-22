@@ -20,8 +20,11 @@ export type Recipe = { Name: string; Use: string; In: Stock; Out: Stock; Loss: n
 export type Player = {
   ID: string
   Name: string
-  Quota: number
-  Spent: number
+  Token: number
+  Chip: number
+  TokenSpent: number
+  ChipSpent: number
+  Imported: number
   Generated: number
   Loaded: number
   Bot: boolean
@@ -69,7 +72,8 @@ export type Spec = {
   Upkeep: number
   MaintainEvery: number
   GrantEvery: number
-  Grant: number
+  TokenGrant: number
+  ChipGrant: number
   GenFee: number
   LoadFee: number
   Amount: number
@@ -134,7 +138,10 @@ export type LogEntry = {
   At: Pos
   OK: boolean
   Fee: number
-  Quota: number
+  Token: number
+  Chip: number
+  TokenGrant?: number
+  ChipGrant?: number
   Before?: Stock
   After?: Stock
   OtherBefore?: Stock
@@ -230,7 +237,8 @@ export type Result = {
   Cached?: boolean
   Queued?: boolean
   Cost?: number
-  Quota?: number
+  Token?: number
+  Chip?: number
   Seq?: number
 }
 export type Run = (c: Cmd, x?: More) => Promise<Result>

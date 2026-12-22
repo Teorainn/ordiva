@@ -17,7 +17,7 @@ func fixture(t *testing.T, mode string) *World {
 func TestIncome(t *testing.T) {
 	w := fixture(t, "tutorial")
 	u, h := w.Units["u1"], w.Core(0)
-	if len(w.Rooms) != 1 || h.Bag[Money] != 31 || w.Players["p1"].Quota != 6 || u.Bag[Money] != 8 {
+	if len(w.Rooms) != 1 || h.Bag[Money] != 31 || w.Players["p1"].Chip != 6 || u.Bag[Money] != 8 {
 		t.Fatal(h, u, w.Players["p1"])
 	}
 	for j := 0; j < 6; j++ {

@@ -38,7 +38,8 @@ type JournalEntry = {
   Op?: string
   Seq?: number
   Fee?: number
-  Quota?: number
+  Token?: number
+  Chip?: number
 }
 const traceKey = () => sid + '.receipts.' + token.slice(0, 12)
 function trace(): JournalEntry[] {
@@ -78,7 +79,8 @@ function note(snap: Snapshot | undefined, State: string, body?: { ID: string; Cm
     Op: body?.Cmd.Op,
     Seq: res?.Seq,
     Fee: res?.Cost,
-    Quota: res?.Quota,
+    Token: res?.Token,
+    Chip: res?.Chip,
   }
   const items = trace().slice(-63)
   items.push(entry)

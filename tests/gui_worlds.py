@@ -52,7 +52,7 @@ def building(c):
 def defenses(c):
     c.create("单房教程")
     c.click("防御", c.page.locator(".dock"))
-    c.action("拦截投放 · 2 额度")
+    c.action("拦截投放 · 2 Chip")
     c.action("拦截投放")
     c.action("启动本体投放训练")
     c.close_dialog()
@@ -118,7 +118,7 @@ def bots(c):
     expect(c.dialog).to_have_count(0)
     guest = c.report("bots-p2")["Game"]
     assert guest["ID"] == g["ID"] and guest["Tick"] == 95 and guest["Me"]["ID"] == "p2"
-    assert guest["Me"]["Spent"] > 4 and guest["Me"]["Loaded"] >= 3 and guest["Me"]["Bot"]
+    assert guest["Me"]["ChipSpent"] > 4 and guest["Me"]["Loaded"] >= 3 and guest["Me"]["Bot"]
     assert len(guest["Cells"]) < len(g["Cells"])
     print("Bot combat and second viewpoint passed", g["Stats"])
 
@@ -139,12 +139,12 @@ def live(c):
     c.page.wait_for_function("t => Number(document.querySelector('.tick b')?.textContent) >= t",
                              arg=now + 8, timeout=11000)
     g = c.report("live-trip")["Game"]
-    assert g["Units"]["u1"]["Trips"] >= 1 and g["Me"]["Spent"] == 6
+    assert g["Units"]["u1"]["Trips"] >= 1 and g["Me"]["ChipSpent"] == 6
     home = g["Units"]["h1"]["At"]
     assert create_unit(c, "工程机", f"{home['X']-1},{home['Y']}")["Queued"]
     expect(c.page.locator(".right-info")).to_contain_text("2 个单位")
     before = c.report("live-second")["Game"]
-    assert before["Units"]["u2"]["Home"] == "h1" and before["Me"]["Spent"] == 12
+    assert before["Units"]["u2"]["Home"] == "h1" and before["Me"]["ChipSpent"] == 12
     return before
 
 
@@ -162,7 +162,7 @@ if __name__ == "__main__":
             loaded = client.report("live-restored")["Game"]
             assert loaded["ID"] == saved["ID"] and loaded["Tick"] > saved["Tick"]
             assert loaded["Units"]["u2"]["Cards"] == saved["Units"]["u2"]["Cards"]
-            assert loaded["Me"]["Spent"] == saved["Me"]["Spent"]
+            assert loaded["Me"]["ChipSpent"] == saved["Me"]["ChipSpent"]
             client.end(app)
             client.finish()
             print("Formal world, custom build, production from earned credit and restart passed")

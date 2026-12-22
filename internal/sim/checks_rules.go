@@ -23,12 +23,12 @@ func init() {
 		p.require(!w.Command("p1", c, false).OK, "普通玩家不能直接发布试验规则")
 		r = p.tick("p1", c)
 		p.require(r.OK && w.Cards[r.Card].Version == 2 && w.Equipped(u, "haul").ID == "return", "发布 v2 不自动迁移现有单位")
-		p.require(p.recharge(u, r.Card).OK && w.Players["p1"].Quota == 4, "用 2 额度装载 v2")
+		p.require(p.recharge(u, r.Card).OK && w.Players["p1"].Chip == 4, "用 2 Chip 装载 v2")
 		w.Advance(7, true)
 		p.require(w.Stats["已交付"] == 30, "新版本发起实际运输")
 		card.When = Expr{Op: "eval"}
 		p.require(!p.tick("p1", c).OK && w.Equipped(u, "haul").ID == r.Card, "非法新版本被拒，旧绑定保留")
-		p.require(p.recharge(u, "return").OK && w.Players["p1"].Quota == 2, "付 2 重新装载旧版")
+		p.require(p.recharge(u, "return").OK && w.Players["p1"].Chip == 2, "付 2 重新装载旧版")
 		copy := w.Clone()
 		p.require(copy.Validate() == nil && copy.Equipped(copy.Units[u.ID], "haul").Version == 1 && copy.Cards[r.Card].Version == 2, "重载保留两个版本和当前绑定")
 	}
@@ -180,7 +180,7 @@ func init() {
 				}
 				old := w.Clone()
 				r := p.tick("p1", cmd)
-				p.require(r.OK == (n >= 1) && e.Bag[Money] == max(0, n-1) && r.Cost == min(n, 1) && w.Players["p1"].Quota == base.Players["p1"].Quota, "%s · 余额 %d · 成功 %t，行动费 %d", Verb(cmd.Op), n, r.OK, r.Cost)
+				p.require(r.OK == (n >= 1) && e.Bag[Money] == max(0, n-1) && r.Cost == min(n, 1) && w.Players["p1"].Chip == base.Players["p1"].Chip, "%s · 余额 %d · 成功 %t，行动费 %d", Verb(cmd.Op), n, r.OK, r.Cost)
 				if !r.OK {
 					if !reflect.DeepEqual(e.Bag, old.Units[e.ID].Bag) || e.At != u.At || w.Units[victim.ID].HP != victim.HP || !reflect.DeepEqual(w.Cells, old.Cells) || w.Core(0).Bag[Wood] != 0 {
 						panic("缺费后有残留变动")

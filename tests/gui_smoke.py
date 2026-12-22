@@ -34,7 +34,7 @@ def tutorial(c):
     c.click("上一步", coach)
     first = c.report("tutorial-first")["Game"]
     assert [first["Units"][k]["Bag"]["credit"] for k in ("h1", "u1")] == [81, 2]
-    assert first["Me"]["Quota"] == 6
+    assert first["Me"]["Chip"] == 6
     c.step_to(13)
     g = c.report("tutorial-two")["Game"]
     assert [g["Units"][k]["Bag"]["credit"] for k in ("h1", "u1")] == [124, 2]
@@ -65,40 +65,44 @@ def mock(c):
     for fault in ("invalid", "denied", "timeout", "deep"):
         c.field("返回场景").select_option(fault)
         failed = c.action("用模拟数据生成", ok=False)
-        assert not failed.get("Card") and not failed.get("Quota")
+        assert not failed.get("Card") and not failed.get("Token")
     c.field("返回场景").select_option("")
     a = c.action("用模拟数据生成")
     b = c.action("用模拟数据生成")
-    assert a["Card"] == b["Card"] and not a.get("Cached") and a["Quota"] == 3
-    assert b["Cached"] and not b.get("Quota")
+    assert a["Card"] == b["Card"] and not a.get("Cached") and a["Token"] == 3
+    assert b["Cached"] and not b.get("Token")
     expect(c.dialog).to_contain_text("模拟 · v2")
     c.photo("03-strategy")
     loaded = c.action(re.compile("^装载到"))
-    assert loaded["Quota"] == 2
+    assert loaded["Chip"] == 2
     reuse = c.action("用模拟数据生成")
-    assert reuse["Cached"] and reuse["Card"] == a["Card"] and not reuse.get("Quota")
-    c.field("本地模拟 · 一个回运条件").fill("带回 25")
+    assert reuse["Cached"] and reuse["Card"] == a["Card"] and not reuse.get("Token")
+    for amount in (25, 24):
+        c.field("本地模拟 · 一个回运条件").fill(f"带回 {amount}")
+        version = c.action("用模拟数据生成")
+        assert version["Token"] == 3 and not version.get("Chip")
+    c.field("本地模拟 · 一个回运条件").fill("带回 23")
     low = c.action("用模拟数据生成", ok=False)
     assert "不足" in low["Message"]
     c.close_dialog()
     c.step_to(7)
     g = c.report("mock-execution")["Game"]
     assert g["Units"]["h1"]["Bag"]["credit"] == 61
-    assert g["Me"]["Quota"] == 1 and g["Me"]["Generated"] == 1
-    assert sum(e["Action"] == "生成" and e["OK"] for e in g["Events"]) == 1
+    assert g["Me"]["Chip"] == 4 and g["Me"]["Token"] == 1 and g["Me"]["Generated"] == 3
+    assert sum(e["Action"] == "生成" and e["OK"] for e in g["Events"]) == 3
     assert sum(e["Action"] == "交付" and "30 credit" in e["Reason"] for e in g["Events"]) == 1
     assert a["Card"] in g["Units"]["u1"]["Cards"]
     # Full early-return path from GUI genesis, without changing cargo by hand.
     c.create("单房教程", source=12)
     c.click("策略")
     c.click("模拟生成")
-    assert c.action("用模拟数据生成")["Quota"] == 3
-    assert c.action(re.compile("^装载到"))["Quota"] == 2
+    assert c.action("用模拟数据生成")["Token"] == 3
+    assert c.action(re.compile("^装载到"))["Chip"] == 2
     c.close_dialog()
     c.step_to(7)
     early = c.report("mock-depleted")["Game"]
     assert early["Units"]["h1"]["Bag"]["credit"] == 43
-    assert early["Units"]["u1"]["Trips"] == 1 and early["Me"]["Quota"] == 1
+    assert early["Units"]["u1"]["Trips"] == 1 and early["Me"]["Chip"] == 4 and early["Me"]["Token"] == 7
     assert sum(e["Action"] == "交付" and "12 credit" in e["Reason"] for e in early["Events"]) == 1
     print("Mock faults, cache, separate billing, threshold and early return passed")
 
@@ -131,12 +135,12 @@ def rules(c):
     c.field("回运阈值").fill("20")
     assert "隔离试跑" in c.action("校验并试跑")["Message"]
     new = c.action("发布新版本")["Card"]
-    assert c.action("装载新版本")["Quota"] == 2
+    assert c.action("装载新版本")["Chip"] == 2
     c.close_dialog()
     c.step_to(7)
     g = c.report("rules-edited")["Game"]
     assert g["Units"]["h1"]["Bag"]["credit"] == 51
-    assert new in g["Units"]["u1"]["Cards"] and g["Me"]["Quota"] == 4
+    assert new in g["Units"]["u1"]["Cards"] and g["Me"]["Chip"] == 4
     c.debug()
     c.click(re.compile("^策略与预设"))
     c.field("从已有版本复制").select_option("return")
@@ -144,7 +148,7 @@ def rules(c):
     c.close_dialog()
     v = c.report("rules-reverted")["Game"]
     assert "return" in v["Units"]["u1"]["Cards"] and new not in v["Units"]["u1"]["Cards"]
-    assert v["Me"]["Quota"] == 2 and v["Cards"][new]["Version"] == 2
+    assert v["Me"]["Chip"] == 2 and v["Cards"][new]["Version"] == 2
     print("Trial, publish, upgrade and explicit rollback passed")
 
 

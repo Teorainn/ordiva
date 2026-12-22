@@ -87,7 +87,7 @@ func (w *World) visibleEvents(v Viewer, visible map[int]bool) []Event {
 		e.Witness = nil
 		if !owned {
 			e.Request = ""
-			e.Quota = 0
+			e.Token, e.Chip, e.TokenGrant, e.ChipGrant = 0, 0, 0, 0
 			e.Fee = 0
 			e.OtherBefore = nil
 			e.OtherAfter = nil

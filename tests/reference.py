@@ -14,18 +14,18 @@ def answer():
     result = {}
     # Tutorial, all fees are one credit. Material, loaded fuel and the
     # production action come from the same base, not its entire room.
-    base, pocket, quota = 100 - 60 - 8 - 1, 8, 10 - 2 * 2
-    initial = [base, pocket, quota]
+    base, pocket, tokens, chips = 100 - 60 - 8 - 1, 8, 10, 10 - 2 * 2
+    initial = [base, pocket, tokens, chips]
     base += 50
     pocket += 50 - 50 - 2 * 2 - 2
-    first = [base, pocket, quota]
+    first = [base, pocket, tokens, chips]
     resupply = 8 + 1 - pocket
     base -= resupply
     pocket += resupply - 1
     base += 50
     pocket -= 6
-    second = [base, pocket, quota]
-    assert [initial, first, second] == [[31, 8, 6], [81, 2, 6], [124, 2, 6]]
+    second = [base, pocket, tokens, chips]
+    assert [initial, first, second] == [[31, 8, 10, 6], [81, 2, 10, 6], [124, 2, 10, 6]]
     result["tutorial"] = {"initial": initial, "first": first, "second": second, "resupply": resupply}
 
     # Strict upper endpoint, no reduction of rejected orders.
@@ -53,8 +53,8 @@ def answer():
     clock = [37 + floor(F(t) - 20) for t in ("20", "25.8", "25.8", "26")]
     assert clock == [37, 42, 42, 43]
     result["time"] = clock
-    result["quota"] = {"new": 3, "loads": 6, "executions": 300, "total": 3 + 3 * 2 + 3 * 100 * 0}
-    assert result["quota"]["total"] == 9
+    result["resources"] = {"Token": 3 + 300 * 0, "Chip": 3 * 2 + 300 * 0, "executions": 300}
+    assert (result["resources"]["Token"], result["resources"]["Chip"]) == (3, 6)
 
     def price(value, loss):
         buy = max(floor(value) + 1, ceil(value + loss))

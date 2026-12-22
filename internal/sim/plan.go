@@ -43,8 +43,8 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 		}
 		cfg, _ := Plan(kind)
 		card := w.Equipped(e, "factory")
-		if e.Bag[Money] < card.Amount+cfg.BOM[Money]+cfg.Fuel+w.Cost() || p.Quota < len(cfg.Cards)*w.Config.LoadFee {
-			return wait("达不到再生产保留额或装载额度不足")
+		if e.Bag[Money] < card.Amount+cfg.BOM[Money]+cfg.Fuel+w.Cost() || p.Chip < len(cfg.Cards)*w.Config.LoadFee {
+			return wait("达不到再生产保留额或Chip 不足")
 		}
 		for _, d := range Directions {
 			at := e.At.Add(d)

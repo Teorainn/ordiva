@@ -107,25 +107,27 @@ type Evolution struct {
 	Period, Delta, Start, Limit int
 }
 type Config struct {
-	Period, Amount, Cap, Fee, Upkeep, MaintainEvery, GrantEvery, Grant, QuotaMax, GenFee, LoadFee int
-	TickMS                                                                                        int
+	Period, Amount, Cap, Fee, Upkeep, MaintainEvery, GrantEvery int
+	TokenGrant, ChipGrant, TokenMax, ChipMax, GenFee, LoadFee   int
+	TickMS                                                      int
 }
 
 func Defaults() Config {
-	return Config{Period: 12, Amount: 100, Cap: 1000, Fee: 1, Upkeep: 1, MaintainEvery: 12, GrantEvery: 30, Grant: 8, QuotaMax: 80, GenFee: 3, LoadFee: 2, TickMS: 1000}
+	return Config{Period: 12, Amount: 100, Cap: 1000, Fee: 1, Upkeep: 1, MaintainEvery: 12, GrantEvery: 30, TokenGrant: 8, ChipGrant: 8, TokenMax: 80, ChipMax: 80, GenFee: 3, LoadFee: 2, TickMS: 1000}
 }
 
 type Spec struct {
-	Name, Mode, Scenario                                                   string
-	Seed                                                                   int64
-	Players, Cap, Initial, SourceInitial, Period, TickMS                   int
-	Fee, Upkeep, MaintainEvery, GrantEvery, Grant, GenFee, LoadFee, Amount int
-	Blank, Extra                                                           bool
+	Name, Mode, Scenario                                                                   string
+	Seed                                                                                   int64
+	Players, Cap, Initial, SourceInitial, Period, TickMS                                   int
+	Fee, Upkeep, MaintainEvery, GrantEvery, TokenGrant, ChipGrant, GenFee, LoadFee, Amount int
+	Blank, Extra                                                                           bool
 }
 type Player struct {
-	ID, Name                        string
-	Quota, Spent, Generated, Loaded int
-	Bot                             bool
+	ID, Name                           string
+	Token, Chip, TokenSpent, ChipSpent int
+	Generated, Imported, Loaded        int
+	Bot                                bool
 }
 type Cell struct {
 	Values     Stock
@@ -169,15 +171,16 @@ type Event struct {
 	Actor, Owner, Target, Action, Reason, Rule, Request string
 	At                                                  Pos
 	OK                                                  bool
-	Fee, Quota                                          int
+	Fee, Token, Chip                                    int
+	TokenGrant, ChipGrant                               int   `json:",omitempty"`
 	Before, After, OtherBefore, OtherAfter              Stock `json:",omitempty"`
 }
 type Result struct {
-	OK                bool
-	Message           string
-	ID, Card, Request string `json:",omitempty"`
-	Cached, Queued    bool   `json:",omitempty"`
-	Cost, Quota, Seq  int    `json:",omitempty"`
+	OK                     bool
+	Message                string
+	ID, Card, Request      string `json:",omitempty"`
+	Cached, Queued         bool   `json:",omitempty"`
+	Cost, Token, Chip, Seq int    `json:",omitempty"`
 }
 
 func Yes(s string) Result { return Result{OK: true, Message: s} }
@@ -321,11 +324,14 @@ func (w *World) Log(e Event) Result {
 		w.Stats[e.Action]++
 		w.recordLesson(e)
 		w.Stats["行动费"] += e.Fee
-		w.Stats["额度支出"] += e.Quota
+		w.Stats["Token 支出"] += e.Token
+		w.Stats["Chip 支出"] += e.Chip
+		w.Stats["Token 补给"] += e.TokenGrant
+		w.Stats["Chip 补给"] += e.ChipGrant
 	} else {
 		w.Stats["拒绝"]++
 	}
-	result := Result{OK: e.OK, Message: e.Reason, Seq: e.Seq, Cost: e.Fee, Quota: e.Quota, ID: e.Target, Request: e.Request}
+	result := Result{OK: e.OK, Message: e.Reason, Seq: e.Seq, Cost: e.Fee, Token: e.Token, Chip: e.Chip, ID: e.Target, Request: e.Request}
 	if e.Request != "" {
 		w.Results[e.Request] = result
 	}

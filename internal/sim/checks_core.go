@@ -169,20 +169,20 @@ func init() {
 		h.Bag[Money] = 68
 		p.require(!w.produce(one("p1", c)).OK && h.Bag[Money] == 68, "本地缺 1，拒绝生产")
 		h.Bag[Money] = 100
-		credit.Quota = 3
+		credit.Chip = 3
 		p.require(!w.produce(one("p1", c)).OK && h.Bag[Money] == 100, "装载缺 1，整笔回退")
-		credit.Quota = 10
+		credit.Chip = 10
 		res := w.produce(one("p1", c))
 		p.require(res.OK && w.Units[res.ID].Value == 50 && h.Bag[Money] == 31, "60 制造 + 1 行动 + 8 启动，内含价值 50")
 		h.Bag[Money] = 100
-		p.require(!w.produce(one("p1", c)).OK && h.Bag[Money] == 100 && credit.Quota == 6, "重复占格未扣费")
+		p.require(!w.produce(one("p1", c)).OK && h.Bag[Money] == 100 && credit.Chip == 6, "重复占格未扣费")
 	}
 	cases[10] = func(p *probe) {
 		w := p.lab()
 		c := Command{Actor: "h1", Op: "generate", Goal: "带回 30，来源空了先回来"}
 		r := w.Generate("p1", c, "mock", Mock)
 		p.require(r.OK, "模拟生成成功")
-		before := w.Players["p1"].Spent
+		before := w.Players["p1"].TokenSpent
 		for _, d := range Directions[:3] {
 			x := w.produce(one("p1", Command{Actor: "h1", Kind: "courier", At: w.Core(0).At.Add(d), Cards: []string{r.Card}}))
 			p.require(x.OK, "装载到 %s", x.ID)
@@ -193,19 +193,19 @@ func init() {
 				}
 			}
 		}
-		p.require(before == w.Config.GenFee && w.Players["p1"].Spent == before+3*w.Config.LoadFee, "300 次触发，生成和装载共扣 %d", w.Players["p1"].Spent)
+		p.require(before == w.Config.GenFee && w.Players["p1"].TokenSpent == before && w.Players["p1"].ChipSpent == 3*w.Config.LoadFee, "300 次触发，生成扣 %d Token，装载扣 %d Chip", before, w.Players["p1"].ChipSpent)
 	}
 	cases[11] = func(p *probe) {
 		w := p.tutorial()
 		u := w.Players["p1"]
-		u.Quota = 0
+		u.Token, u.Chip = 0, 0
 		r := w.Generate("p1", Command{Actor: "h1", Goal: "带回 30"}, "mock", Mock)
-		p.require(!r.OK, "额度不足不能生成")
+		p.require(!r.OK, "Token 不足不能生成")
 		w.Advance(6, true)
-		p.require(w.Units["u1"].Trips == 1, "无额度正常回运")
+		p.require(w.Units["u1"].Trips == 1, "无 Token 和 Chip 正常回运")
 		w.Advance(30, true)
 		w.Advance(30, true)
-		p.require(u.Quota == w.Config.Grant, "重复读取不重复发放 · %d", u.Quota)
+		p.require(u.Token == w.Config.TokenGrant && u.Chip == w.Config.ChipGrant, "重复读取不重复发放 · %d Token / %d Chip", u.Token, u.Chip)
 	}
 	cases[12] = func(p *probe) {
 		w := p.lab()
@@ -241,11 +241,11 @@ func init() {
 		w.Cards["route"] = ability
 		p.require(key != w.CacheKey("p1", request, "mock"), "引用的寻路能力版本改变后隔离缓存")
 		w.Cards["route"] = Presets()["route"]
-		prev := w.Players["p2"].Quota
+		prev := w.Players["p2"].Token
 		for _, f := range []string{"invalid", "denied", "deep", "timeout"} {
 			c.Fault = f
 			r := w.Generate("p2", c, "mock", Mock)
-			p.require(!r.OK && w.Players["p2"].Quota == prev, "%s · %s", f, r.Message)
+			p.require(!r.OK && w.Players["p2"].Token == prev, "%s · %s", f, r.Message)
 		}
 		p.require(!slices.Contains(w.Units["h2"].Cards, a.Card), "无越权卡绑定")
 	}

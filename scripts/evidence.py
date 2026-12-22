@@ -78,7 +78,7 @@ def inspect_exports(engine):
     ref = load("reference")
     for name in ("first", "two"):
         g = load(f"tutorial-{name}")["Game"]
-        actual = [g["Units"][i]["Bag"]["credit"] for i in ("h1", "u1")] + [g["Me"]["Quota"]]
+        actual = [g["Units"][i]["Bag"]["credit"] for i in ("h1", "u1")] + [g["Me"]["Token"], g["Me"]["Chip"]]
         assert actual == ref["tutorial"]["first" if name == "first" else "second"]
     lan = load("lan-check")
     assert lan["PhysicalDevices"] == 1

@@ -240,7 +240,7 @@ function Rules() {
           {explain(rule)} · {amount}
         </Pair>
         <Pair label="实际行动费 / 装载费">
-          {g.Config.Fee} credit / {g.Config.LoadFee} 额度
+          {g.Config.Fee} credit / {g.Config.LoadFee} Chip
         </Pair>
         <details>
           <summary>查看结构化 DSL</summary>
@@ -557,20 +557,25 @@ function Models() {
         <>
           <div className="well">
             <h3>确定性回运规则 · 本地模拟</h3>
-            <Pair label="可用额度">
-              {g.Me.Quota} / {g.Config.QuotaMax}
+            <Pair label="可用 Token">
+              {g.Me.Token} / {g.Config.TokenMax}
+            </Pair>
+            <Pair label="可用 Chip">
+              {g.Me.Chip} / {g.Config.ChipMax}
             </Pair>
             <Pair label="生成 / 实际装载">
               {g.Me.Generated} / {g.Me.Loaded} 次
             </Pair>
             <Pair label="单次生成 / 每份装载">
-              {g.Config.GenFee} / {g.Config.LoadFee} 额度
+              {g.Config.GenFee} Token / {g.Config.LoadFee} Chip
             </Pair>
-            <Pair label="累计支出">{g.Me.Spent} 额度</Pair>
+            <Pair label="累计支出">
+              {g.Me.TokenSpent} Token / {g.Me.ChipSpent} Chip
+            </Pair>
             <Pair label="真实费用">0</Pair>
             <Tip>
-              每 {g.Config.GrantEvery} 步补发 {g.Config.Grant}
-              。同一玩家、模型、目标和能力可复用卡版本。执行已装卡的条件判断不扣额度。
+              每 {g.Config.GrantEvery} 步补发 {g.Config.TokenGrant} Token、{g.Config.ChipGrant} Chip
+              。同一玩家、模型、目标和能力可复用卡版本。执行已装卡的条件判断不扣 Token 和 Chip。
             </Tip>
           </div>
           <button className="primary" onClick={() => open('cards')}>
@@ -582,7 +587,7 @@ function Models() {
             .map((e) => (
               <div className="well" key={e.Seq}>
                 <b>
-                  #{e.Seq} · {e.Action} · {e.Quota} 额度
+                  #{e.Seq} · {e.Action} · {e.Token} Token / {e.Chip} Chip
                 </b>
                 <p>{e.Reason}</p>
               </div>

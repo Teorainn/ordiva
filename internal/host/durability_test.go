@@ -74,7 +74,7 @@ func TestFinalReceiptSurvivesRestart(t *testing.T) {
 	now += 1000
 	s, k = testServer(t, dir, &now)
 	res := s.Act(k, req)
-	if !res.OK || res.ID != "u2" || res.Queued || res.Quota != 4 || res.Cost != 1 || res.Request != req.ID || res.Seq == 0 {
+	if !res.OK || res.ID != "u2" || res.Queued || res.Chip != 4 || res.Cost != 1 || res.Request != req.ID || res.Seq == 0 {
 		t.Fatal(res)
 	}
 	if len(s.worlds[id].World.Results) != 0 {
@@ -97,7 +97,7 @@ func TestMockReceiptAndRevokedScan(t *testing.T) {
 	id := s.active
 	request := Request{World: id, ID: "generate000", Cmd: sim.Command{Op: "generate", Mode: "mock", Actor: "u1", Goal: "有 30 就交回生产点，来源空了时有货也先回来"}}
 	res := s.Act(k, request)
-	if !res.OK || res.Card == "" || res.Quota != 3 || res.Cached {
+	if !res.OK || res.Card == "" || res.Token != 3 || res.Cached {
 		t.Fatal(res)
 	}
 	if err := s.Close(); err != nil {
@@ -109,7 +109,7 @@ func TestMockReceiptAndRevokedScan(t *testing.T) {
 		t.Fatal("duplicate lost card", dup)
 	}
 	request.ID = "generate001"
-	if hit := s.Act(k, request); !hit.Cached || hit.Card != res.Card || hit.Quota != 0 || !hit.OK {
+	if hit := s.Act(k, request); !hit.Cached || hit.Card != res.Card || hit.Token != 0 || !hit.OK {
 		t.Fatal("cache miss", hit)
 	}
 	w := s.worlds[id].World

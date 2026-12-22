@@ -44,7 +44,8 @@ export function Worlds({ preferred }: { preferred?: string }) {
     Upkeep: 1,
     MaintainEvery: 12,
     GrantEvery: 30,
-    Grant: 8,
+    TokenGrant: 8,
+    ChipGrant: 8,
     GenFee: 3,
     LoadFee: 2,
     Amount: 100,
@@ -201,7 +202,7 @@ export function Worlds({ preferred }: { preferred?: string }) {
               {crossing && (
                 <Tip>
                   第 1、2 席各从生产点支付 {101 + spec.Fee} credit 和 {5 * spec.LoadFee}{' '}
-                  额度。先锋机沿实际路线抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。
+                  Chip。先锋机沿实际路线抵达房界并待命，双方点击准备后再争同一格。其余生产由玩家自行安排。
                 </Tip>
               )}
             </div>
@@ -266,28 +267,35 @@ export function Worlds({ preferred }: { preferred?: string }) {
                 max={50}
               />
               <NumberField
-                label="补发额度周期（步）"
+                label="策略资源补给周期（步）"
                 value={spec.GrantEvery}
                 set={(GrantEvery) => patch({ GrantEvery })}
                 min={1}
                 max={10000}
               />
               <NumberField
-                label="每期补发额度"
-                value={spec.Grant}
-                set={(Grant) => patch({ Grant })}
+                label="每期补给 Token"
+                value={spec.TokenGrant}
+                set={(TokenGrant) => patch({ TokenGrant })}
                 min={1}
                 max={80}
               />
               <NumberField
-                label="单次生成额度"
+                label="每期补给 Chip"
+                value={spec.ChipGrant}
+                set={(ChipGrant) => patch({ ChipGrant })}
+                min={1}
+                max={80}
+              />
+              <NumberField
+                label="每次生成所需 Token"
                 value={spec.GenFee}
                 set={(GenFee) => patch({ GenFee })}
                 min={1}
                 max={80}
               />
               <NumberField
-                label="每张装载额度"
+                label="每张装载所需 Chip"
                 value={spec.LoadFee}
                 set={(LoadFee) => patch({ LoadFee })}
                 min={1}

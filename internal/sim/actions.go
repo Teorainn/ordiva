@@ -55,12 +55,12 @@ func (w *World) produce(i Intent) Result {
 	if len(c.Cards) == 0 || isFixed(c.Kind) && !slices.Equal(c.Cards, b.Cards) {
 		return w.Reject(i, "请检查装载组合和建筑类型")
 	}
-	quota, err := w.loadCost(i.Player, "T2", b.Kind, c.Cards)
+	chips, err := w.loadCost(i.Player, "T2", b.Kind, c.Cards)
 	if err != nil {
 		return w.Reject(i, err.Error())
 	}
-	if p.Quota < quota {
-		return w.Reject(i, fmt.Sprintf("装载需 %d 额度，尚缺 %d", quota, quota-p.Quota))
+	if p.Chip < chips {
+		return w.Reject(i, fmt.Sprintf("装载需 %d Chip，尚缺 %d", chips, chips-p.Chip))
 	}
 	if c.Amount < 0 || c.Amount > w.Defs[Money].High() {
 		return w.Reject(i, "启动资金无效")
@@ -93,11 +93,9 @@ func (w *World) produce(i Intent) Result {
 	w.applySignal(e)
 	before := h.Bag
 	h.Bag = after
-	p.Quota -= quota
-	p.Spent += quota
-	p.Loaded += len(c.Cards)
+	p.payLoad(chips, len(c.Cards))
 	w.Units[id] = e
-	return w.Log(Event{Actor: h.ID, Target: id, At: e.At, Action: "生产", OK: true, Rule: i.Rule + " · " + cardsLabel(c.Cards), Request: c.Request, Reason: fmt.Sprintf("%s 出生 · 制造投入 %d，内含价值 %d，启动转账 %d", e.Name, b.BOM[Money], b.Value, b.Fuel), Before: before, After: after.Clone(), OtherAfter: bag.Clone(), Fee: w.Cost(), Quota: quota})
+	return w.Log(Event{Actor: h.ID, Target: id, At: e.At, Action: "生产", OK: true, Rule: i.Rule + " · " + cardsLabel(c.Cards), Request: c.Request, Reason: fmt.Sprintf("%s 出生 · 制造投入 %d，内含价值 %d，启动转账 %d", e.Name, b.BOM[Money], b.Value, b.Fuel), Before: before, After: after.Clone(), OtherAfter: bag.Clone(), Fee: w.Cost(), Chip: chips})
 }
 func (w *World) paid(i Intent, reason string, e *Entity, prev Stock, other, after Stock) Result {
 	return w.Log(Event{Actor: e.ID, Target: i.Cmd.Target, Action: Verb(i.Cmd.Op), Request: i.Cmd.Request, Rule: i.Rule, Reason: reason, Fee: w.Cost(), Before: prev, After: e.Bag.Clone(), OtherBefore: other, OtherAfter: after, OK: true})

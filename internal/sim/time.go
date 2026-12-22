@@ -109,10 +109,12 @@ func (w *World) periodic() {
 	if w.Tick%w.Config.GrantEvery == 0 {
 		for _, id := range Keys(w.Players) {
 			p := w.Players[id]
-			grant := min(w.Config.Grant, max(0, w.Config.QuotaMax-p.Quota))
-			if grant > 0 {
-				p.Quota += grant
-				w.Log(Event{Owner: p.ID, Action: "额度补发", Rule: "host", OK: true, Reason: fmt.Sprintf("Host 发放 %d，余额 %d", grant, p.Quota)})
+			tokens := min(w.Config.TokenGrant, max(0, w.Config.TokenMax-p.Token))
+			chips := min(w.Config.ChipGrant, max(0, w.Config.ChipMax-p.Chip))
+			if tokens > 0 || chips > 0 {
+				p.Token += tokens
+				p.Chip += chips
+				w.Log(Event{Owner: p.ID, Action: "策略资源补发", Rule: "grant", OK: true, TokenGrant: tokens, ChipGrant: chips, Reason: fmt.Sprintf("补发 %d Token、%d Chip，余额 %d Token、%d Chip", tokens, chips, p.Token, p.Chip)})
 			}
 		}
 	}

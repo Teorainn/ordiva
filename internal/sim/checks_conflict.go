@@ -101,14 +101,14 @@ func init() {
 		h.Owner, h.At = "p1", root.At
 		u := w.addTarget(h.At, true)
 		u.Owner, u.Home = "p2", "h2"
-		before, q := h.Bag.Clone(), w.Players["p1"].Quota
+		before, q := h.Bag.Clone(), w.Players["p1"].Chip
 		cmds := []Intent{
 			one("p1", Command{Op: "produce", Actor: h.ID, Kind: "courier", At: h.At.Add(Pos{1, 0}), Request: "birth"}),
 			one("p2", Command{Op: "invade", Actor: u.ID, Target: h.ID, Request: "drop"}),
 		}
 		w.Pending = cmds
 		w.Step()
-		p.require(h.Disabled && w.Results["drop"].OK && !w.Results["birth"].OK && reflect.DeepEqual(h.Bag, before) && q == w.Players["p1"].Quota && w.Occupant(h.At.Add(Pos{1, 0})) == nil, "先投放，未提交的生产没有扣费、装卡或占位")
+		p.require(h.Disabled && w.Results["drop"].OK && !w.Results["birth"].OK && reflect.DeepEqual(h.Bag, before) && q == w.Players["p1"].Chip && w.Occupant(h.At.Add(Pos{1, 0})) == nil, "先投放，未提交的生产没有扣费、装卡或占位")
 		for _, id := range []string{h.ID, h.Invader, u.ID} {
 			p.require(!p.tick(w.Units[id].Owner, Command{Op: "write", Actor: id, Target: h.ID, At: h.At, Name: Money, Value: 999}).OK && reflect.DeepEqual(before, h.Bag), "%s 不能改信用余额", id)
 		}
@@ -260,10 +260,10 @@ func init() {
 	}
 	cases[24] = func(p *probe) {
 		w := p.tutorial()
-		w.Players["p1"].Quota = 0
+		w.Players["p1"].Chip = 0
 		w.ClockHidden = true
 		w = p.start(Spec{Mode: "live", Players: 3})
-		p.require(!w.Sandbox() && w.Counter == 0 && len(w.Binds) == 1 && !w.ClockHidden && w.Players["p1"].Quota == 40, "资产、权限和装载独立")
+		p.require(!w.Sandbox() && w.Counter == 0 && len(w.Binds) == 1 && !w.ClockHidden && w.Players["p1"].Chip == 40, "资产、权限和装载独立")
 		for _, op := range []string{"disarm", "restore", "hideTick", "train", "setVar", "pause"} {
 			p.require(!w.Command("p1", Command{Op: op, Enable: true}, true).OK, "正式世界拒绝 %s", op)
 		}
