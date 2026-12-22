@@ -52,6 +52,31 @@ def layout(c):
     assert all(v["overflow"] <= 1 for sizes in records.values() for v in sizes.values())
 
 
+def english_layout(c):
+    c.click("切换到英语")
+    page = c.page
+    for width, height in [(1440, 900), (1280, 720), (1024, 768), (820, 900), (768, 1024),
+                          (580, 820), (420, 877), (390, 844), (360, 740)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(150)
+        for name in (".bar", ".rail-scroll", ".dock", ".shell", ".map-tools", ".map"):
+            assert measure(c, name)["overflow"] <= 1, (width, name)
+        if width in (360, 1280):
+            c.photo("english-" + str(width))
+        for btn in ("Production", "Cards", "Craft", "Defense", "Ledger", "Orders"):
+            c.click(btn, page.locator(".dock") if btn not in ("Ledger", "Orders") else None)
+            expect(c.dialog).to_be_visible()
+            clipped = c.dialog.evaluate("""el => [...el.querySelectorAll(
+                '.dialog-scroll,.dialog-head,.pair,button,.row,.stack,.well,select,.list-choice,.cols,.seg'
+                )].filter(e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 2)
+                .map(e => [e.className || e.tagName, e.innerText.slice(0,24), e.scrollWidth-e.clientWidth])""")
+            assert not clipped, (width, btn, clipped)
+            page.keyboard.press("Escape")
+            expect(c.dialog).to_have_count(0)
+    c.click("Switch to Chinese")
+    print("English UI and six dialogs fit nine widths from 360 to 1440")
+
+
 def controls(c):
     c.page.set_viewport_size({"width": 1280, "height": 800})
     start = c.report("layout-spawn")["Game"]["Units"]["u1"]["At"]
@@ -94,6 +119,7 @@ if __name__ == "__main__":
     with suite() as (browser, directory), host(directory) as (app, launcher):
         client = Client(browser, launcher.read_text()).startup()
         layout(client)
+        english_layout(client)
         controls(client)
         client.end(app)
         client.finish()

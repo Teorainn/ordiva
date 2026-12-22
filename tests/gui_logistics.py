@@ -106,10 +106,66 @@ def scout(c):
     print("Scout used seven decisions, refused out-of-range read and excess collection, guarded, delivered and fought")
 
 
+def all_goals(c):
+    # One ordinary practice world can satisfy every goal. Check that passing
+    # through lessons early did not count as progress, then finish all nine.
+    c.create("独立练习", initial=600)
+    coach = c.page.locator(".coach")
+    expect(c.button("完成本课", coach)).to_be_disabled()
+    create_unit(c, "采运机", "7,6")
+    c.advance(14)
+    c.click("生产")
+    c.click(re.compile(r"^工程机\s*\d+ 耐久"), c.dialog)
+    c.switch("自选已生成的策略卡", True)
+    c.click("获取信息 v1")
+    c.field("出生位 · 相邻空格").select_option("5,6")
+    assert c.action("生产工程机")["Chip"] == 4
+    c.close_dialog()
+    c.click("定位实体")
+    c.click(re.compile("工程机"), c.dialog)
+    c.click("调整指令")
+    order(c, "破障", pos="5,4")
+    c.close_dialog()
+    c.advance(6)
+    c.click("策略")
+    c.field("装载对象").select_option("u1")
+    c.click("模拟生成")
+    assert c.action("用模拟数据生成")["Token"] == 3
+    assert c.action(re.compile("^装载到"))["Chip"] == 2
+    c.close_dialog()
+    c.click("制造")
+    for material in ["木材", "木材", "木材", "木板"]:
+        c.click(material, c.dialog)
+        c.action("执行配方 · " + material)
+    c.close_dialog()
+    create_unit(c, "城墙", "6,7", fixed=True)
+    c.click("防御", c.page.locator(".dock"))
+    c.action("封锁外部写入 · 2 芯片")
+    c.action("放行交付 · 2 芯片")
+    c.field("白名单 · 仅交付到此处").select_option("u1")
+    c.action("封锁并放行交付")
+    c.close_dialog()
+    c.page.reload()
+    c.startup()
+    state = c.report("practice-goals")["Game"]
+    assert state["Lessons"] == [True]*9, state["Lessons"]
+    c.click("引导")
+    coach.locator(".steps button").first.click()
+    for i in range(9):
+        expect(coach.locator(".fraction b")).to_have_text(f"{i+1:02}")
+        expect(c.button("完成本课", coach)).to_be_enabled()
+        c.click("完成本课", coach)
+    expect(coach).to_contain_text("已达成 9 / 9")
+    c.page.reload()
+    c.startup()
+    expect(coach).to_contain_text("已达成 9 / 9")
+    print("Practice goals 9/9 completed through UI, with progress retained across reloads")
+
+
 if __name__ == "__main__":
     with suite() as (browser, directory), host(directory) as (app, launcher):
         client = Client(browser, launcher.read_text()).startup()
-        for case in (depot, factory, scout):
+        for case in (depot, factory, scout, all_goals):
             case(client)
         client.end(app)
         client.finish()

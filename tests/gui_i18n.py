@@ -193,6 +193,56 @@ def playing_in_english(c):
     print("English play, retained drafts, prompts, receipts, search and wire values passed")
 
 
+def world_feedback(c):
+    c.create("独立练习", initial=600)
+    c.click("生产")
+    c.click("固定设施", c.dialog)
+    c.click(re.compile(r"^城墙\s*\d+ 耐久"), c.dialog)
+    c.field("建筑位置 · 五格内").select_option("5,6")
+    c.action("生产城墙", ok=False)
+    both(c, "missing materials")
+    c.close_dialog()
+    c.click("制造")
+    c.click("木材", c.dialog)
+    c.action("执行配方 · 木材")
+    both(c, "completed recipe")
+    c.close_dialog()
+    c.create("多方推演", seats=3, extra=True)
+    c.debug()
+    c.switch("全视觉", True)
+    c.switch("全情报", True)
+    c.field("暂停时推进步数").fill("95")
+    c.action("推进")
+    both(c, "bots, debug view")
+    c.close_dialog()
+    c.click("世界")
+    both(c, "bots, world")
+    c.page.locator(".district").last.click()
+    for button in ("定位实体", "账本"):
+        c.click(button)
+        both(c, "bots " + button)
+        c.close_dialog()
+    c.create("隔离试验", scenario="root")
+    c.debug()
+    c.switch("全视觉", True)
+    c.switch("全情报", True)
+    c.action("发起同格投放")
+    both(c, "T4 inspection")
+    c.close_dialog()
+    c.step_to(2)
+    c.click("账本")
+    both(c, "T4 ledger")
+    c.close_dialog()
+    c.create("局域网")
+    c.click("局域网联机")
+    c.dialog.get_by_text("只有一台电脑", exact=True).click()
+    c.action("开启同机双端预检")
+    both(c, "multiplayer host")
+    c.action("结束联机会话")
+    c.close_dialog()
+    print("Bilingual world feedback, simulation, combat and LAN controls passed")
+
+
 def unavailable_storage(browser, link):
     page = browser.new_page(locale="en-US")
     try:
@@ -229,5 +279,6 @@ if __name__ == "__main__":
         try:
             tour(client)
             playing_in_english(client)
+            world_feedback(client)
         finally:
             client.finish()

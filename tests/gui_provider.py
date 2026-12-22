@@ -195,6 +195,60 @@ def flow(c, service, directory):
         assert all(s.encode() not in path.read_bytes() for s in secrets)
     print("External JSON, duplicate/permission rejection, no fake generation, Chip only, no secrets at Host passed")
 
+    # Revise an imported card twice via the same browser. Registration only
+    # debits Token and does not hot-swap a running card. A fresh load costs Chip.
+    imported = result["Card"]
+    selected = imported
+    before = len(service.calls)
+    enter(c)
+    c.field("模型名称").fill(MODEL)
+    c.field("API 密钥").fill(KEY)
+    c.field("本机口令").fill(PASSWORD)
+    c.field("接口地址").fill(service.base)
+    c.click("加密保存并解锁")
+    for amount in (24, 22, 20):
+        expect(c.dialog).to_contain_text("个人接口已解锁")
+        c.field("新建或修改").select_option(selected)
+        c.field("策略目标").fill(f"Return with {amount}")
+        previous = 30 if selected == imported else amount + 2
+        service.content = json.dumps({**CARD, "Amount": amount, "When": {**CARD["When"], "N": amount}})
+        revision = c.action("生成并校验")
+        sent = service.calls[-1][3]["messages"][0]["content"]
+        assert "待修改的条件与数量" in sent and f'"Amount":{previous},' in sent
+        assert f"Return with {amount}" in sent
+        assert revision["Token"] == 3 and not revision.get("Chip") and not revision.get("Cost")
+        selected = revision["Card"]
+        c.click("个人接口")
+        c.field("本机口令").fill(PASSWORD)
+        c.click("解锁接口")
+    expect(c.dialog).to_contain_text("词元不足，未请求模型")
+    expect(c.button("生成并校验")).to_be_disabled()
+    assert len(service.calls) == before + 3
+    c.close_dialog()
+    g = c.report("card-revisions")["Game"]
+    assert g["Cards"][imported]["Amount"] == 30 and g["Cards"][selected]["Amount"] == 20
+    assert g["Cards"][selected]["Version"] == g["Cards"][imported]["Version"] + 3
+    assert imported in g["Units"]["u1"]["Cards"] and selected not in g["Units"]["u1"]["Cards"]
+    assert [g["Me"][k] for k in ("Token","Chip","Generated","Imported")] == [1,4,3,1]
+    c.click("策略")
+    c.click("异地导入")
+    c.field("新建或修改").select_option(selected)
+    assert '"Amount":20,' in c.field("完整生成提示词").input_value()
+    c.field("决策卡 JSON").fill(json.dumps({**CARD, "Name": "Restored"}))
+    again = c.action("校验并导入")
+    assert not again.get("Token") and not again.get("Chip")
+    assert c.action(re.compile("^装载到"))["Chip"] == 2
+    c.close_dialog()
+    g = c.report("card-reloaded")["Game"]
+    assert [g["Me"][k] for k in ("Token","Chip","Generated","Imported")] == [1,2,3,2]
+    assert again["Card"] in g["Units"]["u1"]["Cards"] and imported not in g["Units"]["u1"]["Cards"]
+    assert len(service.calls) == before + 3 and not unsafe
+    assert_private(c, secrets)
+    assert c.external == ["fetch"] * 3
+    c.external.clear()
+    print("API revisions, unchanged live binding, low Token and explicit Chip-only reload passed")
+
+
 
 def guest_api(browser, h, service):
     h.create("局域网")
