@@ -28,7 +28,7 @@ def building(c):
     stock = before["Units"]["h1"]["Bag"]
     assert [stock[k] for k in ("木材", "木板", "石材", "credit")] == [1, 1, 1, 553]
     create_unit(c, "城墙", "5,6", fixed=True)
-    create_unit(c, "credit 库", "6,7", fixed=True)
+    create_unit(c, "信用币库", "6,7", fixed=True)
     create_unit(c, "哨塔", "8,5", fixed=True)
     create_unit(c, "全能机", "7,6")
     c.click("定位实体")
@@ -52,7 +52,7 @@ def building(c):
 def defenses(c):
     c.create("单房教程")
     c.click("防御", c.page.locator(".dock"))
-    c.action("拦截投放 · 2 Chip")
+    c.action("拦截投放 · 2 芯片")
     c.action("拦截投放")
     c.action("启动本体投放训练")
     c.close_dialog()

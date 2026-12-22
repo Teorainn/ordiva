@@ -39,7 +39,7 @@ def layout(c):
             c.close_dialog()
         for btn in ("放大地图", "缩小地图", "复位视角", "图层"):
             c.click(btn)
-        c.click("credit", c.page.locator(".layer-menu"))
+        c.click("信用币", c.page.locator(".layer-menu"))
         c.click("实体", c.page.locator(".layer-caption"))
         c.click("退出图层")
         c.click("世界")

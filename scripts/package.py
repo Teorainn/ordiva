@@ -134,7 +134,7 @@ def desktop(target):
     # A plain text fallback for systems whose browser disables local HTML.
     play = (ROOT / "docs/PLAY.md").read_text(encoding="utf-8").split("## 独立练习与正式世界")[0]
     quick = re.sub(r"^#+ ", "", play, flags=re.MULTILINE).replace("**", "").replace("`", "")
-    quick += "退出和恢复\n\n点击「设置与退出 → 保存并退出 Host」，等待「世界已保存」。下次双击时恢复原档。\n"
+    quick += "退出和恢复\n\n点击「设置与退出 → 保存并退出主机」，等待「世界已保存」。下次双击时恢复原档。\n"
     quick += "仅关闭浏览器标签页，Host 仍会运行。存档位于同目录的 Ordiva-data 文件夹中。\n"
     (OUT / "快速开始.txt").write_bytes(quick.encode())
     payload["快速开始.txt"] = quick.encode()

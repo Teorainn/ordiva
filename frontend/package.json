@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#ui/jsx-runtime": "./src/i18n/jsx-runtime.ts",
+    "#ui/jsx-dev-runtime": "./src/i18n/jsx-dev-runtime.ts"
+  },
   "scripts": {
     "build": "tsc --noEmit && vite build --outDir ../internal/ui/site --emptyOutDir",
     "check": "tsc --noEmit"

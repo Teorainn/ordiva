@@ -1,3 +1,5 @@
+import { t, worldTitle } from './i18n/display'
+import { language, local, setLanguage } from './language'
 import { useState } from 'react'
 import {
   BookOpen,
@@ -108,10 +110,10 @@ export function Worlds({ preferred }: { preferred?: string }) {
               }}
             >
               <div className="flex">
-                <h3>{s.Name}</h3>
+                <h3 translate="no">{worldTitle(s.Name)}</h3>
                 <p>
                   {modes[s.Mode]} · {s.Running ? '运行中' : '暂停'} ·{' '}
-                  {new Date(s.Updated).toLocaleString('zh-CN')}
+                  {new Date(s.Updated).toLocaleString(document.documentElement.lang)}
                 </p>
                 <small>{s.ID}</small>
               </div>
@@ -353,7 +355,7 @@ function NetworkPanel() {
         throw Error('private')
       window.open(u.origin, '_blank', 'noopener,noreferrer')
     } catch {
-      alert('请输入 Host 提供的完整局域网地址，例如 http://192.168.1.8:32100')
+      alert(t('请输入 Host 提供的完整局域网地址，例如 http://192.168.1.8:32100'))
     }
   }
   if (creating) return <Worlds preferred="network" />
@@ -446,7 +448,7 @@ function NetworkPanel() {
               {snap.Host && id !== 'p1' && (
                 <button
                   onClick={() => {
-                    if (!lobby.Occupied[id] || confirm('旧连接将失效，确认重发邀请码？'))
+                    if (!lobby.Occupied[id] || confirm(t('旧连接将失效，确认重发邀请码？')))
                       void run({ Op: 'renewLAN', Target: id })
                   }}
                 >
@@ -486,7 +488,7 @@ function NetworkPanel() {
               <>
                 <div className="row wrap">
                   <div className="flex">
-                    <Field label="Host 本机网卡">
+                    <Field label="主机网卡">
                       <select value={adapter} onChange={(e) => setAdapter(e.target.value)}>
                         <option value="">自动选择私有 IPv4</option>
                         {adapters?.map((ip) => (
@@ -553,7 +555,15 @@ export default function Management() {
     <div className="stack">
       <div className="well">
         <h3>Ordiva · 群岛</h3>
-        <Pair label="世界">{g.Name}</Pair>
+        <Field label={local('界面语言', 'Language')}>
+          <select value={language()} onChange={(e) => setLanguage(e.target.value === 'zh' ? 'zh' : 'en')}>
+            <option value="zh">{local('中文', 'Chinese')}</option>
+            <option value="en">{local('英语', 'English')}</option>
+          </select>
+        </Field>
+        <Pair label="世界">
+          <span translate="no">{worldTitle(g.Name)}</span>
+        </Pair>
         <Pair label="世界标识">{g.ID}</Pair>
         <Pair label="规则与策略版本">
           {g.RuleVersion} / {g.DSLVersion}
@@ -583,7 +593,7 @@ export default function Management() {
             onClick={() => {
               if (
                 confirm(
-                  standalone ? '保存并退出当前页面的游戏？' : '保存并关闭本机 Host？所有联机会话将结束。',
+                  t(standalone ? '保存并退出当前页面的游戏？' : '保存并关闭本机 Host？所有联机会话将结束。'),
                 )
               )
                 leave(true)

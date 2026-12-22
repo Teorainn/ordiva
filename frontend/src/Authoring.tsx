@@ -1,3 +1,4 @@
+import { t, cardTitle } from './i18n/display'
 import { useEffect, useRef, useState } from 'react'
 import { Field, Tip, usePlay } from './context'
 import { Clipboard } from './Dialogs'
@@ -85,7 +86,7 @@ export function Authoring({ actor, mode, onResult }: Props) {
     }
   }
   const forget = () => {
-    if (!confirm('删除这台设备上本席位的加密配置？')) return
+    if (!confirm(t('删除这台设备上本席位的加密配置？'))) return
     try {
       localStorage.removeItem(slot)
       setStored('')
@@ -137,8 +138,8 @@ export function Authoring({ actor, mode, onResult }: Props) {
           <select value={version} onChange={(event) => revise(event.target.value)}>
             <option value="">新建决策卡</option>
             {choices.map((c) => (
-              <option key={c.ID} value={c.ID}>
-                {c.Name} · v{c.Version}
+              <option translate="no" key={c.ID} value={c.ID}>
+                {cardTitle(c)} · v{c.Version}
               </option>
             ))}
           </select>

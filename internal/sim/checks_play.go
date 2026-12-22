@@ -105,7 +105,7 @@ func init() {
 		before := h.Bag.Clone()
 		player.Chip = 0
 		x := p.tick("p1", Command{Op: "produce", Actor: h.ID, Kind: "worker", At: h.At.Add(Pos{0, -1})})
-		p.require(!x.OK && w.Counter == 2 && reflect.DeepEqual(before, h.Bag), "Chip 不足时没有部分生产 · %v / %v 计数 %d · %v", before, h.Bag, w.Counter, x)
+		p.require(!x.OK && w.Counter == 2 && reflect.DeepEqual(before, h.Bag), "Chip 不足时没有部分生产 · 余额 %d → %d，单位 %d · %s", before[Money], h.Bag[Money], w.Counter, x.Message)
 	}
 	cases[41] = func(p *probe) {
 		w := p.tutorial()

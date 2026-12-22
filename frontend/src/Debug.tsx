@@ -1,3 +1,4 @@
+import { t, worldTitle, cardTitle } from './i18n/display'
 import { useState } from 'react'
 import {
   Eye,
@@ -113,7 +114,8 @@ function Rules() {
   const { g, run, unit, working } = usePlay()
   const options = Object.values(g.Cards).filter((c) => c.Scope === 'T2' || c.Scope === 'T3')
   const [base, set] = useState(g.Cards['return'] || options[0])
-  const [name, rename] = useState(base.Name + ' · 副本')
+  const [draftName, rename] = useState<string>()
+  const name = draftName ?? cardTitle(base) + ' ' + t('· 副本')
   const [early, earlySet] = useState(base.When.Op === 'or'),
     [amount, limit] = useState(base.Amount)
   const [op, compare] = useState(base.When.Op),
@@ -126,7 +128,7 @@ function Rules() {
   const isHaul = base.Do === 'haul'
   const select = (c: typeof base) => {
     set(c)
-    rename(c.Name + ' · 副本')
+    rename(undefined)
     earlySet(c.When.Op === 'or')
     limit(c.Amount)
     compare(c.When.Op)
@@ -169,8 +171,8 @@ function Rules() {
       <Field label="从已有版本复制">
         <select value={base.ID} onChange={(e) => select(g.Cards[e.target.value])}>
           {options.map((c) => (
-            <option key={c.ID} value={c.ID}>
-              {c.Scope} · {c.Name} v{c.Version}
+            <option translate="no" key={c.ID} value={c.ID}>
+              {c.Scope} · {cardTitle(c)} v{c.Version}
             </option>
           ))}
         </select>
@@ -540,7 +542,7 @@ function Models() {
           {g.Me.Chip} / {g.Config.ChipMax}
         </Pair>
         <Pair label="生成 / 实际装载">
-          {g.Me.Generated} / {g.Me.Loaded} 次
+          {g.Me.Generated} / {g.Me.Loaded}
         </Pair>
         <Pair label="单次生成 / 每份装载">
           {g.Config.GenFee} Token / {g.Config.LoadFee} Chip
@@ -590,7 +592,7 @@ function Center() {
       <div className="row wrap">
         <b className="badge">{g.Sandbox ? '隔离演练' : '持续世界 · 只读诊断'}</b>
         <span className="flex muted">
-          {g.Name} · 种子 {g.Spec?.Seed}
+          <span translate="no">{worldTitle(g.Name)}</span> · 种子 {g.Spec?.Seed}
         </span>
         <button onClick={() => create(true)}>
           <Plus />

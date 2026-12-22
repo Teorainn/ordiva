@@ -23,6 +23,7 @@ import {
   Waypoints,
   Focus,
 } from './icons'
+import { local } from './language'
 import { IconButton, usePlay } from './context'
 import { at, idx, inside, volumeId, boundary, center, tileValues, xy, pad, eq, dist } from './types'
 import type { Pos } from './types'
@@ -50,6 +51,9 @@ export default function MapView() {
     pick,
     choose,
   } = usePlay()
+  const count = Object.values(g.Units).filter(
+    (u) => u.Level === 'T2' && u.Owner === g.Me.ID && dist(u.At, focus) < g.Width + g.Height,
+  ).length
   const box = useRef<HTMLDivElement>(null),
     paper = useRef<HTMLCanvasElement>(null)
   const [{ w, h }, resize] = useState({ w: 0, h: 0 })
@@ -444,12 +448,7 @@ export default function MapView() {
         </div>
         <button className="right-info" onClick={() => open('entities')}>
           <Boxes />
-          {
-            Object.values(g.Units).filter(
-              (u) => u.Level === 'T2' && u.Owner === g.Me.ID && dist(u.At, focus) < g.Width + g.Height,
-            ).length
-          }{' '}
-          个单位
+          {count} {local('个单位', count === 1 ? 'unit' : 'units')}
         </button>
       </div>
     </section>

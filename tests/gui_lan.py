@@ -38,7 +38,7 @@ def run(browser, app, launcher):
     with h.page.expect_response("**/api/interfaces") as response:
         h.click("刷新可用网卡")
     assert response.value.status == 200
-    assert h.field("Host 本机网卡").is_visible()
+    assert h.field("主机网卡").is_visible()
     private = os.environ.get("ORDIVA_PRIVATE_LAN") == "1"
     if private:
         h.action("开启局域网联机")
@@ -51,7 +51,7 @@ def run(browser, app, launcher):
     guest = Client(browser, url)
     join(guest, code)
     expect(seat(h)).to_contain_text("已入席")
-    assert not guest.button("DEBUG 调试中心").count()
+    assert not guest.button("调试中心").count()
     guest.click("局域网联机")
     expect(guest.dialog.locator("code")).to_have_count(1)
     guest.action("准备争格")
@@ -82,7 +82,7 @@ def run(browser, app, launcher):
     h.debug()
     for label in ("全视觉", "全情报"):
         expect(h.page.get_by_role("switch", name=label)).to_be_disabled()
-    assert not guest.button("DEBUG 调试中心").count()
+    assert not guest.button("调试中心").count()
     h.close_dialog()
     guest.click("生产")
     original = b["Game"]["Units"]["h2"]["Bag"]["credit"]
@@ -163,7 +163,7 @@ def run(browser, app, launcher):
     confirm = guest.report("lan-p2-rejoined")
     assert confirm["Game"]["ID"] == g["ID"] and confirm["Game"]["Me"]["ChipSpent"] == 14
     h.action("结束联机会话")
-    expect(guest.page.get_by_text(re.compile("Host 已结束会话|会话已经结束"))).to_be_visible()
+    expect(guest.page.get_by_text(re.compile("主机已结束会话|会话已经结束"))).to_be_visible()
     h.close_dialog()
     assert not h.report("network-ended").get("Lobby")
     h.end(app)

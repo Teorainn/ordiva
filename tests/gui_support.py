@@ -58,9 +58,9 @@ def suite():
 
 
 class Client:
-    def __init__(self, browser, url, *, mobile=False):
+    def __init__(self, browser, url, *, mobile=False, locale="zh-CN"):
         self.context = browser.new_context(
-            locale="zh-CN",
+            locale=locale,
             viewport={"width": 390, "height": 844} if mobile else {"width": 1440, "height": 900},
             accept_downloads=True,
             reduced_motion="reduce",
@@ -134,7 +134,7 @@ class Client:
         if initial or tick_ms or source is not None:
             self.dialog.get_by_text("试验参数", exact=True).click()
             if initial:
-                self.field("初始 credit（0 使用预设）").fill(str(initial))
+                self.field("初始信用币（0 使用预设）").fill(str(initial))
             if source is not None:
                 self.field("起始负熵点存量（0 使用预设）").fill(str(source))
             if tick_ms:
@@ -146,7 +146,7 @@ class Client:
         self.startup()
 
     def debug(self):
-        self.click("DEBUG 调试中心")
+        self.click("调试中心")
         expect(self.dialog).to_have_accessible_name("调试中心")
 
     def advance(self, n):
@@ -190,7 +190,7 @@ class Client:
     def end(self, app):
         self.click("设置与退出")
         self.page.once("dialog", lambda prompt: prompt.accept())
-        self.click("保存并退出 Host")
+        self.click("保存并退出主机")
         expect(self.page.get_by_text("世界已保存")).to_be_visible()
         assert app.wait(timeout=10) == 0
 

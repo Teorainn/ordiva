@@ -41,7 +41,7 @@ export function cardPrompt(g: Game, u: Entity, goal: string, base?: Card) {
   const current = base && a.Families.includes(base.Family) ? base : undefined
   const source = idx(g, u.At) === idx(g, u.Source) ? g.Cells[idx(g, u.At)] : undefined
   const fields: Record<string, [string, string, number | undefined]> = {
-    balance: ['本地 Credit', 'Local Credit', u.Bag?.credit ?? 0],
+    balance: ['本地信用币', 'Local Credit', u.Bag?.credit ?? 0],
     cargo: ['随身货量', 'Carried cargo', u.Cargo],
     available: [
       '仅在产点可知的存量',

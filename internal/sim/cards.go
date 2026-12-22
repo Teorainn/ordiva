@@ -321,13 +321,18 @@ var numeric = regexp.MustCompile(`[0-9]+`)
 // cannot silently ignore an extra action or pretend it spoke to a model.
 var deliveryGoal = regexp.MustCompile(`^(?:每次|请)?(?:带回|带到|携带|运回|收集|采集|带满|有|满|达到|带)[0-9]+(?:个|份)?(?:credit)?(?:(?:就|再|时|后)?(?:送回|交回|返回|回到|回运|带回)(?:生产点|基地|仓库)?)?(?:[,，]?(?:当)?(?:有货但|有货时|有货且)?(?:来源|产点|负熵点|源头|资源点)(?:暂时|暂|没货|已)?(?:空了|为空|空|枯竭|耗尽)(?:时|了|就)?(?:有货|带货|有货物)?(?:也|就)?(?:先|提前|马上)?(?:回来|回运|返回|带回|交回|送回)(?:生产点|基地)?)?[。！!]?$`)
 
+var englishDeliveryGoal = regexp.MustCompile(`(?i)^(?:return(?: to base)? with|bring back|deliver) [0-9]+(?: credit)?(?:,? (?:or )?return early(?: with cargo)? if (?:the )?source is (?:empty|depleted))?[.!]?$`)
+
 func Mock(goal, fault string) ([]byte, error) {
 	n := numeric.FindString(goal)
 	q, err := strconv.Atoi(n)
-	if err != nil || q < 1 || q > 999999 || !strings.Contains(goal, "回") || !deliveryGoal.MatchString(strings.Join(strings.Fields(goal), "")) {
+	words := strings.Fields(goal)
+	english := englishDeliveryGoal.MatchString(strings.Join(words, " "))
+	chinese := strings.Contains(goal, "回") && deliveryGoal.MatchString(strings.Join(words, ""))
+	if err != nil || q < 1 || q > 999999 || (!chinese && !english) {
 		return nil, errors.New("未识别条件。模拟器支持一个回运数量和来源提前枯竭。原卡保持不变")
 	}
-	early := strings.Contains(goal, "空") || strings.Contains(goal, "枯竭") || strings.Contains(goal, "耗尽")
+	early := english && strings.Contains(strings.ToLower(goal), "early") || strings.Contains(goal, "空") || strings.Contains(goal, "枯竭") || strings.Contains(goal, "耗尽")
 	c := Presets()["return"]
 	c.Source = "模拟"
 	c.When = Threshold(q, early)

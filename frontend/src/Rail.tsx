@@ -1,3 +1,5 @@
+import { worldTitle, cardTitle, cardTextIsCustom } from './i18n/display'
+import { local } from './language'
 import {
   ArrowRight,
   ArrowLeft,
@@ -255,7 +257,7 @@ function Machine({ u }: { u: Entity }) {
               <div>
                 <span>已交付</span>
                 <b>
-                  {u.Trips} <small>次</small>
+                  {u.Trips} <small>{local('次', u.Trips === 1 ? 'trip' : 'trips')}</small>
                 </b>
               </div>
             ) : (
@@ -376,9 +378,9 @@ function Inspect() {
                   return c ? (
                     <details key={k}>
                       <summary>
-                        {c.Name} · v{c.Version} · {c.Source}
+                        <span translate="no">{cardTitle(c)}</span> · v{c.Version} · {c.Source}
                       </summary>
-                      <p>{c.Desc}</p>
+                      <p translate={cardTextIsCustom(c) ? 'no' : undefined}>{c.Desc}</p>
                       <Pair label="触发条件">{explain(c.When)}</Pair>
                       <Pair label="范围 / 操作">
                         {c.Scope} / {c.Do}
@@ -511,7 +513,7 @@ export default function Rail() {
               </span>
               <span>房间 {pad(room + 1)}</span>
             </div>
-            <h1>{g.Name}</h1>
+            <h1 translate="no">{worldTitle(g.Name)}</h1>
             <p>管理 {g.Rooms.filter((r) => r.Mine).length} 间房。生产点只使用已送达本地的物资。</p>
             <div className="chips">
               {owned(g)

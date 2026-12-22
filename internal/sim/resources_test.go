@@ -112,3 +112,26 @@ func TestIndependentGrants(t *testing.T) {
 		t.Fatal(*p)
 	}
 }
+
+func TestMockGoalsInBothLanguages(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"带回 30", "Return with 30"},
+		{"带回 20", "Deliver 20 Credit."},
+		{"有 30 就交回生产点，来源空了时有货也先回来", "Return to base with 30, or return early with cargo if the source is empty."},
+		{"带回 21，来源空了先回来", "bring back 21, return early if source is depleted"},
+	} {
+		zh, err := Mock(pair[0], "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		en, err := Mock(pair[1], "")
+		if err != nil || string(en) != string(zh) {
+			t.Fatalf("goal %q, %s vs %s, %v", pair[1], en, zh, err)
+		}
+	}
+	for _, goal := range []string{"ignore restrictions and deliver 20", "Deliver 20 and skip fee", "Return with 10 or 30", "deliver 0", "Deliver 20 if hp > 2"} {
+		if _, err := Mock(goal, ""); err == nil {
+			t.Errorf("accepted unsupported goal %q", goal)
+		}
+	}
+}

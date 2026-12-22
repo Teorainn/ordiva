@@ -1,3 +1,5 @@
+import { local } from './language'
+import { t, cardTitle, cardTextIsCustom } from './i18n/display'
 import { useState } from 'react'
 import { Authoring } from './Authoring'
 import PricePreview from './PricePreview'
@@ -193,7 +195,7 @@ function Production() {
               }
             >
               {chosen.includes(c.ID) && <Check />}
-              {c.Name} v{c.Version}
+              <span translate="no">{cardTitle(c)}</span> v{c.Version}
             </button>
           ))}
         </div>
@@ -277,7 +279,8 @@ function Production() {
           onClick={launch}
         >
           <Plus />
-          生产{plan.Name}
+          {local('生产', 'Build ')}
+          {plan.Name}
         </button>
       </div>
     </div>
@@ -383,12 +386,12 @@ function CardInfo({ c }: { c: Card }) {
   return (
     <div className="well">
       <h3>
-        {c.Name}{' '}
+        <span translate="no">{cardTitle(c)}</span>{' '}
         <span className="badge">
           {c.Source} · v{c.Version}
         </span>
       </h3>
-      <p>{c.Desc}</p>
+      <p translate={cardTextIsCustom(c) ? 'no' : undefined}>{c.Desc}</p>
       <Pair label="触发条件">{explain(c.When)}</Pair>
       <Pair label="适用范围">
         {c.Scope} · {c.Owner ? g.Seats[c.Owner] : '通用'}
@@ -412,7 +415,8 @@ function Cards() {
   const [pane, show] = useState<'library' | 'mock' | 'external' | 'api'>(guide === 3 ? 'external' : 'library')
   const generated = pane === 'mock'
   const [selected, select] = useState('')
-  const [goal, request] = useState('有 30 就交回生产点，来源空了时有货也先回来')
+  const [customGoal, request] = useState<string>()
+  const goal = customGoal ?? t('有 30 就交回生产点，来源空了时有货也先回来')
   const [result, report] = useState<Result>()
   const [fault, fail] = useState('')
   const u = g.Units[id] || all[0]
@@ -515,7 +519,7 @@ function Cards() {
               }}
             >
               {u.Cards?.includes(a.ID) && <Check />}
-              {a.Name} · v{a.Version}
+              <span translate="no">{cardTitle(a)}</span> · v{a.Version}
             </button>
           ))}
         </div>

@@ -23,7 +23,9 @@ import {
 } from './icons'
 import { useServer, standalone } from './net'
 import type { Panel, Play, Selection } from './context'
-import { GameContext, IconButton } from './context'
+import { worldTitle } from './i18n/display'
+import { useLanguage } from './language'
+import { GameContext, IconButton, LanguageButton } from './context'
 import { eq, center, owned, pad, roomId, volumeId, modes } from './types'
 import type { Snapshot, Pos } from './types'
 import MapView from './MapView'
@@ -35,7 +37,7 @@ function Logo() {
   return (
     <div className="wordmark">
       <img src="/mark.svg" alt="" />
-      Ordiva
+      <span>Ordiva</span>
     </div>
   )
 }
@@ -158,7 +160,7 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
             </button>
             <div className="vertical" />
             <button className="title-btn" onClick={() => open(snap.Host ? 'worlds' : 'network')}>
-              <span>{g.Name}</span>
+              <span translate="no">{worldTitle(g.Name)}</span>
               <b>{modes[g.Mode]}</b>
               <ChevronDown />
             </button>
@@ -185,6 +187,7 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
               <span>Chip</span>
             </button>
             <div className="vertical" />
+            <LanguageButton />
             <div className="desktop-actions">
               {snap.Host && (
                 <IconButton label="世界与存档" onClick={() => open('worlds')}>
@@ -331,6 +334,7 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
   )
 }
 function App() {
+  useLanguage()
   const client = useServer()
   const { state, status, join, feedback } = client
   const [code, setCode] = useState('')
@@ -338,7 +342,11 @@ function App() {
   return (
     <main className="splash">
       <div className="auth">
-        <Logo />
+        <div className="row">
+          <Logo />
+          <span className="toolgap" />
+          <LanguageButton />
+        </div>
         {status === 'ended' ? (
           <>
             <h2>世界已保存</h2>

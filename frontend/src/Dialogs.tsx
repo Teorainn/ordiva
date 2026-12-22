@@ -11,7 +11,8 @@ import {
   ArrowLeft,
   Copy,
 } from './icons'
-import { usePlay, IconButton, Pair, Tip, Field } from './context'
+import { t } from './i18n/display'
+import { usePlay, IconButton, Pair, Tip, Field, LanguageButton } from './context'
 import type { Panel } from './context'
 import { api, saveFile, evidence } from './net'
 import type { Snapshot } from './types'
@@ -82,16 +83,19 @@ function Logs() {
   const { g, open, select } = usePlay()
   const [filter, set] = useState('all'),
     [custom, filterBy] = useState('')
-  const items = [...g.Events]
-    .reverse()
-    .filter(
-      (e) =>
-        (filter === 'all' ||
-          (filter === 'failed' && !e.OK) ||
-          (filter === 'cost' && (e.Fee > 0 || e.Token > 0 || e.Chip > 0)) ||
-          e.Actor === filter) &&
-        (!custom || [e.Actor, e.Reason, e.Action, e.Rule].join(' ').includes(custom)),
-    )
+  const items = [...g.Events].reverse().filter(
+    (e) =>
+      (filter === 'all' ||
+        (filter === 'failed' && !e.OK) ||
+        (filter === 'cost' && (e.Fee > 0 || e.Token > 0 || e.Chip > 0)) ||
+        e.Actor === filter) &&
+      (!custom ||
+        [e.Actor, e.Reason, e.Action, e.Rule]
+          .map((v) => t(v || ''))
+          .join(' ')
+          .toLowerCase()
+          .includes(custom.toLowerCase())),
+  )
   return (
     <div className="stack">
       <div className="row wrap">
@@ -324,6 +328,7 @@ export default function Dialogs() {
               <CircleHelp />
             </IconButton>
           )}
+          <LanguageButton />
           <IconButton label="关闭窗口" onClick={() => open('')}>
             <X />
           </IconButton>

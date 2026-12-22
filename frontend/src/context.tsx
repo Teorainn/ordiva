@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 import type { Entity, Game, Pos, Snapshot, Run, Result } from './types'
+import { language, local, setLanguage } from './language'
+import { Globe2 } from './icons'
 import { xy } from './types'
 export type Panel =
   | ''
@@ -157,4 +159,17 @@ export const labelScope: Record<string, string> = {
   cell: '逐格',
   entity: '随身',
 }
-export const sumLabel = (v: number | undefined) => (v === undefined ? '未知' : v.toLocaleString('zh-CN'))
+export const sumLabel = (v: number | undefined) =>
+  v === undefined ? '未知' : v.toLocaleString(document.documentElement.lang)
+
+export function LanguageButton() {
+  return (
+    <IconButton
+      label={local('切换到英语', 'Switch to Chinese')}
+      cls="language"
+      onClick={() => setLanguage(language() === 'zh' ? 'en' : 'zh')}
+    >
+      <Globe2 />
+    </IconButton>
+  )
+}

@@ -43,7 +43,7 @@ if __name__ == "__main__":
             expect(page.locator(".tick b")).to_have_text("0000")
             client.click("设置与退出")
             page.once("dialog", lambda prompt: prompt.accept())
-            client.click("保存并退出 Host")
+            client.click("保存并退出主机")
             expect(page.get_by_text("世界已保存")).to_be_visible()
             assert not any("/api/" in link for link in requests)
             print("Static WASM passed exclusive tab, delivery, IndexedDB reload, export, restore and quit")

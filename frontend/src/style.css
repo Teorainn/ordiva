@@ -2072,3 +2072,35 @@ pre {
     transition: none !important;
   }
 }
+
+/* Keep the language control reachable even before joining a world. */
+.language.icon {
+  color: var(--hi);
+  flex: 0 0 32px;
+}
+.language svg {
+  width: 18px;
+}
+:lang(en) .dialog-scroll .cols button,
+:lang(en) .dialog-head h2,
+:lang(en) .guide-buttons button,
+:lang(en) .guide-top button {
+  white-space: normal;
+  line-height: 1.25;
+}
+@media (max-width: 580px) {
+  .bar .language.icon {
+    flex-basis: 26px;
+    width: 26px;
+    padding: 2px;
+  }
+  .dialog-head .badge {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .bar .wordmark span {
+    display: none;
+  }
+}

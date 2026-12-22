@@ -90,7 +90,7 @@ def registry(c):
     c.field("配方名称").fill("制木")
     c.field("产物用途").fill("城墙原料")
     c.dialog.locator(".recipe-input").filter(has_text="木材").get_by_label("产出").fill("1")
-    price = c.dialog.locator(".recipe-input").filter(has=c.page.get_by_text("credit", exact=True)).get_by_label("投入")
+    price = c.dialog.locator(".recipe-input").filter(has=c.page.get_by_text("信用币", exact=True)).get_by_label("投入")
     price.fill("10")
     c.action("校验并注册配方", ok=False)
     price.fill("11")

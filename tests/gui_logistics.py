@@ -23,7 +23,7 @@ def depot(c):
         c.click(material, c.dialog)
         c.action("执行配方 · " + material)
     c.close_dialog()
-    create_unit(c, "credit 库", "7,5", fixed=True)
+    create_unit(c, "信用币库", "7,5", fixed=True)
     create_unit(c, "工程机", "7,6")
     create_unit(c, "哨塔", "8,6", fixed=True)
     c.click("定位实体")
