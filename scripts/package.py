@@ -19,6 +19,7 @@ OUT = ROOT / "out"
 DESKTOP = {
     "linux": ("Ordiva", "Ordiva-linux-x86_64.tar.gz"),
     "windows": ("Ordiva.exe", "Ordiva-windows-x86_64.zip"),
+    "macos": ("Ordiva", "Ordiva-macos-arm64.tar.gz"),
 }
 DOCS = {
     "PLAY": "玩家手册",
@@ -28,9 +29,19 @@ DOCS = {
 }
 
 
+def go_env(target):
+    return {"GOOS": "darwin" if target == "macos" else target,
+            "GOARCH": {"js": "wasm", "ios": "arm64", "macos": "arm64"}.get(target, "amd64"),
+            "CGO_ENABLED": "1" if target == "ios" else "0"}
+
+
+def launcher(target):
+    # Linux and macOS use the same launcher name inside their archives.
+    return (OUT / "macos" if target == "macos" else OUT) / DESKTOP[target][0]
+
+
 def run(*cmd, target="linux"):
-    arch = {"js": "wasm", "ios": "arm64"}.get(target, "amd64")
-    env = {**os.environ, "GOOS": target, "GOARCH": arch, "CGO_ENABLED": "1" if target == "ios" else "0"}
+    env = {**os.environ, **go_env(target)}
     return subprocess.check_output(cmd, env=env, cwd=ROOT).decode("utf-8")
 
 
@@ -125,7 +136,7 @@ def reader(name):
 
 def desktop(target):
     exe, filename = DESKTOP[target]
-    payload = {exe: (OUT / exe).read_bytes(), "LICENSE": (ROOT / "LICENSE").read_bytes(),
+    payload = {exe: launcher(target).read_bytes(), "LICENSE": (ROOT / "LICENSE").read_bytes(),
                "Third-Party-Notices.txt": notices(target)}
     for stem, title in DOCS.items():
         data = reader(stem)

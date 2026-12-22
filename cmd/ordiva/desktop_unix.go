@@ -1,9 +1,12 @@
+//go:build linux || (darwin && !ios)
+
 package main
 
 import (
 	"errors"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"syscall"
 )
@@ -15,7 +18,11 @@ func lockProfile(f *os.File) error {
 func lockBusy(err error) bool { return errors.Is(err, syscall.EWOULDBLOCK) }
 
 func launch(link string) error {
-	cmd := exec.Command("xdg-open", link)
+	opener := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		opener = "/usr/bin/open"
+	}
+	cmd := exec.Command(opener, link)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -33,7 +40,10 @@ func chineseUI() bool {
 }
 
 func showError(message string) {
-	if os.Getenv("DISPLAY") != "" {
+	if runtime.GOOS == "darwin" {
+		_ = exec.Command("/usr/bin/osascript", "-e", "on run argv", "-e",
+			`display alert "Ordiva" message (item 1 of argv) as critical`, "-e", "end run", message).Run()
+	} else if os.Getenv("DISPLAY") != "" {
 		_ = exec.Command("xmessage", "-center", "Ordiva · "+message).Run()
 	}
 }

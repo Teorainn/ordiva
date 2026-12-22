@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-from package import DESKTOP, ROOT, OUT, desktop, digest, notices
+from package import DESKTOP, ROOT, OUT, desktop, digest, go_env, launcher, notices
 
 
 def run(*args, **env):
@@ -19,10 +19,11 @@ def frontend(*options):
 
 
 def native(target):
-    exe, _ = DESKTOP[target]
+    exe = launcher(target)
+    exe.parent.mkdir(exist_ok=True)
     flags = "-s -w" + (" -H=windowsgui" if target == "windows" else "")
     run("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=" + flags,
-        "-o", OUT / exe, "./cmd/ordiva", GOOS=target, GOARCH="amd64", CGO_ENABLED="0")
+        "-o", exe, "./cmd/ordiva", **go_env(target))
     return desktop(target)
 
 
@@ -54,7 +55,7 @@ def main():
     if target == "win":
         target = "windows"
     targets = [*DESKTOP, "web", "ios"] if target == "all" else (
-        list(DESKTOP) if target == "desktop" else [target])
+        ["linux", "windows"] if target == "desktop" else [target])
     if "ios" in targets and (sys.platform != "darwin" or not shutil.which("xcrun")):
         p.error("iOS needs macOS with Xcode and the iPhoneOS SDK. Use desktop and web separately on Linux.")
     OUT.mkdir(exist_ok=True)

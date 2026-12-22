@@ -27,8 +27,8 @@ qa: build test
 package: build
 	python3 scripts/package.py
 
-.PHONY: desktop windows linux ios web platforms
-desktop windows linux ios web:
+.PHONY: desktop windows linux macos ios web platforms
+desktop windows linux macos ios web:
 	python3 scripts/build.py $@
 
 platforms:

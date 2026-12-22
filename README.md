@@ -81,7 +81,7 @@ npm ci --prefix frontend --no-audit --no-fund
 python3 scripts/build.py desktop
 ```
 
-`desktop` 同时生成 Windows 和 Linux 游戏包，输出目录为 `out/`。也可单独指定 `windows`、`linux`、`web` 或 `ios`。Web 版使用 WebAssembly 与 IndexedDB。iOS 需要 macOS 和 Xcode，生成未签名的 arm64 应用。Web 和 iOS 仅在源码中提供构建入口，未上传发布包。请使用本分支的 iOS 脚本，其中已修正首版架构检查。详见[平台构建与验证](docs/BUILD.md)。
+`desktop` 同时生成 Windows 和 Linux 游戏包，输出目录为 `out/`。也可单独指定 `windows`、`linux`、`macos`、`web` 或 `ios`。macOS 目标生成 Apple 芯片用的测试包。Web 版使用 WebAssembly 与 IndexedDB。iOS 需要 macOS 和 Xcode，生成未签名的 arm64 应用。详见[平台构建与验证](docs/BUILD.md)。
 
 ## 验收与维护
 

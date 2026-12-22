@@ -27,10 +27,11 @@ go test -race -count=1 ./...
 | --- | --- | --- |
 | `windows` 或 `win` | `make windows` | Windows x64 图形程序 `out/Ordiva.exe` 和 `out/Ordiva-windows-x86_64.zip`，未签名。 |
 | `linux` | `make linux` | Linux x86-64 静态程序 `out/Ordiva` 和 `out/Ordiva-linux-x86_64.tar.gz`。 |
+| `macos` | `make macos` | macOS ARM64 测试程序 `out/macos/Ordiva` 和 `out/Ordiva-macos-arm64.tar.gz`。未做开发者签名或公证。 |
 | `desktop` | `make desktop` | 一次编译前端，交叉构建上述两个桌面包。 |
 | `web` | `make web` | 独立静态站点 `out/web/`，含 `ordiva.wasm` 和匹配的 Go 运行时。 |
 | `ios` | `make ios` | 需 macOS、完整 Xcode 与 iPhoneOS SDK。生成未签名的 `out/ios/Ordiva.app`，目标为 iOS 16+ arm64 真机。 |
-| `all` | `make platforms` | 在装好 Xcode 的 Mac 上依次构建所有目标。Linux 可分别运行 `desktop` 和 `web`。 |
+| `all` | `make platforms` | 在装好 Xcode 的 Mac 上依次构建所有目标。Linux 可分别运行 `desktop`、`macos` 和 `web`。 |
 
 桌面包校验清单 `out/SHA256SUMS-desktop` 仅包含本次选择的桌面目标。在 Linux 上进入 `out` 后运行 `sha256sum -c SHA256SUMS-desktop`。Windows 可用 PowerShell 的 `Get-FileHash` 比对 SHA-256。开发时只编译供 Go 嵌入的浏览器界面可用 `make client`。
 
