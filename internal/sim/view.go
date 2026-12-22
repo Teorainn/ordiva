@@ -44,6 +44,7 @@ type View struct {
 	Plans                                   []Blueprint
 	Events                                  []Event
 	Stats                                   Stock
+	Lessons                                 []bool `json:",omitempty"`
 	View                                    Viewer
 	Spec                                    *Spec `json:",omitempty"`
 	Sandbox                                 bool
@@ -125,7 +126,7 @@ func (w *World) View(v Viewer) View {
 	if me == nil {
 		return View{}
 	}
-	out := View{ID: w.ID, Name: w.Name, Mode: w.Mode, RuleVersion: w.RuleVersion, DSLVersion: w.DSLVersion, Side: Side, Width: w.Width, Height: w.Height, Me: *me, View: v, Config: w.Config, Seats: map[string]string{}, Cells: map[int]Stock{}, Units: map[string]UnitView{}, Cards: map[string]Card{}, Globals: Stock{}, Defs: map[string]Variable{}, Recipes: map[string]Recipe{}, Plans: Blueprints(), Stats: Stock{}, Sandbox: w.Sandbox()}
+	out := View{ID: w.ID, Name: w.Name, Mode: w.Mode, RuleVersion: w.RuleVersion, DSLVersion: w.DSLVersion, Side: Side, Width: w.Width, Height: w.Height, Me: *me, View: v, Config: w.Config, Seats: map[string]string{}, Cells: map[int]Stock{}, Units: map[string]UnitView{}, Cards: map[string]Card{}, Globals: Stock{}, Defs: map[string]Variable{}, Recipes: map[string]Recipe{}, Plans: Blueprints(), Stats: Stock{}, Lessons: slices.Clone(w.Lessons), Sandbox: w.Sandbox()}
 	if v.Debug {
 		s := w.Spec
 		out.Spec = &s

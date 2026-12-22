@@ -44,7 +44,7 @@ func Presets() map[string]Card {
 	add("route", "寻路", "沿可通行小格逐步前进，阻塞时重算。", "T2", "route", a, 0)
 	add("sight", "视觉", "观察五格内未被遮挡的目标，塔可观察六格。", "T2", "sight", a, 0)
 	add("scan", "获取信息", "只读取当下可见的变量，区分未知、零与拒绝。", "T2", "scan", a, 0)
-	add("gather", "采集", "到达负熵点，预留返程费用后最多采集 50。", "T2", "gather", a, 50, "route", "scan")
+	add("gather", "采集", "预算往返、采集、交付和下次取货费用，每次最多采集 50。", "T2", "gather", a, 50, "route", "scan")
 	add("return", "运输", "携带货物满 50 或来源暂空时锁定回程，交付后再出发。", "T2", "haul", Threshold(50, true), 50, "route", "scan")
 	add("strike", "攻击", "视线、射程与阵营允许时，消耗行动费攻击。", "T2", "strike", a, 0, "sight")
 	add("shield", "防御", "保护身旁的己方本体，按期付费拦截投放。", "T2", "shield", a, 0, "sight")

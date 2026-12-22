@@ -205,7 +205,7 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			}
 			if c.Mode == "attack" || c.Mode == "invade" {
 				u := w.Units[c.Target]
-				if !u.Active() || u.Owner == player || c.Mode == "attack" && !u.T2() || c.Mode == "invade" && !u.Core() && u.Level != "T4" {
+				if !u.Active() || u.Owner == player || c.Mode == "attack" && !enemyT2(e, u) || c.Mode == "invade" && !u.Core() && u.Level != "T4" {
 					return No("攻击需要敌方 T2，投放需要有效的敌方本体")
 				}
 				c.At = u.At
@@ -237,6 +237,9 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 		v, _ := w.Read(c.Name, w.predicted(c.At, w.Tick), w.Tick)
 		return Yes(fmt.Sprintf("%s = %d", c.Name, v))
 	case "move", "collect", "deposit", "withdraw", "produce", "craft", "attack", "break", "invade", "defense", "load", "unload", "regulate", "write":
+		if c.Op == "attack" && !enemyT2(e, w.Units[c.Target]) {
+			return No("只能攻击敌方单位或建筑")
+		}
 		if slices.ContainsFunc(w.Pending, func(x Intent) bool { return x.Cmd.Actor == e.ID }) {
 			return No("本步已有该实体的请求，等待结算")
 		}

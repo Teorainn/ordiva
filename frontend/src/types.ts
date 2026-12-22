@@ -165,6 +165,7 @@ export type Game = {
   Plans: Plan[]
   Events: LogEntry[]
   Stats: Stock
+  Lessons?: boolean[]
   View: Viewer
   Spec?: Spec
   Sandbox: boolean

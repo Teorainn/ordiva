@@ -55,9 +55,11 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
   const [world, setWorld] = useState(false),
     [whichLayer, setLayer] = useState(''),
     [inventory, setInventory] = useState(false)
-  const [guide, lesson] = useState(
-    Number(sessionStorage.getItem('guide' + g.ID)) || (g.Mode === 'practice' ? 8 : 0),
-  )
+  const [guide, lesson] = useState(() => {
+    const saved = sessionStorage.getItem('guide' + g.ID)
+    if (saved !== null && /^[0-9]$/.test(saved)) return Number(saved)
+    return g.Mode === 'practice' ? 8 : 0
+  })
   const [menu, show] = useState(false)
   const unit = selection.id ? g.Units[selection.id] : undefined
   const focus = unit?.At || selection.at

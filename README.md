@@ -6,6 +6,10 @@ Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略�
 
 [玩家手册](docs/PLAY.md) · [构建与验证](docs/BUILD.md) · [项目决策](docs/DECISIONS.md) · [验收报告](docs/ACCEPTANCE.md) · [更新日志](CHANGELOG.md) · [待办事项](TODO.md)
 
+## 开发分支
+
+默认采运机会预留来回路线、采集、交付和下次取货的行动费。产量过低时会等待发行。九课引导都可以在达到目标后完成，也可随时跳过或回顾。已发布的桌面包仍对应下方的旧版本。
+
 ## 第一次玩
 
 从[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2)下载对应桌面包，完整解压到可写目录。压缩包内附 `快速开始.txt` 和离线手册，无需安装开发工具。GitHub 的 Source code 压缩包供开发者使用。

@@ -11,6 +11,14 @@ from gui_support import Client, expect, host, suite
 
 def tutorial(c):
     c.photo("01-tutorial")
+    coach = c.page.locator(".coach")
+    for i in range(9):
+        expect(coach.locator(".fraction b")).to_have_text(f"{i+1:02}")
+        expect(c.button("完成本课", coach)).to_be_disabled()
+        c.click("跳过本课", coach)
+    expect(coach).to_contain_text("已达成 0 / 9")
+    c.click("回顾课程")
+    c.dialog.locator(".list-choice").first.click()
     c.click("世界")
     expect(c.page.locator(".district")).to_have_count(1)
     c.page.locator(".district").click()
@@ -20,6 +28,10 @@ def tutorial(c):
     c.page.reload()
     c.startup()
     c.step_to(6)
+    c.click("引导")
+    c.click("完成本课", coach)
+    expect(coach.locator("h1")).to_have_text("生产预设单位")
+    c.click("上一步", coach)
     first = c.report("tutorial-first")["Game"]
     assert [first["Units"][k]["Bag"]["credit"] for k in ("h1", "u1")] == [81, 2]
     assert first["Me"]["Quota"] == 6

@@ -272,8 +272,8 @@ func (w *World) transfer(i Intent) Result {
 				return w.Reject(i, "尚未绑定交付点")
 			}
 			route := w.Route(e.At, home.At, 1)
-			if route == nil || next[Money] <= (len(route)+1)*fee {
-				return w.Reject(i, "回程不通或无法预留交付费")
+			if route == nil || next[Money] <= (len(route)+2)*fee {
+				return w.Reject(i, "回程不通或无法预留交付和下次取货费")
 			}
 		}
 	}
@@ -296,6 +296,11 @@ func (w *World) transfer(i Intent) Result {
 		w.cell(p).Values = nextOther
 	}
 	if c.Op == "deposit" && u != nil && u.Core() {
+		// On an automatic delivery any remainder was reserved for the next
+		// withdrawal. Do not count that same credit a second time as cargo.
+		if e.Returning && u.ID == e.Home && i.Rule != "manual" {
+			e.Cargo = 0
+		}
 		e.Returning = false
 		e.Trips++
 		w.Stats["已交付"] += goods[Money]

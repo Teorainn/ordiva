@@ -145,9 +145,18 @@ func reach(e *Entity) int {
 	}
 	return 3
 }
+func enemyT2(actor, target *Entity) bool {
+	return actor.Active() && target.Active() && target.T2() && actor.Owner != "" && target.Owner != "" && actor.Owner != target.Owner
+}
+
 func (w *World) attack(i Intent) Result {
 	e, u := w.Units[i.Cmd.Actor], w.Units[i.Cmd.Target]
-	if !e.T2() || !w.Has(e, "strike") || !u.T2() || u.Owner == e.Owner || e.At.Dist(u.At) > reach(e) || !w.Sees(e, u.At) {
+	// Recheck both identities at settlement, even for orders that were
+	// already accepted or planned before ownership changed.
+	if !e.Owns(i.Player) || !enemyT2(e, u) {
+		return w.Reject(i, "只能攻击敌方单位或建筑")
+	}
+	if !e.T2() || !w.Has(e, "strike") || e.At.Dist(u.At) > reach(e) || !w.Sees(e, u.At) {
 		return w.Reject(i, "目标非敌方、超出射程或弹道受阻")
 	}
 	if e.Bag[Money] < w.Cost() {

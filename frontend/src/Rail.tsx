@@ -31,56 +31,65 @@ import type { Panel } from './context'
 import type { Entity } from './types'
 import { eq, idx, owned, pad, tileValues, upper, explain, roomId } from './types'
 
-export const lessons: { title: string; body: string; action: string; panel: Panel }[] = [
+export const lessons: { goal: string; title: string; body: string; action: string; panel: Panel }[] = [
   {
+    goal: '将货物送到生产点',
     title: '完成首次交付',
     body: '启动默认策略。采运机会前往金色的负熵点，采集 credit 并送回生产点。',
     action: '运行默认策略',
     panel: '',
   },
   {
+    goal: '生产一台预设移动单位',
     title: '生产预设单位',
     body: '打开生产台，检查配方、启动资金和出生格。推荐先用预设采运机。',
     action: '选择预设机型',
     panel: 'production',
   },
   {
+    goal: '生产一台自选策略的移动单位',
     title: '组装新策略',
     body: '在生产台自选策略卡，组合一台新单位。给生产点装载「保留再生产」后，还能让它自己生产。',
     action: '自由组装',
     panel: 'production',
   },
   {
+    goal: '装载一张自建回运卡',
     title: '创建一张回运卡',
     body: '选择采运机，用模拟模型描述回运条件，校验后装载。已装好的卡不会再次请求模型。',
     action: '模拟生成与装载',
     panel: 'cards',
   },
   {
+    goal: '清除一处岩石',
     title: '打通受阻路线',
     body: '先造工程机或全能机，选中它后指定岩石。每次破障都会扣费，耐久归零时恢复通行和视线。',
     action: '下达破障指令',
     panel: 'send',
   },
   {
+    goal: '建造一座固定设施',
     title: '建造与交接',
     body: '在不同空格建造墙、塔与 credit 库。移动单位抵达相邻位置后，才可存取和补给。',
     action: '建造固定设施',
     panel: 'production',
   },
   {
+    goal: '加工一份木板',
     title: '制造与再加工',
     body: '制造木材、石材，再将两份木材加工成一份木板。打开地图图层核对库存位置。',
     action: '查看资源与配方',
     panel: 'resources',
   },
   {
+    goal: '放行指定运输员',
     title: '封锁与放行',
     body: '封锁生产点的外部写入，观察运输员停在哪里。只放行它的交付。布防后再发起投放训练。',
     action: '配置本体防御',
     panel: 'defense',
   },
   {
+    goal: '在独立练习中完成两次交付',
     title: '独立完成两轮',
     body: '进入独立练习，亲手生产、选卡和派遣。完成两次交付后，用本地收入生产下一台单位。',
     action: '新建独立练习',
@@ -89,19 +98,27 @@ export const lessons: { title: string; body: string; action: string; panel: Pane
 ]
 function Coach() {
   const { g, snap, run, guide, lesson, open, working, select, setInspect } = usePlay()
-  const l = lessons[guide] || lessons[0]
+  const l = lessons[guide]
+  const achieved = g.Lessons ?? []
   const me = owned(g),
     first = me.find((u) => u.Kind === 'courier'),
     trips = me.reduce((a, u) => a + u.Trips, 0)
-  const done = trips > 0
-  const state = [!!first && (first.Cargo > 0 || done), done || (!!first?.Returning && first.At.X === 7), done]
-  const advance = () => lesson(Math.min(8, guide + 1))
+  if (!l) {
+    return (
+      <section className="coach">
+        <h1>引导结束</h1>
+        <p>
+          已达成 {achieved.filter(Boolean).length} / {lessons.length} · 可随时回顾或继续自由练习。
+        </p>
+        <button className="primary" onClick={() => open('guide')}>
+          <BookOpen /> 回顾课程
+        </button>
+      </section>
+    )
+  }
+  const advance = () => lesson(guide + 1)
   const runLesson = () => {
     if (guide === 0) {
-      if (done) {
-        advance()
-        return
-      }
       if (!first) {
         open('production')
         return
@@ -135,22 +152,15 @@ function Coach() {
               aria-label={'第' + (i + 1) + '课 ' + l.title}
               onClick={() => lesson(i)}
               key={i}
-              className={i === guide ? 'current' : i < guide ? 'prev' : ''}
+              className={i === guide ? 'current' : achieved[i] ? 'prev' : ''}
             />
           ))}
         </div>
         <h1>{l.title}</h1>
         <p>{l.body}</p>
-        {guide === 0 && (
-          <div className="checkpoints">
-            {['采集', '返回', '交付'].map((name, i) => (
-              <div className={state[i] ? 'done' : i === state.indexOf(false) ? 'next' : ''} key={i}>
-                <i>{state[i] ? <Check /> : i + 1}</i>
-                {name}
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="row lesson-goal">
+          {achieved[guide] ? <Check /> : <Target />} {l.goal}
+        </div>
         {guide === 8 && g.Mode === 'practice' && (
           <p>
             自主交付 {trips} / 2 次 · 当前单位 {me.filter((u) => u.Level === 'T2').length}
@@ -169,10 +179,6 @@ function Coach() {
                   <Factory />
                   先生产采运机
                 </>
-              ) : done ? (
-                <>
-                  下一课 · 生产 <ArrowRight />
-                </>
               ) : snap.Running ? (
                 <>
                   <Pause fill="currentColor" />
@@ -190,15 +196,17 @@ function Coach() {
               l.action
             )}
           </button>
-          {guide > 0 && guide < 8 ? (
-            <IconButton label="下一步" onClick={advance}>
-              <ArrowRight />
-            </IconButton>
-          ) : (
-            <IconButton label="重开演练并保留旧档" onClick={reset}>
-              <RotateCcw />
-            </IconButton>
-          )}
+          <IconButton label="重开演练并保留旧档" onClick={reset}>
+            <RotateCcw />
+          </IconButton>
+        </div>
+        <div className="row lesson-controls">
+          <button className="plain small flex" disabled={!achieved[guide]} onClick={advance}>
+            <Check /> 完成本课
+          </button>
+          <button className="link" onClick={advance}>
+            跳过本课 <ArrowRight />
+          </button>
         </div>
       </section>
     </>

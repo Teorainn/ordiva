@@ -207,6 +207,7 @@ type World struct {
 	Config                                      Config
 	Width, Height, Tick, Seq, Counter, Revision int
 	ClockHidden                                 bool
+	Lessons                                     []bool    `json:",omitempty"`
 	Crossing                                    *Crossing `json:",omitempty"`
 	Rooms                                       []Room
 	Players                                     map[string]*Player
@@ -302,6 +303,7 @@ func (w *World) Log(e Event) Result {
 	w.Events = append(w.Events, e)
 	if e.OK {
 		w.Stats[e.Action]++
+		w.recordLesson(e)
 		w.Stats["行动费"] += e.Fee
 		w.Stats["额度支出"] += e.Quota
 	} else {
