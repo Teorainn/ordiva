@@ -726,6 +726,28 @@ button.right-info {
   line-height: 1.4;
   font-size: 13px;
 }
+.district > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.district.compact,
+.district.small,
+.district.badge {
+  line-height: 1.15;
+  font-size: 11px;
+  padding: 4px;
+  gap: 1px;
+}
+.district.small,
+.district.small span,
+.district.badge {
+  font-size: 10px;
+}
+.district.small,
+.district.badge {
+  padding: 3px 2px;
+}
 .district.mine {
   border-color: var(--hi);
 }
@@ -736,12 +758,20 @@ button.right-info {
   font-size: 11px;
   color: #c4dfed;
 }
+.district .district-center {
+  font-family: var(--mono);
+  color: #bad2d5;
+}
 .map-hint {
   pointer-events: none;
+  flex-direction: column;
+  max-width: min(250px, 95%);
+  white-space: normal;
+  text-align: center;
   transform: translate(-50%, 0);
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 2px;
   background: #081520f5;
   z-index: 3;
 }
@@ -936,6 +966,18 @@ button.right-info {
 }
 .machine-name button svg {
   width: 13px;
+}
+.tile-coordinates {
+  display: flex;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--soft);
+  padding: 0 0 9px;
+}
+.tile-coordinates .coords {
+  color: var(--hi);
+  white-space: nowrap;
 }
 .coords {
   font-size: 12px;

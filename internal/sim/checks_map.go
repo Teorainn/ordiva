@@ -39,7 +39,7 @@ func init() {
 		root := w.Units["world"]
 		w.Advance(3, true)
 		b, t, ok := w.TickRef(root.At)
-		p.require(ok && t == 3 && b.At == root.At && w.Has(root, "genesis") && w.Block(Pos{5, 4}), "中枢可读坐标与底层时间，初始化产生真实障碍")
+		p.require(ok && t == 3 && b.At == root.At && w.Has(root, "genesis") && w.Block(trainingRock), "中枢可读坐标与底层时间，初始化产生真实障碍")
 		for _, op := range []string{"freeze", "distance", "duplicate", "setVar"} {
 			p.require(!w.Command("p1", Command{Op: op, Actor: "world", Name: "tick"}, true).OK, "%s 不属于世界动作", op)
 		}
@@ -58,7 +58,7 @@ func init() {
 		resume := copy.Clone()
 		p.require(reflect.DeepEqual(w.Cells, resume.Cells) && reflect.DeepEqual(w.Units, resume.Units), "正反探索及重载一致 · %d 格", len(w.Cells))
 		d := w.Defs[Rock]
-		p.require(d.Owner == "T4" && d.Protected && w.peek(Pos{5, 4})[Rock] > 0 && w.Cards["genesis"].Version == 1, "障碍为 T4 初始变量，耐久受保护")
+		p.require(d.Owner == "T4" && d.Protected && w.peek(trainingRock)[Rock] > 0 && w.Cards["genesis"].Version == 1, "障碍为 T4 初始变量，耐久受保护")
 		for r := range w.Rooms {
 			h := w.Core(r)
 			p.require(!w.Block(h.At) && w.peek(h.Source)[Node] == 1, "房间 %d 本体与来源合法", r+1)
@@ -66,14 +66,14 @@ func init() {
 	}
 	cases[29] = func(p *probe) {
 		w := p.start(Spec{Mode: "lab", Players: 1})
-		x := Pos{5, 4}
+		x := trainingRock
 		u := p.spawn(w.Core(0), "worker", Pos{-1, 0})
-		p.require(p.tick("p1", Command{Op: "move", Actor: u.ID, At: Pos{5, 5}}).OK, "工程机相邻")
+		p.require(p.tick("p1", Command{Op: "move", Actor: u.ID, At: x.Add(Pos{0, 1})}).OK, "工程机相邻")
 		n := w.peek(x)[Rock]
 		before := u.Bag[Money]
 		action := Command{Op: "break", Actor: u.ID, At: x}
 		u.Bag[Money] = 0
-		p.require(!p.tick("p1", action).OK && w.peek(x)[Rock] == n && w.Block(x) && !w.Sight(u.At, Pos{5, 3}), "缺费未破障，视线受挡")
+		p.require(!p.tick("p1", action).OK && w.peek(x)[Rock] == n && w.Block(x) && !w.Sight(u.At, x.Add(Pos{0, -1})), "缺费未破障，视线受挡")
 		u.Bag[Money] = before
 		for j := n; j > 0; j-- {
 			p.require(p.tick("p1", action).OK && w.peek(x)[Rock] == j-1, "支付一次，耐久 %d → %d", j, j-1)
@@ -81,12 +81,12 @@ func init() {
 		u.Hold = true
 		copy := w.Clone()
 		copy.Advance(120, true)
-		p.require(!copy.Block(x) && copy.Sight(u.At, Pos{5, 3}) && copy.Units[u.ID].Bag[Money] == before-n, "归零移除阻挡与遮挡，补算后不复原")
+		p.require(!copy.Block(x) && copy.Sight(u.At, x.Add(Pos{0, -1})) && copy.Units[u.ID].Bag[Money] == before-n, "归零移除阻挡与遮挡，补算后不复原")
 	}
 	cases[30] = func(p *probe) {
-		for j, x := range []int{5, 11} {
+		for j, x := range []int{-3, Radius} {
 			w := p.start(Spec{Mode: "lab", Players: 2})
-			a, b := Pos{x, 6}, Pos{x + 2, 6}
+			a, b := Pos{x, -2}, Pos{x + 2, -2}
 			middle := a.Add(Pos{1, 0})
 			u, v := w.addTarget(a, true), w.addTarget(b, true)
 			u.Owner = "p1"

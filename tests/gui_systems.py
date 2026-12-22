@@ -1,7 +1,7 @@
 """GUI tests of production systems, permissions, initiatives and restart."""
 import re
 
-from gui_support import Client, expect, host, suite
+from gui_support import Client, cell_key, expect, host, suite
 
 
 def price_limits(c):
@@ -51,7 +51,7 @@ def layers(c):
         g = c.report(scene)["Game"]
         u = next(e for e in g["Units"].values() if e["Name"] == "载货试验机")
         assert u["Bag"]["木材"] == expected[1] and u["Bag"]["credit"] == 49
-        pos = str(u["At"]["Y"] * g["Width"] + u["At"]["X"])
+        pos = cell_key(g, u["At"]["X"], u["At"]["Y"])
         assert g["Cells"][pos]["木材"] == expected[0]
         assert len([e for e in g["Events"] if e["Action"] == "交付"]) == len(quantities)
     print("Visible tiles, inventory layer, exact refusal and manual correction passed")

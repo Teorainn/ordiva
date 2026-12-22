@@ -133,7 +133,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 		}
 		if e.Kind == "raider" && w.Players[e.Owner] != nil && w.Players[e.Owner].Bot {
 			// Patrol an agreed map coordinate. A bot never uses an unseen enemy position.
-			center := Pos{w.Width / 2, w.Height / 2}
+			center := w.Center()
 			if e.At.Dist(center) > 1 {
 				return walk(center, 1)
 			}

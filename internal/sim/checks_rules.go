@@ -50,7 +50,7 @@ func init() {
 	}
 	cases[54] = func(p *probe) {
 		w := p.lab()
-		near := w.addTarget(Pos{7, 6}, true)
+		near := w.addTarget(w.Core(0).At.Add(Pos{1, 0}), true)
 		near.Owner = "p2"
 		near.Home = "h2"
 		far := w.Core(1)
@@ -74,7 +74,7 @@ func init() {
 		w := p.lab()
 		w.Advance(47, true)
 		n := len(w.Cells)
-		for _, x := range []Pos{{0, 0}, {2, 4}, {14, 6}, w.Core(2).At} {
+		for _, x := range []Pos{w.Center(), w.Min(), w.Max(), w.Core(2).At} {
 			b, t, ok := w.TickRef(x)
 			p.require(ok && t == 47 && b == w.Binds[ClockAddress] && b.Rule == TickCard, "%s 引用同一 %s · t%d", x, b.ID, t)
 		}
@@ -166,8 +166,8 @@ func init() {
 		u := p.spawn(base.Core(0), "scout", Pos{1, 0})
 		u.Hold = true
 		u.Bag[Wood] = 1
-		victim := base.addTarget(Pos{9, 6}, false)
-		at := Pos{8, 6}
+		victim := base.addTarget(u.Source, false)
+		at := u.At.Add(Pos{1, 0})
 		for _, cmd := range []Command{{Op: "move", At: at}, {Op: "break", At: at}, {Op: "attack", Target: victim.ID}, {Op: "deposit", Item: Wood, Amount: 1, Target: "h1"}} {
 			for _, n := range []int{2, 1, 0} {
 				w := base.Clone()

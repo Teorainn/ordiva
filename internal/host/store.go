@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	_ "modernc.org/sqlite"
+
+	"ordiva/internal/sim"
 )
 
 type Store struct{ db *sql.DB }
@@ -20,7 +22,7 @@ func openStore(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", filepath.Join(dir, "islands-orbit-2.sqlite"))
+	db, err := sql.Open("sqlite", filepath.Join(dir, "islands-"+sim.RulesVersion+".sqlite"))
 	if err != nil {
 		return nil, err
 	}

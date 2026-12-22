@@ -1,5 +1,5 @@
 import { local } from './language'
-import { t, cardTitle, cardTextIsCustom } from './i18n/display'
+import { t, cardTitle, cardTextIsCustom, coordinates, unitsLabel } from './i18n/display'
 import { useState } from 'react'
 import { Authoring } from './Authoring'
 import PricePreview from './PricePreview'
@@ -21,7 +21,6 @@ import {
 import { RulePreview, Field, NumberField, Pair, Switch, Tip, usePlay } from './context'
 import type { Card, Entity, Game, Pos, Result } from './types'
 import {
-  xy,
   tileValues,
   owned,
   at,
@@ -31,7 +30,6 @@ import {
   roomId,
   stock,
   credits,
-  unitsLabel,
   explain,
   hasFamily,
   upper,
@@ -50,12 +48,13 @@ function SelectUnit({
   set: (s: string) => void
   label?: string
 }) {
+  const { g } = usePlay()
   return (
     <Field label={label}>
       <select value={id} onChange={(e) => set(e.target.value)}>
         {list.map((e) => (
           <option key={e.ID} value={e.ID}>
-            {unitsLabel(e)}
+            {unitsLabel(g, e)}
             {e.Disabled ? ' · 失能' : ''}
           </option>
         ))}
@@ -219,11 +218,11 @@ function Production() {
             <select value={pos ? posKey(pos) : ''} onChange={(e) => place(keyPos(e.target.value))}>
               {!options.length && <option value="">没有空位</option>}
               {position && !options.some((p) => eq(p, position)) && (
-                <option value={posKey(position)}>{xy(position)} · 待校验</option>
+                <option value={posKey(position)}>{coordinates(g, position)} · 待校验</option>
               )}
               {options.map((p) => (
                 <option key={posKey(p)} value={posKey(p)}>
-                  {xy(p)}
+                  {coordinates(g, p)}
                 </option>
               ))}
             </select>
@@ -675,7 +674,7 @@ function Dispatch() {
       <div className="well">
         <Pair label="随身">{stock(e.Bag)}</Pair>
         <Pair label="最近状态">{e.Why || e.Hint}</Pair>
-        <Pair label="所在格">{xy(e.At)}</Pair>
+        <Pair label="所在格">{coordinates(g, e.At)}</Pair>
         <Pair label="每次成功动作">{g.Config.Fee} credit</Pair>
       </div>
       {goalMode && (
@@ -684,7 +683,7 @@ function Dispatch() {
             <option value="">{mode === 'deposit' ? '脚下地面' : '选择目标'}</option>
             {targets.map((t) => (
               <option key={t.ID} value={t.ID}>
-                {unitsLabel(t)} · 距离 {dist(e.At, t.At)}
+                {unitsLabel(g, t)} · 距离 {dist(e.At, t.At)}
               </option>
             ))}
           </select>
@@ -693,7 +692,9 @@ function Dispatch() {
       {mode !== 'guard' && mode !== 'collect' && (
         <div className="row wrap">
           <span className="flex">
-            {target ? g.Units[target]?.Name || '目标已离场' : xy(mode === 'deposit' ? e.At : location)}
+            {target
+              ? g.Units[target]?.Name || '目标已离场'
+              : coordinates(g, mode === 'deposit' ? e.At : location)}
           </span>
           <button onClick={() => choose('点选地图上的行动目标', chooseGoal)}>
             <MapPin />
@@ -706,11 +707,13 @@ function Dispatch() {
               onChange={(evt) => place(keyPos(evt.target.value))}
             >
               {!options.some((q) => eq(q, location)) && (
-                <option value={posKey(location)}>{invalid ? '无有效目标' : xy(location) + ' · 未知'}</option>
+                <option value={posKey(location)}>
+                  {invalid ? '无有效目标' : coordinates(g, location) + ' · 未知'}
+                </option>
               )}
               {options.map((q) => (
                 <option key={posKey(q)} value={posKey(q)}>
-                  {xy(q)}
+                  {coordinates(g, q)}
                 </option>
               ))}
             </select>
@@ -819,20 +822,20 @@ function Defense() {
       <details className="well">
         <summary>房间调度 · 全房或选格</summary>
         <Tip>
-          不选格时覆盖本房 15 × 15 核心，T2 边界由 T4
-          直属。仅控制本方移动单位，指令保存在地面调度信号中。每次成功设置消耗 {g.Config.Fee} credit。
+          不选格时覆盖本房全部 225 格。仅控制本方移动单位，指令保存在地面调度信号中。每次成功设置消耗{' '}
+          {g.Config.Fee} credit。
         </Tip>
         <div className="chips">
           {points.map((p) => (
             <button key={posKey(p)} onClick={() => mark((ps) => ps.filter((q) => !eq(q, p)))}>
-              {xy(p)} ×
+              {coordinates(g, p)} ×
             </button>
           ))}
           <button
             onClick={() =>
               choose('选择本房小格，可重复添加', (p) => {
                 if (roomId(g, p) !== roomId(g, h.At)) {
-                  report({ OK: false, Message: '只能选择本房 T3 核心区域' })
+                  report({ OK: false, Message: '只能选择本房的小格' })
                   return
                 }
                 mark((ps) => (ps.some((q) => eq(q, p)) ? ps : [...ps, p]))
@@ -858,8 +861,8 @@ function Defense() {
         {beacon && (
           <>
             <Tip>
-              试验信标位于 {xy(beacon.At)}，剩余 {beacon.Bag?.credit} credit。信标只能调整同格。测试中心 R03
-              可同时提交两级指令。
+              试验信标位于 {coordinates(g, beacon.At)}，剩余 {beacon.Bag?.credit}{' '}
+              credit。信标只能调整同格。测试中心 R03 可同时提交两级指令。
             </Tip>
             <div className="row">
               {['hold', 'resume'].map((mode) => (

@@ -85,16 +85,16 @@ func (w *World) maintenance() {
 			n := min(w.Config.Amount, w.free(e.Bag, Money))
 			before := e.Bag.Clone()
 			e.Bag[Money] += n
-			w.Log(Event{Actor: id, Action: "中枢发行", Rule: "issue", OK: true, Reason: "T4 维护专项发行", Before: before, After: e.Bag.Clone()})
+			w.logActor(Event{Actor: id, Action: "中枢发行", Rule: "issue", OK: true, Reason: "T4 维护专项发行", Before: before, After: e.Bag.Clone()})
 		}
 		if e.Bag[Money] < fee {
 			e.Maintained = false
-			w.Log(Event{Actor: id, Action: "维护", Rule: "upkeep", Reason: "本地维护费不足，当期防御失效"})
+			w.logActor(Event{Actor: id, Action: "维护", Rule: "upkeep", Reason: "本地维护费不足，当期防御失效"})
 		} else {
 			pre := e.Bag.Clone()
 			e.Bag[Money] -= fee
 			e.Maintained = true
-			w.Log(Event{Actor: id, Action: "维护", Rule: "upkeep", OK: true, Reason: "本期防御生效", Fee: fee, Before: pre, After: e.Bag.Clone()})
+			w.logActor(Event{Actor: id, Action: "维护", Rule: "upkeep", OK: true, Reason: "本期防御生效", Fee: fee, Before: pre, After: e.Bag.Clone()})
 		}
 	}
 }
@@ -301,5 +301,5 @@ func (w *World) unload(i Intent) Result {
 	if !w.Has(e, "intercept") && !w.Has(e, "shield") {
 		e.Intercept = false
 	}
-	return w.Log(Event{Actor: e.ID, Request: i.Cmd.Request, Action: "卸载", Rule: id, OK: true, Reason: "已卸载，再装将产生装载费"})
+	return w.logActor(Event{Actor: e.ID, Request: i.Cmd.Request, Action: "卸载", Rule: id, OK: true, Reason: "已卸载，再装将产生装载费"})
 }

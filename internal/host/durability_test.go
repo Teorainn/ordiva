@@ -181,7 +181,7 @@ func TestDuplicateWorldActions(t *testing.T) {
 					t.Fatal(r)
 				}
 				id := s.active
-				if r := s.Act(k, Request{World: id, ID: "make_scout", Cmd: sim.Command{Op: "produce", Actor: "h1", Kind: "scout", At: sim.Pos{X: 7, Y: 6}}}); !r.OK {
+				if r := s.Act(k, Request{World: id, ID: "make_scout", Cmd: sim.Command{Op: "produce", Actor: "h1", Kind: "scout", At: sim.Pos{X: -1, Y: -2}}}); !r.OK {
 					t.Fatal(r)
 				}
 				w := s.worlds[id].World
@@ -191,13 +191,13 @@ func TestDuplicateWorldActions(t *testing.T) {
 				cmd := sim.Command{Actor: u.ID, Op: op}
 				switch op {
 				case "move":
-					cmd.At = sim.Pos{X: 8, Y: 6}
+					cmd.At = sim.Pos{X: 0, Y: -2}
 				case "break":
-					u.At = sim.Pos{X: 5, Y: 5}
-					cmd.At = sim.Pos{X: 5, Y: 4}
+					u.At = sim.Pos{X: -3, Y: -3}
+					cmd.At = sim.Pos{X: -3, Y: -4}
 				case "attack":
-					u.At = sim.Pos{X: 9, Y: 4}
-					cmd.Target = w.Occupant(sim.Pos{X: 9, Y: 3}).ID
+					u.At = sim.Pos{X: 1, Y: -4}
+					cmd.Target = w.Occupant(sim.Pos{X: 1, Y: -5}).ID
 				case "deposit":
 					u.Bag[sim.Wood] = 1
 					cmd.Target, cmd.Item, cmd.Amount = h.ID, sim.Wood, 1

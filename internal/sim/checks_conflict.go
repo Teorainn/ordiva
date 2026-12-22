@@ -142,9 +142,9 @@ func init() {
 		w := p.start(Spec{Mode: "lab", Players: 5})
 		// The unused room has its own neutral T3, but no controlling player.
 		r := 5
-		// Keep other core observers beyond the seam for the sleep control.
+		// Keep other observers outside sight of this room for the sleep control.
 		for j := 0; j < r; j++ {
-			w.Core(j).At = w.Origin(j).Add(Pos{Center, Center})
+			w.Core(j).At = w.RoomCenter(j)
 		}
 		mid := w.Core(r).At
 		a, b := w.addTarget(mid.Add(Pos{-1, 0}), true), w.addTarget(mid.Add(Pos{1, 0}), true)
@@ -185,7 +185,7 @@ func init() {
 				panic("首次容量封顶错误")
 			}
 			take := p.tick("p1", Command{Op: "collect", Actor: x.ID, At: x.At, Amount: 200})
-			leave := p.tick("p1", Command{Op: "move", Actor: x.ID, At: Pos{8, 6}})
+			leave := p.tick("p1", Command{Op: "move", Actor: x.ID, At: x.Source.Add(Pos{-1, 0})})
 			p.require(take.OK && leave.OK && w.Tick == 151 && x.Bag[Money] == 206 && w.peek(x.Source)[Money] == 799, "t150 取走 200，t151 离开，另付 2")
 			if j == 2 {
 				w.Advance(220, true)
@@ -207,7 +207,7 @@ func init() {
 		w := p.tutorial()
 		w.Advance(4, false)
 		u := w.Units["u1"]
-		p.require(u.Cargo == 50 && u.At == (Pos{8, 6}), "回运中保存 · %s 携带 %d", u.At, u.Cargo)
+		p.require(u.Cargo == 50 && u.At == u.Source.Add(Pos{-1, 0}), "回运中保存 · %s 携带 %d", u.At, u.Cargo)
 		resume := w.Clone()
 		w.Advance(36, false)
 		resume.Advance(36, true)
@@ -244,7 +244,7 @@ func init() {
 		u.Hold = true
 		c := Command{Op: "generate", Mode: "mock", Actor: u.ID, Goal: "带回 30，来源空了先回来"}
 		r := p.tick("p1", c)
-		x := Pos{1, 1}
+		x := w.Min()
 		if w.Cells[w.Index(x)] != nil {
 			panic("试验点提前生成")
 		}

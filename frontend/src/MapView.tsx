@@ -24,10 +24,11 @@ import {
   Focus,
 } from './icons'
 import { local } from './language'
+import { coordinates, t } from './i18n/display'
 import { IconButton, usePlay } from './context'
-import { at, idx, inside, volumeId, boundary, center, tileValues, xy, pad, eq, dist } from './types'
+import { at, idx, inside, roomId, center, tileValues, xy, posKey, pad, eq, dist } from './types'
 import type { Pos } from './types'
-import type { Dot } from './paint'
+import { A, type Dot } from './paint'
 import { camera, included, startScene, quantity } from './scene'
 import type { Camera, Picture } from './scene'
 
@@ -68,6 +69,11 @@ export default function MapView() {
   const picture = useRef<Picture>({ game: g, cam, layer, inventory, labels })
   picture.current = { game: g, cam, focus, actor: unit, hover, layer, inventory, labels }
   const { to, from, s } = camera(g, cam)
+  // Adjacent room centres differ by this many horizontal pixels. Zoom and
+  // the shape of the world both affect the space available for labels.
+  const spacing = A * s * g.Side
+  const density = spacing < 55 ? 'badge' : spacing < 94 ? 'small' : spacing < 146 ? 'compact' : 'full'
+  const short = density === 'badge' || density === 'small'
   const restore = () => {
     move([0, 0])
     scale(1)
@@ -119,8 +125,7 @@ export default function MapView() {
   }, [])
   const getPos = (e: PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    const p = from(e.clientX - r.left, e.clientY - r.top)
-    return included(g, cam, p) ? p : undefined
+    return from(e.clientX - r.left, e.clientY - r.top)
   }
   const click = (p: Pos, id?: string) => {
     if (pick) {
@@ -129,7 +134,7 @@ export default function MapView() {
       return
     }
     if (world) {
-      changeRoom(volumeId(g, p))
+      changeRoom(roomId(g, p))
       setWorld(false)
       return
     }
@@ -259,49 +264,65 @@ export default function MapView() {
         </>
       )}
       {world &&
+        (labels || layer) &&
         g.Rooms.map((r) => {
           const p = center(g, r.ID),
             [x, y] = to(p)
           const data = layer
             ? Object.keys(g.Cells)
                 .map((i) => at(g, +i))
-                .filter((q) => volumeId(g, q) === r.ID)
+                .filter((q) => roomId(g, q) === r.ID)
                 .map((q) => quantity(g, q, layer, inventory))
                 .filter((n): n is number => n !== undefined)
             : []
           const total = data.reduce((a, b) => a + b, 0)
           const count = r.Known + '/' + g.Side * g.Side
+          const name = t('房间') + ' ' + pad(r.ID + 1)
+          const disabled = r.Mine && g.Units[r.Core]?.Disabled
+          const summary = !layer
+            ? '已知 ' + count
+            : data.length === 0
+              ? '尚未覆盖'
+              : g.Defs[layer]?.Type === 'bool'
+                ? '命中 ' + data.filter(Boolean).length + ' 格'
+                : isStock
+                  ? layer + ' ' + total
+                  : '范围 ' + Math.min(...data) + '–' + Math.max(...data)
+          const description = [name, disabled && t('失能'), coordinates(g, p), t(summary)]
+            .filter(Boolean)
+            .join(' · ')
           return (
             <button
               key={r.ID}
-              className={'district ' + (r.Mine ? 'mine' : '')}
-              style={{ left: x, top: y }}
+              className={'district ' + density + (r.Mine ? ' mine' : '')}
+              style={{ left: x, top: y, maxWidth: spacing - 4 }}
               onClick={() => click(p)}
+              title={description}
+              aria-label={description}
             >
               <b>
-                {r.Mine ? '◆ ' : ''}房间 {pad(r.ID + 1)} {r.Mine && g.Units[r.Core]?.Disabled ? '· 失能' : ''}
+                {r.Mine ? '◆ ' : ''}
+                {short ? pad(r.ID + 1) : name} {disabled && (short ? '×' : '· 失能')}
               </b>
-              <span>
-                {!layer
-                  ? '已知 ' + count
-                  : data.length === 0
-                    ? '尚未覆盖'
-                    : g.Defs[layer]?.Type === 'bool'
-                      ? '命中 ' + data.filter(Boolean).length + ' 格'
-                      : isStock
-                        ? layer + ' ' + total
-                        : '范围 ' + Math.min(...data) + '–' + Math.max(...data)}
-              </span>
-              {layer && data.length < g.Side * g.Side && <small>{data.length} 格已覆盖</small>}
+              {density !== 'badge' && (
+                <>
+                  <span className="district-center">
+                    {short ? posKey(p) : density === 'compact' ? xy(p) : t('世界') + ' ' + xy(p)}
+                  </span>
+                  <span>{short && !layer ? count : summary}</span>
+                  {layer && !short && data.length < g.Side * g.Side && <small>{data.length} 格已覆盖</small>}
+                </>
+              )}
             </button>
           )
         })}
-      {hover && !drag.current?.moved && !world && (
+      {hover && !drag.current?.moved && (!world || !labels) && (
         <div
           className="map-hint"
-          style={{ left: Math.max(78, Math.min(w - 94, hx)), top: Math.min(h - 28, hy + 28 * s + 6) }}
+          style={{ left: Math.max(130, Math.min(w - 130, hx)), top: Math.min(h - 58, hy + 28 * s + 6) }}
         >
-          <span>{xy(hover)}</span> {boundary(g, hover) && 'T2 · T4'} {hoverText(hover)}
+          <span>{coordinates(g, hover)}</span>
+          {hoverText(hover)}
         </div>
       )}
       <div className="map-tools">

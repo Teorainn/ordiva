@@ -12,6 +12,7 @@ type Viewer struct {
 	Debug, Vision, Intel bool
 }
 type RoomView struct {
+	Center       Pos
 	ID           int
 	Mine         bool
 	Core, Policy string
@@ -29,6 +30,7 @@ type UnitView struct {
 type View struct {
 	ID, Name, Mode, RuleVersion, DSLVersion string
 	Side, Width, Height                     int
+	Min                                     Pos
 	Crossing                                *Crossing `json:",omitempty"`
 	Tick                                    *int      `json:",omitempty"`
 	Clock                                   *Binding  `json:",omitempty"`
@@ -127,7 +129,7 @@ func (w *World) View(v Viewer) View {
 	if me == nil {
 		return View{}
 	}
-	out := View{ID: w.ID, Name: w.Name, Mode: w.Mode, RuleVersion: w.RuleVersion, DSLVersion: w.DSLVersion, Side: Side, Width: w.Width, Height: w.Height, Me: *me, View: v, Config: w.Config, Seats: map[string]string{}, Cells: map[int]Stock{}, Units: map[string]UnitView{}, Cards: map[string]Card{}, Globals: Stock{}, Defs: map[string]Variable{}, Recipes: map[string]Recipe{}, Plans: Blueprints(), Stats: Stock{}, Lessons: slices.Clone(w.Lessons), Sandbox: w.Sandbox()}
+	out := View{ID: w.ID, Name: w.Name, Mode: w.Mode, RuleVersion: w.RuleVersion, DSLVersion: w.DSLVersion, Side: Side, Min: w.Min(), Width: w.Width, Height: w.Height, Me: *me, View: v, Config: w.Config, Seats: map[string]string{}, Cells: map[int]Stock{}, Units: map[string]UnitView{}, Cards: map[string]Card{}, Globals: Stock{}, Defs: map[string]Variable{}, Recipes: map[string]Recipe{}, Plans: Blueprints(), Stats: Stock{}, Lessons: slices.Clone(w.Lessons), Sandbox: w.Sandbox()}
 	if v.Debug {
 		s := w.Spec
 		out.Spec = &s
@@ -184,7 +186,7 @@ func (w *World) View(v Viewer) View {
 	}
 	for _, r := range w.Rooms {
 		h := w.Units[r.Core]
-		rv := RoomView{ID: r.ID, Mine: h.Owns(v.Player)}
+		rv := RoomView{ID: r.ID, Center: w.RoomCenter(r.ID), Mine: h.Owns(v.Player)}
 		if rv.Mine {
 			rv.Core = h.ID
 			rv.Policy = r.Policy
@@ -216,7 +218,7 @@ func (w *World) View(v Viewer) View {
 			}
 		}
 		out.Cells[index] = w.filterStock(s)
-		out.Rooms[w.VolumeID(p)].Known++
+		out.Rooms[w.RoomID(p)].Known++
 	}
 	for id, e := range w.Units {
 		own := e.Owns(v.Player)
@@ -273,7 +275,7 @@ func (w *World) View(v Viewer) View {
 			}
 		}
 		out.Units[id] = u
-		out.Rooms[w.VolumeID(e.At)].Units++
+		out.Rooms[w.RoomID(e.At)].Units++
 	}
 	if d := w.Crossing; d != nil && d.Units[v.Player] != "" {
 		out.Crossing = d

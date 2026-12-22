@@ -11,7 +11,7 @@ import {
   ArrowLeft,
   Copy,
 } from './icons'
-import { t } from './i18n/display'
+import { t, coordinates, ownerLabel } from './i18n/display'
 import { usePlay, IconButton, Pair, Tip, Field, LanguageButton } from './context'
 import type { Panel } from './context'
 import { api, saveFile, evidence } from './net'
@@ -144,7 +144,7 @@ function Logs() {
                   }}
                 >
                   <MapPin />
-                  {xy(e.At)}
+                  {coordinates(g, e.At)}
                 </button>
               </Pair>
               {g.Tick !== undefined && <Pair label="结算时刻">{e.Tick || 0}</Pair>}
@@ -236,8 +236,8 @@ function Locate() {
             <div className="flex">
               <h4>{e.Name}</h4>
               <p>
-                {roomId(g, e.At) < 0 ? 'T2 边界 · T4 直属' : '房间 ' + pad(roomId(g, e.At) + 1)} · {xy(e.At)}{' '}
-                · {e.Owner === g.Me.ID ? '己方' : g.Seats[e.Owner] || '世界'} {e.Hint}
+                房间 {pad(roomId(g, e.At) + 1)} · {coordinates(g, e.At)} ·{' '}
+                {e.Owner === g.Me.ID ? '己方' : ownerLabel(g, e.Owner)} {e.Hint}
               </p>
             </div>
             <MapPin />
@@ -268,7 +268,7 @@ function Globals() {
               }}
             >
               <MapPin />
-              引用位置 {xy(g.Clock.At)}
+              引用位置 {coordinates(g, g.Clock.At)}
             </button>
           </>
         )}
@@ -284,7 +284,14 @@ function Globals() {
         <Pair label="世界尺寸">
           {g.Width} × {g.Height}
         </Pair>
-        <Pair label="空间定义">连续坐标 · 每格只容纳一个 T2</Pair>
+        <Pair label="世界原点">T4 {xy({ X: 0, Y: 0 })}</Pair>
+        <Pair label="房间尺寸">
+          {g.Side} × {g.Side}
+        </Pair>
+        <Tip>
+          房间局部坐标从 −7 到 7，中心为 (0,
+          0)。房心的世界坐标加上局部坐标，就是该格的世界坐标。每格只容纳一个 T2。
+        </Tip>
         <Pair label="规则版本">{g.RuleVersion}</Pair>
       </div>
     </div>

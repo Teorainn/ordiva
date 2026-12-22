@@ -11,23 +11,23 @@ func TestPursuitAndRouteStayInsideKnowledge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, b := w.Occupant(seamStarts()[0]), w.Occupant(seamStarts()[1])
+	a, b := w.Occupant(w.crossingStarts()[0]), w.Occupant(w.crossingStarts()[1])
 	if r := w.Command("p1", Command{Op: "assign", Mode: "attack", Actor: a.ID, Target: b.ID}, false); !r.OK {
 		t.Fatal(r)
 	}
-	b.At = Pos{22, 6}
+	b.At = w.RoomCenter(1).Add(Pos{-2, -2})
 	if w.visibleAt("p1", b.At) {
 		t.Fatal("fixture")
 	}
 	w.Step()
-	if !a.Hold || a.Order != nil || a.At != seamStarts()[0] || !strings.Contains(a.Why, "失去") {
+	if !a.Hold || a.Order != nil || a.At != w.crossingStarts()[0] || !strings.Contains(a.Why, "失去") {
 		t.Fatal("tracking invisible target", a)
 	}
 	w2 := w.Clone()
 	// Unseen enemies and obstacles must not affect proposed path, even its visible prefix.
-	w2.Units[b.ID].At = Pos{Side + 6, Center}
-	w2.cell(Pos{Side + 7, Center}).Values[Rock] = 2
-	dest := Pos{Side + 10, Center}
+	w2.Units[b.ID].At = w.RoomCenter(1).Add(Pos{-1, 0})
+	w2.cell(w.RoomCenter(1)).Values[Rock] = 2
+	dest := w.RoomCenter(1).Add(Pos{3, 0})
 	if !reflect.DeepEqual(w.plannedRoute(a, a.At, dest, 0), w2.plannedRoute(w2.Units[a.ID], a.At, dest, 0)) {
 		t.Fatal("unseen data steered planning")
 	}
@@ -38,8 +38,8 @@ func TestTransferNeverRevealsEnemyLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, b := w.Occupant(seamStarts()[0]), w.Occupant(seamStarts()[1])
-	b.At = seamTarget()
+	a, b := w.Occupant(w.crossingStarts()[0]), w.Occupant(w.crossingStarts()[1])
+	b.At = w.crossingTarget()
 	b.Bag[Money] = 998
 	cmd := Intent{Player: "p1", Cmd: Command{Op: "deposit", Actor: a.ID, Target: b.ID, Amount: 3}}
 	if v := w.transfer(cmd); v.OK || strings.Contains(v.Message, "只能再放") {
@@ -113,7 +113,7 @@ func TestNewWorldParametersNeverLeak(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := a.produce(Intent{Player: "p1", Cmd: Command{Op: "produce", Actor: "h1", Kind: "courier", At: Pos{7, 6}, Amount: 18}})
+	res := a.produce(Intent{Player: "p1", Cmd: Command{Op: "produce", Actor: "h1", Kind: "courier", At: a.Core(0).At.Add(Pos{1, 0}), Amount: 18}})
 	if !res.OK || res.Cost != 2 || res.Chip != 6 || a.Core(0).Bag[Money] != 420 {
 		t.Fatal(res)
 	}

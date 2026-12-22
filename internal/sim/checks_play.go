@@ -60,8 +60,8 @@ func init() {
 			p.require(c != nil && w.CheckCard(*c, true) == nil, "%s · %s v%d", op, c.Name, c.Version)
 		}
 		info := func(at Pos, k string) Result { return p.tick("p1", Command{Op: "scan", Actor: u.ID, At: at, Name: k}) }
-		p.require(info(u.At, Money).Message == "credit = 0" && !info(u.At, "不存在").OK && !info(Pos{0, 0}, Money).OK, "能识别零、无值、不可见")
-		x := Pos{8, 6}
+		p.require(info(u.At, Money).Message == "credit = 0" && !info(u.At, "不存在").OK && !info(w.Min(), Money).OK, "能识别零、无值、不可见")
+		x := u.At.Add(Pos{1, 0})
 		p.require(w.Sees(u, h.Source) && len(w.Route(u.At, h.Source, 0)) == 2, "直线可见，路径两格")
 		w.cell(x).Values[Rock] = 1
 		p.require(!w.Sees(u, h.Source) && !info(h.Source, Money).OK && len(w.Route(u.At, h.Source, 0)) > 2, "遮挡后看不到来源，改走其他路线")
@@ -75,12 +75,12 @@ func init() {
 		p.require(!p.tick("p1", collect).OK, "来源不足时采集失败")
 		collect.Amount = 50
 		p.require(p.tick("p1", collect).OK && u.Cargo == 50 && w.Has(u, "haul"), "实采 50，触发运输")
-		enemy := w.addTarget(Pos{10, 6}, false)
+		enemy := w.addTarget(h.Source.Add(Pos{1, 0}), false)
 		p.require(!p.tick("p1", Command{Op: "attack", Actor: u.ID, Target: h.ID}).OK && p.tick("p1", Command{Op: "attack", Actor: u.ID, Target: enemy.ID}).OK && enemy.HP == 6, "不能攻击己方，敌方受伤 2")
 		u.Hold = false
 		w.Advance(w.Tick+2, false)
 		u.Hold = true
-		p.require(u.At == (Pos{7, 6}) && u.Returning, "已锁定回程，不因接敌折返")
+		p.require(u.At == h.At.Add(Pos{1, 0}) && u.Returning, "已锁定回程，不因接敌折返")
 		h.Bag[Money] = 999
 		transfer := Command{Op: "deposit", Actor: u.ID, Target: h.ID, Amount: 50}
 		p.require(!p.tick("p1", transfer).OK && u.Cargo == 50, "仓满，货留在机体")
@@ -132,7 +132,7 @@ func init() {
 			copy.cell(a.Source).Values[Money] = amount
 			copy.Step()
 			if amount == 0 {
-				p.require(a.Returning && a.At == (Pos{8, 6}), "来源暂空，货物 12 时提前返程")
+				p.require(a.Returning && a.At == a.Source.Add(Pos{-1, 0}), "来源暂空，货物 12 时提前返程")
 				copy.Advance(copy.Tick+2, false)
 				p.require(copy.Stats["已交付"] == 12 && a.Bag[Money] == 3, "12 全部交付，另付回运与交货费用")
 			} else {
@@ -145,9 +145,9 @@ func init() {
 		w := p.start(Spec{Mode: "practice", Initial: 460})
 		h := w.Core(0)
 		u := p.spawn(h, "worker", Pos{-1, 0})
-		p.require(p.tick("p1", Command{Op: "assign", Mode: "break", Actor: u.ID, At: Pos{5, 4}}).OK, "下达破障")
+		p.require(p.tick("p1", Command{Op: "assign", Mode: "break", Actor: u.ID, At: trainingRock}).OK, "下达破障")
 		w.Advance(8, true)
-		p.require(w.peek(Pos{5, 4})[Rock] == 0, "真实破障完成")
+		p.require(w.peek(trainingRock)[Rock] == 0, "真实破障完成")
 		p.craft(h, Wood, Wood, Wood, Stone, Board)
 		wall := p.spawn(h, "wall", Pos{0, 1})
 		tower := p.spawn(h, "tower", Pos{2, 0})
@@ -170,7 +170,7 @@ func init() {
 		tower := p.spawn(h, "tower", Pos{2, 0})
 		tower.Hold = true
 		tower.Bag[Money] = 0
-		victim := w.addTarget(Pos{10, 6}, false)
+		victim := w.addTarget(h.Source.Add(Pos{1, 0}), false)
 		hit := Command{Op: "attack", Actor: tower.ID, Target: victim.ID}
 		p.require(!p.tick("p1", hit).OK && victim.HP == 8, "缺费时不发射")
 		tx := func(action string, e *Entity, n int) Result {
@@ -238,7 +238,7 @@ func init() {
 		}
 		p.require(w.Stats["攻击"] > 0 && w.Stats["损毁"] > 0 && reflect.DeepEqual(w.Events, replay.Events), "模拟实战攻击 %d，摧毁 %d，重放相同", w.Stats["攻击"], w.Stats["损毁"])
 		p.note("此局可定位的房内命中 %d，跨界命中 %d", local, cross)
-		for _, x := range []int{5, Side - 1} {
+		for _, x := range []int{-3, Radius} {
 			w = p.start(Spec{Mode: "bots", Players: 2})
 			for _, e := range w.Units {
 				if e.T2() {
@@ -251,12 +251,12 @@ func init() {
 			a.Hold = true
 			b := p.spawn(h2, "raider", Pos{0, 1})
 			b.Hold = true
-			a.At, b.At = Pos{x, 6}, Pos{x + 2, 6}
+			a.At, b.At = Pos{x, -2}, Pos{x + 2, -2}
 			// Avoid trapping one of the opening couriers inside the fixture.
-			w.Units["u1"].At = Pos{6, 8}
+			w.Units["u1"].At = Pos{-2, 0}
 			attack := Command{Op: "attack", Actor: a.ID, Target: b.ID}
 			fuel := a.Bag[Money]
-			wall := Pos{x + 1, 6}
+			wall := Pos{x + 1, -2}
 			w.cell(wall).Values[Rock] = 1
 			p.require(!p.tick("p1", attack).OK && b.HP == 9 && a.Bag[Money] == fuel, "起点 %s 遮挡阻止命中", a.At)
 			p.require(p.tick("p1", Command{Op: "break", Actor: a.ID, At: wall}).OK, "支付破障费")

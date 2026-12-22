@@ -6,7 +6,7 @@ import (
 )
 
 // Crossing is an opt-in setup for a real, simultaneous two-seat order.
-// Both units are paid for at their bases and walk to the seam in world time.
+// Both units are paid for at their bases and walk to the meeting point in world time.
 // After arrival the players choose when to release their orders together.
 // It does not decide the winner or bypass the normal movement resolver.
 type Crossing struct {
@@ -17,11 +17,16 @@ type Crossing struct {
 	Seq    int
 }
 
-func seamTarget() Pos    { return Pos{Side, Center} }
-func seamStarts() [2]Pos { return [2]Pos{{Side - 1, Center}, {Side + 1, Center}} }
+// Contest the western edge of room 2. Both starting cells are a step away,
+// with one contender in each room. There is no intervening strip of cells.
+func (w *World) crossingTarget() Pos { return w.RoomCenter(1).Add(Pos{-Radius, 0}) }
+func (w *World) crossingStarts() [2]Pos {
+	p := w.crossingTarget()
+	return [2]Pos{p.Add(Pos{-1, 0}), p.Add(Pos{1, 0})}
+}
 
 func (w *World) prepareCrossing() error {
-	d := &Crossing{Target: seamTarget(), Units: map[string]string{}, Ready: map[string]bool{}}
+	d := &Crossing{Target: w.crossingTarget(), Units: map[string]string{}, Ready: map[string]bool{}}
 	for j := 0; j < 2; j++ {
 		h := w.Core(j)
 		dir := 1 - 2*j
@@ -32,7 +37,7 @@ func (w *World) prepareCrossing() error {
 		}
 		d.Units[h.Owner] = res.ID
 		unit := w.Units[res.ID]
-		unit.Order = &Command{Op: "navigate", At: d.Target.Add(Pos{-dir, 0})}
+		unit.Order = &Command{Op: "navigate", At: w.crossingStarts()[j]}
 	}
 	// The shorter route waits on its own side. Both finish with Hold set.
 	for w.Tick < Side*2 {

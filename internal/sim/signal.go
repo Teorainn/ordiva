@@ -76,8 +76,8 @@ func (w *World) regulate(i Intent, local map[int]bool) Result {
 		return w.Reject(i, "不支持的房间策略")
 	}
 	r := w.RoomID(e.At)
-	if r < 0 {
-		return w.Reject(i, "T2 边界不接受房间指令")
+	if r < 0 || w.Core(r) != e {
+		return w.Reject(i, "仅本房 T3 能发布管理策略")
 	}
 	a := &w.Rooms[r]
 	seen := map[int]bool{}
@@ -92,7 +92,7 @@ func (w *World) regulate(i Intent, local map[int]bool) Result {
 	}
 	count := len(c.Targets)
 	if count == 0 {
-		count = CoreSide * CoreSide
+		count = Side * Side
 	}
 	exceptions := map[int]string{}
 	for index := range local {

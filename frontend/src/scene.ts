@@ -1,7 +1,7 @@
 import 'pixi.js/unsafe-eval'
 import { Application, Sprite, Texture } from 'pixi.js'
 import type { Entity, Game, Pos } from './types'
-import { at, idx, inside, origin, volumeId, boundary, eq } from './types'
+import { at, idx, inside, center, roomId, toLocal, toWorld, eq } from './types'
 import {
   A,
   B,
@@ -35,19 +35,17 @@ export type Picture = {
   labels: boolean
 }
 export function camera(g: Game, v: Camera) {
-  const o = v.world ? { X: 0, Y: 0 } : origin(g, v.room)
   const width = v.world ? g.Width : g.Side,
     height = v.world ? g.Height : g.Side
-  const X = o.X + (width - 1) / 2,
-    Y = o.Y + (height - 1) / 2
+  // Frame the entire grid in overview, or the exact local origin in a room.
+  const { X, Y } = v.world
+    ? { X: g.Min.X + (width - 1) / 2, Y: g.Min.Y + (height - 1) / 2 }
+    : center(g, v.room)
   const narrow = v.w < 620
   const s =
-    Math.max(
-      0.09,
-      Math.min(
-        (v.w - (narrow ? 14 : 48)) / ((width + height) * A),
-        (v.h - (narrow ? 84 : 110)) / ((width + height) * B + 94),
-      ),
+    Math.min(
+      Math.max(1, v.w - (narrow ? 14 : 48)) / ((width + height) * A),
+      Math.max(1, v.h - (narrow ? 84 : 110)) / ((width + height) * B + 94),
     ) * v.zoom
   const cx = v.w * 0.5 + v.pan[0],
     cy = v.h * 0.49 + v.pan[1] - 12 * s
@@ -58,14 +56,17 @@ export function camera(g: Game, v: Camera) {
     X,
     Y,
     to: (p: Pos): Dot => [cx + (p.X - X - (p.Y - Y)) * A * s, cy + (p.X - X + (p.Y - Y)) * B * s],
-    from: (x: number, y: number): Pos => ({
-      X: Math.round(X + ((x - cx) / (A * s) + (y - cy) / (B * s)) * 0.5),
-      Y: Math.round(Y + ((y - cy) / (B * s) - (x - cx) / (A * s)) * 0.5),
-    }),
+    from: (x: number, y: number): Pos | undefined => {
+      const dx = ((x - cx) / (A * s) + (y - cy) / (B * s)) * 0.5
+      const dy = ((y - cy) / (B * s) - (x - cx) / (A * s)) * 0.5
+      if (!v.world) return toWorld(g, v.room, { X: Math.round(dx), Y: Math.round(dy) })
+      const p = { X: Math.round(X + dx), Y: Math.round(Y + dy) }
+      return inside(g, p) ? p : undefined
+    },
   }
 }
 export function included(g: Game, v: Camera, p: Pos) {
-  return inside(g, p) && (v.world || volumeId(g, p) === v.room)
+  return inside(g, p) && (v.world || roomId(g, p) === v.room)
 }
 function region(g: Game, v: Camera) {
   const all: Pos[] = []
@@ -180,8 +181,8 @@ function baseline(c: Pen, img: Picture, tiles: Pos[]) {
     c.save()
     c.translate(x, y)
     c.scale(s, s)
-    if (p.X === g.Width - 1) cliff(c, 0, 0, 1, 238 + p.Y * 1143)
-    if (p.Y === g.Height - 1) cliff(c, 0, 0, -1, 240 + p.X * 394)
+    if (!included(g, v, { X: p.X + 1, Y: p.Y })) cliff(c, 0, 0, 1, 238 + p.Y * 1143)
+    if (!included(g, v, { X: p.X, Y: p.Y + 1 })) cliff(c, 0, 0, -1, 240 + p.X * 394)
     c.restore()
   }
   for (const p of tiles) {
@@ -190,34 +191,9 @@ function baseline(c: Pen, img: Picture, tiles: Pos[]) {
     c.save()
     c.translate(x, y)
     c.scale(s, s)
-    const home = g.Units[g.Rooms[volumeId(g, p)].Core]
+    const home = g.Units[g.Rooms[roomId(g, p)].Core]
     const road = home && home.At.Y === p.Y && p.X >= home.At.X && p.X <= home.Source.X
     ground(c, 0, 0, p.X, p.Y, !!d, !!d?.['障碍耐久'], !!road, 731)
-    // The isometric basis vectors are (A,B) and (-A,B). Each
-    // half-step segment meets the next one at the shared edge midpoint.
-    if (boundary(g, p)) {
-      rhomb(c, 0, 0, A, B, '#38899836')
-      if (p.X % g.Side === 0)
-        line(
-          c,
-          [
-            [A / 2, -B / 2],
-            [-A / 2, B / 2],
-          ],
-          '#96efe8dd',
-          2.5,
-        )
-      if (p.Y % g.Side === 0)
-        line(
-          c,
-          [
-            [-A / 2, -B / 2],
-            [A / 2, B / 2],
-          ],
-          '#96efe8dd',
-          2.5,
-        )
-    }
     c.restore()
   }
   for (const p of tiles) {
@@ -234,11 +210,25 @@ function baseline(c: Pen, img: Picture, tiles: Pos[]) {
       p.Y,
       !!d,
       d?.['障碍耐久'] || 0,
-      !d?.['负熵点'] && !boundary(g, p) && !Object.values(g.Units).some((e) => e.Fixed && eq(e.At, p)),
+      !d?.['负熵点'] && !Object.values(g.Units).some((e) => e.Fixed && eq(e.At, p)),
       g.Side,
+      toLocal(g, p),
     )
     c.restore()
   }
+}
+// In overview the shared edges separate two fully managed tiles. No extra
+// ground is drawn or selected between the last and first cells of two rooms.
+function roomEdges(c: Pen, g: Game, v: Camera) {
+  const { to } = camera(g, v)
+  const left = g.Min.X - 0.5,
+    top = g.Min.Y - 0.5,
+    right = left + g.Width,
+    bottom = top + g.Height
+  for (let x = left + g.Side; x < right; x += g.Side)
+    line(c, [to({ X: x, Y: top }), to({ X: x, Y: bottom })], '#99eddfb0', 1.5)
+  for (let y = top + g.Side; y < bottom; y += g.Side)
+    line(c, [to({ X: left, Y: y }), to({ X: right, Y: y })], '#99eddfb0', 1.5)
 }
 export function quantity(g: Game, p: Pos, layer: string, inventory: boolean) {
   const d = g.Cells[idx(g, p)]
@@ -309,6 +299,7 @@ function activity(c: Pen, img: Picture, tiles: Pos[], t: number, positions: Map<
     { s, to } = camera(g, v)
   c.clearRect(0, 0, v.w, v.h)
   overlay(c, img, tiles)
+  if (v.world) roomEdges(c, g, v)
   const team = Object.values(g.Units).sort((a, b) => a.At.X + a.At.Y - (b.At.X + b.At.Y))
   const route = actor?.Path
   if (route?.length && actor) {

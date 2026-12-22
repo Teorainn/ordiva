@@ -98,7 +98,7 @@ func (w *World) produce(i Intent) Result {
 	return w.Log(Event{Actor: h.ID, Target: id, At: e.At, Action: "生产", OK: true, Rule: i.Rule + " · " + cardsLabel(c.Cards), Request: c.Request, Reason: fmt.Sprintf("%s 出生 · 制造投入 %d，内含价值 %d，启动转账 %d", e.Name, b.BOM[Money], b.Value, b.Fuel), Before: before, After: after.Clone(), OtherAfter: bag.Clone(), Fee: w.Cost(), Chip: chips})
 }
 func (w *World) paid(i Intent, reason string, e *Entity, prev Stock, other, after Stock) Result {
-	return w.Log(Event{Actor: e.ID, Target: i.Cmd.Target, Action: Verb(i.Cmd.Op), Request: i.Cmd.Request, Rule: i.Rule, Reason: reason, Fee: w.Cost(), Before: prev, After: e.Bag.Clone(), OtherBefore: other, OtherAfter: after, OK: true})
+	return w.logActor(Event{Actor: e.ID, Target: i.Cmd.Target, Action: Verb(i.Cmd.Op), Request: i.Cmd.Request, Rule: i.Rule, Reason: reason, Fee: w.Cost(), Before: prev, After: e.Bag.Clone(), OtherBefore: other, OtherAfter: after, OK: true})
 }
 func (w *World) move(i Intent) Result {
 	c := i.Cmd
@@ -275,5 +275,5 @@ func (w *World) defense(i Intent) Result {
 	e.Intercept = intercept
 	e.Maintained = lock || intercept
 	e.Allowed = allow
-	return w.Log(Event{Actor: e.ID, Action: "布防", Rule: c.Mode, Request: c.Request, OK: true, Reason: "新策略于下一步拦截，维护费按世界周期结算", Before: prev, After: e.Bag.Clone(), Fee: fee})
+	return w.logActor(Event{Actor: e.ID, Action: "布防", Rule: c.Mode, Request: c.Request, OK: true, Reason: "新策略于下一步拦截，维护费按世界周期结算", Before: prev, After: e.Bag.Clone(), Fee: fee})
 }

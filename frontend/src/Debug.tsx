@@ -1,4 +1,4 @@
-import { t, worldTitle, cardTitle } from './i18n/display'
+import { t, worldTitle, cardTitle, coordinates, unitsLabel } from './i18n/display'
 import { useState } from 'react'
 import {
   Eye,
@@ -17,7 +17,7 @@ import {
 } from './icons'
 import { api, saveFile } from './net'
 import { RulePreview, usePlay, Pair, Tip, NumberField, Field, Switch, labelScope } from './context'
-import { owned, credits, xy, unitsLabel, explain, stock } from './types'
+import { owned, credits, explain, stock } from './types'
 import type { Check, Clause, Variable, Card, Result, Recipe, Stock } from './types'
 import { Export } from './Dialogs'
 import { Feedback } from './Workshop'
@@ -251,7 +251,7 @@ function Rules() {
           {possible.length === 0 && <option value="">请先生产对应的单位</option>}
           {possible.map((e) => (
             <option value={e.ID} key={e.ID}>
-              {unitsLabel(e)}
+              {unitsLabel(g, e)}
             </option>
           ))}
         </select>
@@ -488,7 +488,7 @@ function Variables() {
       ) : (
         <>
           <Tip>仅在独立试验内写入获准变量。不能通过调试面板增加库存。按名称恢复已隐藏变量。</Tip>
-          <Field label={'变量名称 · 当前格 ' + xy(focus)}>
+          <Field label={t('变量名称 · 当前格') + ' ' + coordinates(g, focus)}>
             <input value={name} onChange={(e) => which(e.target.value)} />
           </Field>
           <div className="chips">

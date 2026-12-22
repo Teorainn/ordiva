@@ -9,10 +9,7 @@ import (
 )
 
 const (
-	Side         = 16
-	CoreSide     = Side - 1
-	Center       = Side / 2
-	RulesVersion = "orbit-2"
+	RulesVersion = "orbit-3"
 	DSLVersion   = "card-1"
 	ClockAddress = "engine/time@t4"
 	TickCard     = "engine/tick"
@@ -234,32 +231,6 @@ type World struct {
 func (w *World) Sandbox() bool {
 	return w.Mode == "tutorial" || w.Mode == "practice" || w.Mode == "lab" || w.Mode == "bots"
 }
-func (w *World) In(p Pos) bool   { return p.X >= 0 && p.Y >= 0 && p.X < w.Width && p.Y < w.Height }
-func (w *World) Index(p Pos) int { return p.X + p.Y*w.Width }
-func (w *World) XY(i int) Pos    { return Pos{i % w.Width, i / w.Width} }
-
-// VolumeID indexes storage, terrain and visibility, including the two shared
-// axes of a T3V. It does not grant its T3 any authority over those axes.
-func (w *World) VolumeID(p Pos) int {
-	if !w.In(p) {
-		return -1
-	}
-	return p.X/Side + p.Y/Side*(w.Width/Side)
-}
-
-// RoomID is the direct T3 jurisdiction. Local coordinates 1..15 form
-// a 15×15 core with centre (8,8). The 31 cells on x=0 or y=0 have only
-// T4 authority. Crossing a seam therefore costs exactly one ordinary step.
-func (w *World) RoomID(p Pos) int {
-	if p.X%Side == 0 || p.Y%Side == 0 {
-		return -1
-	}
-	return w.VolumeID(p)
-}
-func (w *World) Center() Pos { return Pos{w.Width / 2, w.Height / 2} }
-func (w *World) Origin(room int) Pos {
-	return Pos{room % (w.Width / Side) * Side, room / (w.Width / Side) * Side}
-}
 func (w *World) Core(room int) *Entity {
 	if room < 0 || room >= len(w.Rooms) {
 		return nil
@@ -294,6 +265,16 @@ func (w *World) Clone() *World {
 	}
 	return &n
 }
+
+// An explicit event position, including the world origin, always wins.
+// Events without a target position use the actor's current location.
+func (w *World) logActor(e Event) Result {
+	if u := w.Units[e.Actor]; u != nil {
+		e.At = u.At
+	}
+	return w.Log(e)
+}
+
 func (w *World) Log(e Event) Result {
 	w.Seq++
 	e.Seq = w.Seq
@@ -301,9 +282,6 @@ func (w *World) Log(e Event) Result {
 	if u := w.Units[e.Actor]; u != nil {
 		if e.Owner == "" {
 			e.Owner = u.Owner
-		}
-		if e.At == (Pos{}) {
-			e.At = u.At
 		}
 		if e.OK && u.T2() {
 			u.Cargo = min(u.Cargo, u.Bag[Money])
@@ -343,7 +321,7 @@ func (w *World) Reject(i Intent, reason string) Result {
 	if u := w.Units[i.Cmd.Actor]; u != nil && i.Cmd.Request == "" && i.Rule != "" && i.Rule != "manual" && u.Last == Verb(i.Cmd.Op) && u.Why == reason {
 		return No(reason)
 	}
-	return w.Log(Event{Owner: i.Player, Actor: i.Cmd.Actor, Target: i.Cmd.Target, Rule: i.Rule, Action: Verb(i.Cmd.Op), Request: i.Cmd.Request, Reason: reason})
+	return w.logActor(Event{Owner: i.Player, Actor: i.Cmd.Actor, Target: i.Cmd.Target, Rule: i.Rule, Action: Verb(i.Cmd.Op), Request: i.Cmd.Request, Reason: reason})
 }
 
 var verbs = map[string]string{"move": "移动", "navigate": "寻路", "collect": "采集", "deposit": "交付", "withdraw": "取货", "attack": "攻击", "break": "破障", "invade": "投放", "produce": "生产", "craft": "制造", "load": "装载", "defense": "布防", "supply": "补给", "scan": "获取信息", "regulate": "房间指令", "harvest": "回运", "guard": "护卫", "assign": "指派", "register": "登记", "registerRecipe": "配方", "install": "装载", "generate": "生成", "import": "导入", "publish": "发布", "bind": "绑定", "write": "局部干预"}

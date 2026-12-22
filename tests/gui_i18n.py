@@ -215,7 +215,7 @@ def world_feedback(c):
     c.click("生产")
     c.click("固定设施", c.dialog)
     c.click(re.compile(r"^城墙\s*\d+ 耐久"), c.dialog)
-    c.field("建筑位置 · 五格内").select_option("5,6")
+    c.field("建筑位置 · 五格内").select_option("-3,-2")
     c.action("生产城墙", ok=False)
     both(c, "missing materials")
     c.close_dialog()

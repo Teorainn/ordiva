@@ -1,6 +1,13 @@
 import { language, local } from '../language'
-import type { Card } from '../types'
+import type { Card, Game, Entity, Pos } from '../types'
+import { xy, toLocal } from '../types'
 import { messages } from './messages'
+
+export const coordinates = (g: Game, p: Pos) =>
+  local('局部 ', 'Local ') + xy(toLocal(g, p)) + local(' · 世界 ', ' · World ') + xy(p)
+export const ownerLabel = (g: Game, owner: string) =>
+  g.Seats[owner] || (owner === 'training' ? '训练方' : '世界')
+export const unitsLabel = (g: Game, u: Entity) => u.Name + ' · ' + coordinates(g, u.At)
 
 // Wire values stay canonical even in translated selectors and saved ledgers.
 const terms = new Map(

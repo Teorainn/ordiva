@@ -1,4 +1,5 @@
 // Original isometric artwork. All primitives here use a 96 × 50 world rhombus.
+import type { Pos } from './types'
 export type Pen = CanvasRenderingContext2D
 export type Dot = [number, number]
 export const A = 48,
@@ -382,6 +383,7 @@ export function decorate(
   rock: number,
   empty: boolean,
   side: number,
+  local: Pos,
 ) {
   const r = random(2199 + gx * 4471 + gy * 9971)
   c.save()
@@ -416,10 +418,10 @@ export function decorate(
         r() > 0.5 ? '#608d50' : '#97af58',
       )
   } else if (empty) {
-    const u = gx % side,
-      v = gy % side
-    const border = Math.min(u, v, side - 1 - u, side - 1 - v)
-    const canTree = Math.abs(u - side / 2) + Math.abs(v - side / 2) > 4 && v !== side / 2 && u !== side / 2
+    const u = Math.abs(local.X),
+      v = Math.abs(local.Y)
+    const border = Math.floor(side / 2) - Math.max(u, v)
+    const canTree = u + v > 4 && u > 0 && v > 0
     const grove = canTree && r() > (border < 1 ? 0.4 : border < 3 ? 0.59 : 0.85)
     if (grove) {
       fir(c, -11, -3, 0.62 + r() * 0.48, r() > 0.45)

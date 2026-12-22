@@ -1,7 +1,7 @@
 """Play through the tutorial's advanced actions and persistent world transitions."""
 import re
 
-from gui_support import Client, expect, host, suite
+from gui_support import Client, cell_key, expect, host, suite
 
 
 def create_unit(c, kind, tile, *, fixed=False, ok=True):
@@ -18,7 +18,7 @@ def create_unit(c, kind, tile, *, fixed=False, ok=True):
 def building(c):
     c.create("独立练习", initial=600)
     # No materials yet. A failed recipe must not debit the account.
-    create_unit(c, "城墙", "5,6", fixed=True, ok=False)
+    create_unit(c, "城墙", "-3,-2", fixed=True, ok=False)
     c.click("制造")
     for material in ["木材", "木材", "木材", "石材", "木板"]:
         c.click(material, c.dialog)
@@ -27,15 +27,15 @@ def building(c):
     before = c.report("manufactured")["Game"]
     stock = before["Units"]["h1"]["Bag"]
     assert [stock[k] for k in ("木材", "木板", "石材", "credit")] == [1, 1, 1, 553]
-    create_unit(c, "城墙", "5,6", fixed=True)
-    create_unit(c, "信用币库", "6,7", fixed=True)
-    create_unit(c, "哨塔", "8,5", fixed=True)
-    create_unit(c, "全能机", "7,6")
+    create_unit(c, "城墙", "-3,-2", fixed=True)
+    create_unit(c, "信用币库", "-2,-1", fixed=True)
+    create_unit(c, "哨塔", "0,-3", fixed=True)
+    create_unit(c, "全能机", "-1,-2")
     c.click("定位实体")
     c.click(re.compile("全能机"), c.dialog)
     c.click("调整指令")
     c.click("破障", c.dialog)
-    c.field("选择行动坐标").select_option("5,4")
+    c.field("选择行动坐标").select_option("-3,-4")
     c.action("下令 · 破障")
     c.close_dialog()
     c.advance(12)
@@ -43,7 +43,7 @@ def building(c):
     g = c.report("built")["Game"]
     assert [g["Units"][k]["Kind"] for k in ("u1", "u2", "u3", "u4")] == ["wall", "bank", "tower", "scout"]
     assert all(g["Units"][k]["Fixed"] for k in ("u1", "u2", "u3"))
-    assert not g["Cells"][str(4 * g["Width"] + 5)].get("障碍耐久", 0)
+    assert not g["Cells"][cell_key(g, -3, -4)].get("障碍耐久", 0)
     assert any(e["Action"] == "攻击" and e["Actor"] == "u3" and e["Fee"] == 1 for e in g["Events"])
     assert any(e["Action"] == "破障" and e["Actor"] == "u4" and e["Fee"] == 1 for e in g["Events"])
     print("Paid recipes, wall, tower, bank, scout, attack and obstacle removal passed")

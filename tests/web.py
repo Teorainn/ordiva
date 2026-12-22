@@ -89,7 +89,12 @@ if __name__ == "__main__":
             client.startup()
             expect(page.locator(".tick b")).to_have_text("0006")
             report = client.report("wasm-restore")
-            assert report["Game"]["Units"]["h1"]["Bag"]["credit"] == 81
+            game = report["Game"]
+            assert game["Units"]["h1"]["Bag"]["credit"] == 81
+            assert game["RuleVersion"] == "orbit-3" and game["Side"] == 15
+            assert game["Min"] == {"X": -7, "Y": -7}
+            assert game["Rooms"][0]["Center"] == game["Clock"]["At"] == {"X": 0, "Y": 0}
+            assert "ordiva.orbit-3" in page.evaluate("async () => (await indexedDB.databases()).map(x => x.name)")
             client.click("世界与存档")
             client.click("保存当前进度")
             expect(page.get_by_text("已写入本机存档")).to_be_visible()

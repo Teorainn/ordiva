@@ -295,7 +295,7 @@ func (w *World) load(i Intent) Result {
 	}
 	p.payLoad(cost, len(add))
 	e.Cards = combined
-	return w.Log(Event{OK: true, Actor: e.ID, Request: i.Cmd.Request, Action: "装载", Rule: cardsLabel(add), Chip: cost, Reason: fmt.Sprintf("装载 %d 份，下一步使用新版本", len(add))})
+	return w.logActor(Event{OK: true, Actor: e.ID, Request: i.Cmd.Request, Action: "装载", Rule: cardsLabel(add), Chip: cost, Reason: fmt.Sprintf("装载 %d 份，下一步使用新版本", len(add))})
 }
 
 // DecodeCard accepts structured data only. No text from a model is ever evaluated.
@@ -388,7 +388,7 @@ func (w *World) Generate(owner string, c Command, model string, call func(string
 	key := w.CacheKey(owner, c, model)
 	if id, ok := w.Cache[key]; ok {
 		if card, found := w.Cards[id]; found && card.Owner == owner && w.CheckCard(card, false) == nil {
-			res := w.Log(Event{Actor: c.Actor, Owner: owner, Action: "复用", Rule: id, OK: true, Request: c.Request, Reason: fmt.Sprintf("已复用同版本，无生成费 · %s v%d", card.Name, card.Version)})
+			res := w.logActor(Event{Actor: c.Actor, Owner: owner, Action: "复用", Rule: id, OK: true, Request: c.Request, Reason: fmt.Sprintf("已复用同版本，无生成费 · %s v%d", card.Name, card.Version)})
 			res.Card = id
 			res.Cached = true
 			if c.Request != "" {
@@ -459,7 +459,7 @@ func (w *World) publish(i Intent, draft Card, paid bool) Result {
 		p.Generated++
 	}
 	w.Cards[draft.ID] = draft
-	res := w.Log(Event{Actor: i.Cmd.Actor, Owner: i.Player, Action: Verb(i.Cmd.Op), Rule: draft.ID, OK: true, Request: i.Cmd.Request, Token: fee, Reason: fmt.Sprintf("%s · %s v%d 已校验并保存", draft.Source, draft.Name, draft.Version)})
+	res := w.logActor(Event{Actor: i.Cmd.Actor, Owner: i.Player, Action: Verb(i.Cmd.Op), Rule: draft.ID, OK: true, Request: i.Cmd.Request, Token: fee, Reason: fmt.Sprintf("%s · %s v%d 已校验并保存", draft.Source, draft.Name, draft.Version)})
 	res.Card = draft.ID
 	if i.Cmd.Request != "" {
 		w.Results[i.Cmd.Request] = res

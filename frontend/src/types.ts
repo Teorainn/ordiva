@@ -31,6 +31,7 @@ export type Player = {
 }
 export type Room = {
   ID: number
+  Center: Pos
   Mine: boolean
   Core: string
   Policy: string
@@ -156,6 +157,7 @@ export type Game = {
   RuleVersion: string
   DSLVersion: string
   Side: number
+  Min: Pos
   Width: number
   Height: number
   Tick?: number
@@ -259,24 +261,32 @@ export const modes: Record<string, string> = {
   network: '局域网',
   lab: '隔离试验',
 }
-export const xy = (p: Pos) => p.X + ' , ' + p.Y
+export const xy = (p: Pos) => '(' + p.X + ', ' + p.Y + ')'
 export const eq = (a?: Pos, b?: Pos) => !!a && !!b && a.X === b.X && a.Y === b.Y
 export const dist = (a: Pos, b: Pos) => Math.abs(a.X - b.X) + Math.abs(a.Y - b.Y)
-export const idx = (g: Game, p: Pos) => p.Y * g.Width + p.X
-export const at = (g: Game, i: number): Pos => ({ X: i % g.Width, Y: Math.floor(i / g.Width) })
-export const inside = (g: Game, p: Pos) => p.X >= 0 && p.X < g.Width && p.Y >= 0 && p.Y < g.Height
-export const volumeId = (g: Game, p: Pos) =>
-  Math.floor(p.Y / g.Side) * (g.Width / g.Side) + Math.floor(p.X / g.Side)
-// T3V ownership mirrors World.RoomID. A viewport still includes its T4-only axes.
-export const boundary = (g: Game, p: Pos) => p.X % g.Side === 0 || p.Y % g.Side === 0
-export const roomId = (g: Game, p: Pos) => (inside(g, p) && !boundary(g, p) ? volumeId(g, p) : -1)
-export const origin = (g: Game, r: number): Pos => ({
-  X: (r % (g.Width / g.Side)) * g.Side,
-  Y: Math.floor(r / (g.Width / g.Side)) * g.Side,
+// Commands, paths and selections stay in signed world coordinates. The host
+// supplies the bounds and fixed room centres, including those hidden by fog.
+export const inside = (g: Game, p: Pos) =>
+  p.X >= g.Min.X && p.X < g.Min.X + g.Width && p.Y >= g.Min.Y && p.Y < g.Min.Y + g.Height
+export const idx = (g: Game, p: Pos) => (inside(g, p) ? (p.Y - g.Min.Y) * g.Width + (p.X - g.Min.X) : -1)
+export const at = (g: Game, i: number): Pos => ({
+  X: g.Min.X + (i % g.Width),
+  Y: g.Min.Y + Math.floor(i / g.Width),
 })
-export const center = (g: Game, r: number) => {
-  const o = origin(g, r)
-  return { X: o.X + g.Side / 2, Y: o.Y + g.Side / 2 }
+export const roomId = (g: Game, p: Pos) =>
+  inside(g, p)
+    ? Math.floor((p.Y - g.Min.Y) / g.Side) * (g.Width / g.Side) + Math.floor((p.X - g.Min.X) / g.Side)
+    : -1
+export const center = (g: Game, r: number) => g.Rooms[r].Center
+export const toLocal = (g: Game, p: Pos): Pos => {
+  const c = center(g, roomId(g, p))
+  return { X: p.X - c.X, Y: p.Y - c.Y }
+}
+export const toWorld = (g: Game, r: number, local: Pos): Pos | undefined => {
+  const radius = Math.floor(g.Side / 2)
+  if (!g.Rooms[r] || Math.abs(local.X) > radius || Math.abs(local.Y) > radius) return undefined
+  const c = center(g, r)
+  return { X: c.X + local.X, Y: c.Y + local.Y }
 }
 export const stock = (s?: Stock | null) =>
   s
@@ -304,7 +314,6 @@ export function explain(e: Clause): string {
   }
   return (names[e.Field || ''] || '?') + ' ' + op[e.Op] + ' ' + (e.N || 0)
 }
-export const unitsLabel = (u: Entity) => u.Name + ' · ' + xy(u.At)
 export const hasFamily = (g: Game, u: Entity, id: string) => u.Cards?.some((c) => g.Cards[c]?.Family === id)
 export const credits = (v: number) => ((v || 0) / 100).toFixed(2)
 export const pad = (v: number) => String(v).padStart(2, '0')

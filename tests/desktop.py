@@ -36,6 +36,10 @@ def check(command, profile, expected):
         key = api("join", {"Code": link.fragment[5:]})["Key"]
         game = api("state")["Game"]
         assert game["Tick"] == expected
+        assert game["Side"] == game["Width"] == game["Height"] == 15
+        assert game["Min"] == {"X": -7, "Y": -7}
+        assert game["Rooms"][0]["Center"] == game["Clock"]["At"] == {"X": 0, "Y": 0}
+        assert game["RuleVersion"] == "orbit-3"
         command_body = {"ID": "desktop_test_001", "World": game["ID"], "Cmd": {"Op": "step", "Amount": 6}}
         assert api("action", command_body)["OK"]
         game = api("state")["Game"]

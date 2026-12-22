@@ -23,9 +23,9 @@ def depot(c):
         c.click(material, c.dialog)
         c.action("执行配方 · " + material)
     c.close_dialog()
-    create_unit(c, "信用币库", "7,5", fixed=True)
-    create_unit(c, "工程机", "7,6")
-    create_unit(c, "哨塔", "8,6", fixed=True)
+    create_unit(c, "信用币库", "-1,-3", fixed=True)
+    create_unit(c, "工程机", "-1,-2")
+    create_unit(c, "哨塔", "0,-2", fixed=True)
     c.click("定位实体")
     c.click(re.compile("工程机"), c.dialog)
     c.click("调整指令")
@@ -41,7 +41,7 @@ def depot(c):
     assert tower["Bag"]["credit"] == 20 + 4 - len(shots)
     assert len(shots) == 4 and all(e["Fee"] == 1 for e in shots)
     c.click("调整指令")
-    order(c, "行进", pos="6,6")
+    order(c, "行进", pos="-2,-2")
     c.close_dialog()
     c.action("推进一步")
     c.click("调整指令")
@@ -59,7 +59,7 @@ def factory(c):
     c.click("生产")
     c.switch("自选已生成的策略卡", True)
     c.click("寻路 v1")
-    c.field("出生位 · 相邻空格").select_option("5,6")
+    c.field("出生位 · 相邻空格").select_option("-3,-2")
     assert c.action("生产采运机")["Chip"] == 6
     c.click("自动再生产")
     c.click("保留再生产 · v1")
@@ -81,15 +81,15 @@ def factory(c):
 
 def scout(c):
     c.create("独立练习", initial=600)
-    assert create_unit(c, "全能机", "7,6")["Chip"] == 18
+    assert create_unit(c, "全能机", "-1,-2")["Chip"] == 18
     c.action("原地待命")
     c.click("调整指令")
-    assert order(c, "获取信息", pos="9,6")["Message"] == "credit = 100"
-    assert "不可见" in order(c, "获取信息", pos="1,6", ok=False)["Message"]
+    assert order(c, "获取信息", pos="1,-2")["Message"] == "credit = 100"
+    assert "不可见" in order(c, "获取信息", pos="-7,-2", ok=False)["Message"]
     assert "脚下" in order(c, "采集", n=5, ok=False)["Message"]
     guard = order(c, "护卫")
     assert guard["Cost"] == 2
-    order(c, "行进", pos="9,6")
+    order(c, "行进", pos="1,-2")
     c.close_dialog()
     c.advance(2)
     c.click("调整指令")
@@ -112,19 +112,19 @@ def all_goals(c):
     c.create("独立练习", initial=600)
     coach = c.page.locator(".coach")
     expect(c.button("完成本课", coach)).to_be_disabled()
-    create_unit(c, "采运机", "7,6")
+    create_unit(c, "采运机", "-1,-2")
     c.advance(14)
     c.click("生产")
     c.click(re.compile(r"^工程机\s*\d+ 耐久"), c.dialog)
     c.switch("自选已生成的策略卡", True)
     c.click("获取信息 v1")
-    c.field("出生位 · 相邻空格").select_option("5,6")
+    c.field("出生位 · 相邻空格").select_option("-3,-2")
     assert c.action("生产工程机")["Chip"] == 4
     c.close_dialog()
     c.click("定位实体")
     c.click(re.compile("工程机"), c.dialog)
     c.click("调整指令")
-    order(c, "破障", pos="5,4")
+    order(c, "破障", pos="-3,-4")
     c.close_dialog()
     c.advance(6)
     c.click("策略")
@@ -138,7 +138,7 @@ def all_goals(c):
         c.click(material, c.dialog)
         c.action("执行配方 · " + material)
     c.close_dialog()
-    create_unit(c, "城墙", "6,7", fixed=True)
+    create_unit(c, "城墙", "-2,-1", fixed=True)
     c.click("防御", c.page.locator(".dock"))
     c.action("封锁外部写入 · 2 芯片")
     c.action("放行交付 · 2 芯片")

@@ -141,7 +141,7 @@ func New(id string, s Spec) (*World, error) {
 		core.Home = core.ID
 		w.Rooms = append(w.Rooms, Room{ID: r, Core: core.ID, Next: cfg.Period})
 		w.Units[core.ID] = core
-		w.Log(Event{Actor: core.ID, Action: "初始配给", OK: true, Reason: fmt.Sprintf("世界初配 · 生产点收到 %d credit", start), After: core.Bag.Clone(), Rule: "genesis"})
+		w.logActor(Event{Actor: core.ID, Action: "初始配给", OK: true, Reason: fmt.Sprintf("世界初配 · 生产点收到 %d credit", start), After: core.Bag.Clone(), Rule: "genesis"})
 	}
 	root := &Entity{ID: "world", Name: "天穹中枢", Level: "T4", Kind: "world", At: w.Center(), Fixed: true, Bag: Stock{Money: min(900, cfg.Cap-1), "核心稳定度": 100}, Cards: []string{"genesis", "issue", "aegis"}, HP: 100, MaxHP: 100, Intercept: true, Maintained: true}
 	w.Units[root.ID] = root
@@ -151,7 +151,7 @@ func New(id string, s Spec) (*World, error) {
 		w.seedSource(h.Source, sourceInitial)
 		w.seedSource(w.secondary(r), 0)
 		// This obstruction can be removed through the same transaction path as any other.
-		_ = w.cell(w.Origin(r).Add(Pos{5, 4}))
+		_ = w.cell(w.RoomCenter(r).Add(trainingRock))
 		if h.Owner == "" {
 			continue
 		}
@@ -170,7 +170,7 @@ func New(id string, s Spec) (*World, error) {
 		}
 	}
 	if s.Mode == "tutorial" || s.Mode == "practice" {
-		w.addTarget(Pos{9, 3}, false)
+		w.addTarget(trainingPad, false)
 	}
 	if s.Mode == "lab" {
 		if err := w.scenario(s.Scenario); err != nil {
@@ -257,7 +257,7 @@ func (w *World) Validate() error {
 				return errors.New("生产点和初始产点必须在同一个 T3 核心区域")
 			}
 			count[r]++
-			if w.Rooms[r].Core != v.ID || w.Rooms[r].ID != r {
+			if w.Rooms[r].Core != v.ID || w.Rooms[r].ID != r || v.Home != v.ID || !v.Fixed {
 				return errors.New("本体绑定不一致")
 			}
 		case "T4":
@@ -282,8 +282,19 @@ func (w *World) Validate() error {
 		if u == nil || u.Level != "T1" || u.Binding != addr || b.At != u.At || !slices.Contains(u.Cards, b.Rule) {
 			return errors.New("T1 绑定与规则不符")
 		}
-		if b.Rule == "beacon" && addr != w.signalAddress(u.At) || b.Rule == "local" && (addr != "control/"+u.Home || w.Units[u.Home] == nil || w.Units[u.Home].Invader != u.ID || w.Units[u.Home].At != u.At || !w.Units[u.Home].Disabled) {
-			return errors.New("本体与 T1 指向不一致")
+		parent := w.Units[u.Home]
+		switch b.Rule {
+		case "beacon":
+			if !parent.Core() || !parent.Owns(u.Owner) || parent != w.Core(w.RoomID(u.At)) || addr != w.signalAddress(u.At) {
+				return errors.New("本体与 T1 指向不一致")
+			}
+		case "local":
+			if parent == nil || (!parent.Core() && parent.Level != "T4") || addr != "control/"+u.Home ||
+				parent.Invader != u.ID || parent.At != u.At || !parent.Disabled {
+				return errors.New("本体与 T1 指向不一致")
+			}
+		default:
+			return errors.New("T1 绑定与规则不符")
 		}
 	}
 	for id, a := range w.Rooms {
@@ -380,7 +391,7 @@ func (w *World) scenario(name string) error {
 		if len(w.Rooms) < 2 {
 			return errors.New("边界试验至少两间房")
 		}
-		for j, p := range seamStarts() {
+		for j, p := range w.crossingStarts() {
 			x := w.addTarget(p, true)
 			x.Owner = fmt.Sprintf("p%d", j+1)
 			x.Name = "边界试验机"
@@ -390,17 +401,17 @@ func (w *World) scenario(name string) error {
 		if len(w.Rooms) < 2 {
 			return errors.New("争格试验至少两间房")
 		}
-		for j, p := range seamStarts() {
+		for j, p := range w.crossingStarts() {
 			x := w.addTarget(p, true)
 			x.Owner = fmt.Sprintf("p%d", j+1)
 			x.Name = "争格试验机"
 			x.Home = w.Core(j).ID
 			x.Hold = false
-			x.Order = &Command{Op: "navigate", At: seamTarget()}
+			x.Order = &Command{Op: "navigate", At: w.crossingTarget()}
 		}
 	default:
 		return errors.New("不存在的隔离方案")
 	}
-	w.Log(Event{Actor: "h1", Action: "试验配给", Rule: "genesis", Reason: "隔离场景 · " + name, OK: true})
+	w.logActor(Event{Actor: "h1", Action: "试验配给", Rule: "genesis", Reason: "隔离场景 · " + name, OK: true})
 	return nil
 }

@@ -178,7 +178,7 @@ func (w *World) craft(i Intent) Result {
 	}
 	prev := h.Bag
 	h.Bag = after
-	return w.Log(Event{OK: true, Actor: h.ID, Action: "制造", Fee: w.Cost(), Rule: c.Name, Request: c.Request, Reason: fmt.Sprintf("%s · 投入 %d.%02d，产出 %d.%02d，另付行动费 %d", r.Name, in/100, in%100, out/100, out%100, w.Cost()), Before: prev, After: after.Clone()})
+	return w.logActor(Event{OK: true, Actor: h.ID, Action: "制造", Fee: w.Cost(), Rule: c.Name, Request: c.Request, Reason: fmt.Sprintf("%s · 投入 %d.%02d，产出 %d.%02d，另付行动费 %d", r.Name, in/100, in%100, out/100, out%100, w.Cost()), Before: prev, After: after.Clone()})
 }
 func (w *World) transfer(i Intent) Result {
 	c := i.Cmd
@@ -309,5 +309,5 @@ func (w *World) transfer(i Intent) Result {
 	for _, k := range Keys(goods) {
 		labels = append(labels, fmt.Sprintf("%d %s", goods[k], k))
 	}
-	return w.Log(Event{Actor: e.ID, Target: c.Target, Action: Verb(c.Op), Reason: fmt.Sprintf("%s · %s %s", p, Verb(c.Op), strings.Join(labels, "、")), Rule: i.Rule, Request: c.Request, OK: true, Fee: fee, Before: mine.Clone(), After: next.Clone(), OtherBefore: other.Clone(), OtherAfter: nextOther.Clone()})
+	return w.logActor(Event{Actor: e.ID, Target: c.Target, Action: Verb(c.Op), Reason: fmt.Sprintf("%s · %s %s", p, Verb(c.Op), strings.Join(labels, "、")), Rule: i.Rule, Request: c.Request, OK: true, Fee: fee, Before: mine.Clone(), After: next.Clone(), OtherBefore: other.Clone(), OtherAfter: nextOther.Clone()})
 }

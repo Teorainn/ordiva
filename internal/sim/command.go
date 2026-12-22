@@ -57,10 +57,10 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			if w.Mode != "tutorial" && w.Mode != "practice" {
 				return No("请使用本体试验场景")
 			}
-			if w.Occupant(Pos{9, 3}) != nil {
+			if w.Occupant(trainingPad) != nil {
 				return No("训练位已占用")
 			}
-			u := w.addTarget(Pos{9, 3}, true)
+			u := w.addTarget(trainingPad, true)
 			u.Hold = false
 			u.Order = &Command{Op: "invade", Target: w.Core(0).ID, At: w.Core(0).At}
 			return Yes("已启动本房攻防训练，训练机正在接近本体")
@@ -146,7 +146,7 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 		if err := w.register(*c.Variable); err != nil {
 			return No(err.Error())
 		}
-		return w.Log(Event{Actor: e.ID, Action: "注册", Rule: "T4", OK: true, Reason: c.Variable.Name + " 已登记，注册不发行货物"})
+		return w.logActor(Event{Actor: e.ID, Action: "注册", Rule: "T4", OK: true, Reason: c.Variable.Name + " 已登记，注册不发行货物"})
 	case "registerRecipe":
 		if !e.Core() || c.Recipe == nil {
 			return No("通过 T3 提交配方")
@@ -215,7 +215,7 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 		default:
 			return No("无效的指派")
 		}
-		return w.Log(Event{Actor: e.ID, Action: "指派", Rule: "manual", Reason: w.Hint(e), OK: true})
+		return w.logActor(Event{Actor: e.ID, Action: "指派", Rule: "manual", Reason: w.Hint(e), OK: true})
 	case "scan":
 		if !w.Has(e, "scan") || !w.Sees(e, c.At) || w.Restricted[c.Name] {
 			return No("信息不可见或无权访问")

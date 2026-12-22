@@ -116,7 +116,7 @@ def practice(c):
     before = c.report("practice-two")["Game"]
     assert before["Units"]["u1"]["Trips"] >= 2
     c.click("生产")
-    c.field("出生位 · 相邻空格").select_option("5,6")
+    c.field("出生位 · 相邻空格").select_option("-3,-2")
     assert c.action("生产采运机")["ID"] == "u2"
     c.close_dialog()
     assert c.report("practice-repeat")["Game"]["Me"]["Loaded"] == 4

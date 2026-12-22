@@ -13,57 +13,47 @@ func (w *World) noise(p Pos, purpose uint64) uint64 {
 	return x ^ (x >> 31)
 }
 
-// Choose each starting core near the map centre within its own T3V.
-// A fixed seed reproduces positions across reloads and clients. Allow space
-// for the starting courier and a three-step supply line inside that core.
+// Draw a local offset for each T3 from its world seed and room number.
+// Keep the centre free of the T3 and its three-step opening supply line.
 func (w *World) startPosition(room int) Pos {
-	o := w.Origin(room)
-	t4 := w.Center()
-	n := int(w.noise(o, 42) % 25)
-	axis := func(center, jitter int) int {
-		if center >= Side {
-			return Side - 4 - jitter%3
+	for draw := uint64(42); ; draw++ {
+		n := int(w.noise(Pos{room, 0}, draw) % 25)
+		local := Pos{n%5 - 2, n/5 - 2}
+		if local.Y == 0 && local.X <= 0 {
+			continue
 		}
-		if center <= 0 {
-			return 3 + jitter%3
-		}
-		return Center + jitter - 2
+		return w.RoomCenter(room).Add(local)
 	}
-	x, y := axis(t4.X-o.X, n%5), axis(t4.Y-o.Y, n/5)
-	if y == 4 && x <= 5 || y == 3 && x >= 6 && x <= 9 {
-		y = 5
-	}
-	if o.Y+y == t4.Y && o.X+x <= t4.X && o.X+x+3 >= t4.X {
-		y++
-	}
-	if p := w.secondary(room); p.Y == o.Y+y && p.X >= o.X+x && p.X <= o.X+x+3 {
-		y--
-	}
-	return o.Add(Pos{x, y})
 }
 
+var (
+	trainingRock = Pos{-3, -4}
+	trainingPad  = Pos{1, -5}
+)
+
 func (w *World) secondary(r int) Pos {
-	o := w.Origin(r)
-	return o.Add(Pos{2 + int(w.noise(o, 20)%3), 9 + int(w.noise(o, 93)%2)})
+	c := w.RoomCenter(r)
+	return c.Add(Pos{-6 + int(w.noise(c, 20)%3), 1 + int(w.noise(c, 93)%2)})
 }
+
 func (w *World) natural(p Pos) Stock {
 	s := Stock{}
-	r := w.RoomID(p)
+	r, local := w.ToLocal(p)
 	if r < 0 {
 		return s
 	}
-	x, y := p.X%Side, p.Y%Side
 	h := w.Core(r)
-	if p == h.Source || p == w.secondary(r) {
+	secondary := w.secondary(r)
+	if p == h.Source || p == secondary {
 		s[Node] = 1
 		return s
 	}
-	// The two causeways, training pads, spawn ring and core are guaranteed clear.
-	keep := x == Center || y == Center || p.X == h.At.X || p.Y == h.At.Y ||
-		(abs(p.X-h.At.X) <= 2 && abs(p.Y-h.At.Y) <= 2) || (x == 9 && y == 3) ||
-		y == 9 && x <= Center || x == w.secondary(r).X%Side && y >= Center ||
-		x == 6 || y == 6 || p == w.Center()
-	if x == 5 && y == 4 || !keep && w.noise(p, 88)%100 < 13 {
+	// Keep the paths through room centres, training pads and opening routes clear.
+	x, y := local.X, local.Y
+	keep := x == 0 || y == 0 || p.X == h.At.X || p.Y == h.At.Y ||
+		(abs(p.X-h.At.X) <= 2 && abs(p.Y-h.At.Y) <= 2) || local == trainingPad ||
+		y == 1 && x <= 0 || p.X == secondary.X && y >= 0 || x == -2 || y == -2
+	if local == trainingRock || !keep && w.noise(p, 88)%100 < 13 {
 		s[Rock] = 2 + int(w.noise(p, 1)%3)
 	}
 	return s
@@ -75,7 +65,7 @@ func (w *World) cell(p Pos) *Cell {
 	i := w.Index(p)
 	c := w.Cells[i]
 	if c == nil {
-		c = &Cell{Values: w.natural(p), Last: w.Rooms[w.VolumeID(p)].Last, Next: w.Config.Period}
+		c = &Cell{Values: w.natural(p), Last: w.Rooms[w.RoomID(p)].Last, Next: w.Config.Period}
 		w.Cells[i] = c
 	}
 	return c
@@ -157,6 +147,7 @@ func (w *World) Sees(e *Entity, p Pos) bool {
 }
 func (w *World) Vision(player string) map[int]bool {
 	cells := map[int]bool{}
+	lo, hi := w.Min(), w.Max()
 	for _, e := range w.Units {
 		if !e.Owns(player) {
 			continue
@@ -165,8 +156,8 @@ func (w *World) Vision(player string) map[int]bool {
 		if e.Disabled {
 			d = 0
 		}
-		for y := max(0, e.At.Y-d); y <= min(w.Height-1, e.At.Y+d); y++ {
-			for x := max(0, e.At.X-d); x <= min(w.Width-1, e.At.X+d); x++ {
+		for y := max(lo.Y, e.At.Y-d); y <= min(hi.Y, e.At.Y+d); y++ {
+			for x := max(lo.X, e.At.X-d); x <= min(hi.X, e.At.X+d); x++ {
 				p := Pos{x, y}
 				if e.At.Dist(p) <= d && w.Sight(e.At, p) {
 					cells[w.Index(p)] = true
@@ -177,7 +168,7 @@ func (w *World) Vision(player string) map[int]bool {
 	return cells
 }
 
-// Route returns entered positions only. No teleport edges, even at a seam.
+// Route returns entered positions only. Entering an adjacent room is one normal step.
 func (w *World) Route(start, goal Pos, radius int) []Pos {
 	return w.route(start, goal, radius, nil)
 }
@@ -247,16 +238,17 @@ func (w *World) awaken() {
 		}
 		radius := w.Range(u)
 		for r := range w.Rooms {
-			origin := w.Origin(r)
-			p := Pos{max(origin.X, min(u.At.X, origin.X+Side-1)), max(origin.Y, min(u.At.Y, origin.Y+Side-1))}
-			if p.Dist(u.At) <= radius {
+			c := w.RoomCenter(r)
+			// Manhattan distance to the nearest cell of this room.
+			d := max(0, abs(u.At.X-c.X)-Radius) + max(0, abs(u.At.Y-c.Y)-Radius)
+			if d <= radius {
 				w.Rooms[r].Sources = append(w.Rooms[r].Sources, u.ID)
 			}
 		}
 	}
 	for _, i := range w.Pending {
 		if e := w.Units[i.Cmd.Actor]; e != nil {
-			r := w.VolumeID(e.At)
+			r := w.RoomID(e.At)
 			w.Rooms[r].Sources = append(w.Rooms[r].Sources, e.ID)
 		}
 	}

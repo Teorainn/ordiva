@@ -20,6 +20,13 @@ OUTPUT.mkdir(mode=0o700, parents=True, exist_ok=True)
 expect.set_options(timeout=7500)
 
 
+def cell_key(g, x, y):
+    """Only the snapshot’s sparse cell dictionary uses array indices."""
+    dx, dy = x - g["Min"]["X"], y - g["Min"]["Y"]
+    assert 0 <= dx < g["Width"] and 0 <= dy < g["Height"]
+    return str(dy * g["Width"] + dx)
+
+
 def record(name, data):
     raw = json.dumps(data, ensure_ascii=False, indent=2)
     assert not any(secret in raw for secret in ('#host=', '"Codes":', 'Bearer ', 'http://', 'https://'))

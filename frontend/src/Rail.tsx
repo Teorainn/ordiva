@@ -1,4 +1,4 @@
-import { worldTitle, cardTitle, cardTextIsCustom } from './i18n/display'
+import { ownerLabel, worldTitle, cardTitle, cardTextIsCustom } from './i18n/display'
 import { local } from './language'
 import {
   ArrowRight,
@@ -31,7 +31,7 @@ import {
 import { RulePreview, IconButton, Pair, Tip, usePlay, XY, labelScope } from './context'
 import type { Panel } from './context'
 import type { Entity } from './types'
-import { eq, idx, owned, pad, tileValues, upper, explain, roomId, center } from './types'
+import { eq, idx, owned, pad, tileValues, upper, explain, roomId, toLocal } from './types'
 
 export const lessons: { goal: string; title: string; body: string; action: string; panel: Panel }[] = [
   {
@@ -240,7 +240,9 @@ function Machine({ u }: { u: Entity }) {
         </div>
         <button className="plain small" onClick={() => select(u.At, u.ID)}>
           <MapPin />
-          <XY p={u.At} />
+          <span>
+            局部 <XY p={toLocal(g, u.At)} />
+          </span>
         </button>
       </div>
       {u.VisibleInfo ? (
@@ -338,10 +340,17 @@ function Inspect() {
           <MousePointer2 />
           小格检查
         </h3>
-        <XY p={focus} />
+        <span className="eyebrow">
+          T3V {pad(r.ID + 1)} {eq(focus, r.Center) && '· 房间中心'}
+        </span>
       </div>
-      <div className="eyebrow">
-        {!r ? 'T2 边界 · T4 直属' : eq(focus, center(g, r.ID)) ? 'T3 核心中心格' : 'T3 核心区域'}
+      <div className="tile-coordinates">
+        <div>
+          局部坐标 <XY p={toLocal(g, focus)} />
+        </div>
+        <div>
+          世界坐标 <XY p={focus} />
+        </div>
       </div>
       {!cell ? (
         <Tip>此格在当前视野以外，无法读取。</Tip>
@@ -369,7 +378,7 @@ function Inspect() {
                     {unit.Bag?.[d.Name] ?? d.Default}
                   </Pair>
                 ))}
-                <Pair label="归属">{g.Seats[unit.Owner] || unit.Owner || '世界'}</Pair>
+                <Pair label="归属">{ownerLabel(g, unit.Owner)}</Pair>
                 <Pair label="内含价值">{unit.Value}</Pair>
                 <Pair label="物理位置">{unit.Fixed ? '不可移动' : '可移动'}</Pair>
                 {unit.Binding && <Pair label="绑定">{unit.Binding}</Pair>}
