@@ -76,6 +76,7 @@
 
 ## 已验证的里程碑
 
+- [x] 在 [README](README.md) 顶部添加[项目任务书](docs/specification.md)与 [AGENTS.md](AGENTS.md) 的入口，核对两条相对链接均指向当前分支的对应文件。
 - [x] [macOS 上的 iOS 构建检查](https://github.com/Teorainn/ordiva/actions/runs/50807491519/job/156796851785)验证了属性列表、Mach-O arm64 可执行文件与 iPhoneOS 目标平台。未使用签名凭据。
 - [x] [v0.1.0-alpha.2](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2) 仅附 Windows 与 Linux 桌面包。两个附件已回读校验 SHA-256。Windows Server 2025 [原生运行器](https://github.com/Teorainn/ordiva/actions/runs/50807152691/job/156795707810)通过文件锁、启动、交付、退出、重启和回执去重。
 - [x] Linux 与 Wine 下的 Windows x64 启动器通过[启动及持久化测试](tests/desktop.py)，Web 通过[独立静态站点测试](tests/web.py)。
@@ -86,6 +87,8 @@
 - [x] Linux 游戏包完成浏览器回归与离线重建，图形化测试中心的 53 项引擎检查通过。
 
 ## 每个开发阶段的维护清单
+
+所有 Agent 开工前须通读[项目任务书](docs/specification.md)。修订任务书时，按照 [AGENTS.md](AGENTS.md) 在同一提交中递增文档版本，更新相关章节署名，并在附录 A 登记日期、修改者、所用模型和修改范围。
 
 开发期间只在云端工作区本地提交。每次提交前核对以下三份文件，相关更新一起提交。本地测试通过后统一推送开发分支，等 GitHub Actions 的各平台检查通过，再为同一提交推送正式版本标签，由 Actions 创建 Release。发布后下载附件并核对 SHA-256。
 
