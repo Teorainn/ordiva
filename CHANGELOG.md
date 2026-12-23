@@ -17,6 +17,7 @@
 - 增加 GitHub Actions：Ubuntu/Windows 锁文件测试、Windows 完整打包与冻结包烟测、匹配标签的 GitHub Release 发布。
 - 增加工作流契约回归测试，并忽略与清理测试产生的审计存档。
 - 将 [项目任务书](docs/specification.md) 升至 v1.4.0，同步现行结算、恢复、模型缓存、投影、写入版本与 CI 交付约定。
+- 对照上游 `llm/chatgpt` 的流程加固 Actions：测试 runner 固定为 Ubuntu 24.04 / Windows 2025，标签触发限定数字版本，标签版本校验不经脚本内插值。
 
 ### Verification
 

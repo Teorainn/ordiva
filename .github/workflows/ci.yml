@@ -5,8 +5,10 @@ on:
     branches:
       - '**'
     tags:
-      - 'v*'
-      - 'llm/deepseek-v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'llm/deepseek-v[0-9]+.[0-9]+.[0-9]+'
+      - 'llm/deepseek-v[0-9]+.[0-9]+.[0-9]+-*'
   pull_request:
   workflow_dispatch:
 
@@ -25,8 +27,8 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-latest
-          - windows-latest
+          - ubuntu-24.04
+          - windows-2025
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -103,8 +105,9 @@ jobs:
         shell: pwsh
         env:
           TAG_NAME: ${{ github.ref_name }}
+          PROJECT_VERSION: ${{ steps.project.outputs.version }}
         run: |
-          $version = "${{ steps.project.outputs.version }}"
+          $version = $env:PROJECT_VERSION
           $allowed = @("v$version", "llm/deepseek-v$version")
           if ($env:TAG_NAME -notin $allowed) {
             throw "Tag $env:TAG_NAME does not match package version $version"

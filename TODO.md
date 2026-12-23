@@ -2,7 +2,7 @@
 
 > 这是跨窗口的持久交接页。每次开工读它，每次交付先更新它；完成项要有命令、测试或产物证据。当前产品版本为 `0.2.0-alpha.2`，`Unreleased` 的审计修复尚未创建新发布标签。
 
-更新时间：2026-12-23
+更新时间：2026-12-24
 
 ## 已完成（保留证据）
 
@@ -16,6 +16,8 @@
 - [x] 运行 `.\.venv\Scripts\python.exe .\scripts\verify_release.py`：冻结 Host 可启动，7 tick 后钱包 `[2]`、core `[150]`，内置自检 `7/7`，成功回执确认已随 `current.json` 原子保存，默认 `LOCALAPPDATA` 落盘且 cwd 无写入；`ok: true`。
 - [x] `.github/workflows/ci.yml` 的 YAML 解析和 actionlint 本地检查通过；仅 tag 发布作业具有 `contents: write`，第三方 Action 固定完整提交号。没有远端运行凭据或 Actions 实跑结果。
 - [x] 本次持久化文档、清理、CI、任务书与烟测修复纳入本地交付提交（查看其内容用 `git show --stat HEAD`）。
+- [x] 2026-12-24 对照上游 `llm/chatgpt` 提交 `bd495e81d0f4ee726766afc93f4e8f074c83b7a5` 复核 AGENTS 与构建/发布工作流；本机 `git fetch` 报 `SEC_E_NO_CREDENTIALS`，改用 GitHub API 与原始文件精确 SHA 只读取得。采纳固定 runner 和标签触发收紧，未照搬 Go 多平台实现。
+- [x] 2026-12-24 工作流加固后复跑 `actionlint`（1.7.12）、PyYAML、93 项全仓测试、`compileall`、`node --check` 与 `git diff --check`，全部通过。产品源码与上一轮完整 build/verify 时相同；远端 Actions 和发布仍未执行。
 
 ## 尚未完成 / 需要后续窗口
 

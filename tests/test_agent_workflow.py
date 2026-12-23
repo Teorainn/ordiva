@@ -45,9 +45,10 @@ class AgentWorkflowContractTests(unittest.TestCase):
         for phrase in (
             "pull_request:",
             "workflow_dispatch:",
-            "ubuntu-latest",
-            "windows-latest",
+            "ubuntu-24.04",
             "windows-2025",
+            "v[0-9]+.[0-9]+.[0-9]+-*",
+            "llm/deepseek-v[0-9]+.[0-9]+.[0-9]+-*",
             "uv sync --locked --group build",
             "python -m unittest discover -s tests -t . -q",
             "build_release.ps1",
@@ -60,6 +61,8 @@ class AgentWorkflowContractTests(unittest.TestCase):
             self.assertIn(phrase, workflow)
         self.assertNotIn("pull_request_target:", workflow)
         self.assertNotIn("${{ secrets.", workflow)
+        self.assertIn("$version = $env:PROJECT_VERSION", workflow)
+        self.assertNotIn('$version = "${{ steps.project.outputs.version }}"', workflow)
 
     def test_every_external_action_is_pinned_to_a_full_commit(self):
         workflow = self.read(".github/workflows/ci.yml")

@@ -87,6 +87,8 @@ Host 模型额度的生成费与装载费、真实请求授权、同目标缓存
 
 [CI 工作流](.github/workflows/ci.yml) 在 push、PR 与手动触发时对 Ubuntu/Windows 执行锁文件安装、全仓测试、Python 编译检查和前端脚本语法检查；通过后在该次运行的 Windows runner 上用同一个 `scripts/build_release.ps1` 与 `scripts/verify_release.py` 构建并冒烟验证，上传 ZIP、wheel、sdist、校验和与说明 14 天。只有 `v<版本>` 或 `llm/deepseek-v<版本>` 标签与包版本相符，且标签仍指向已验证提交时，才创建 GitHub Release；普通 PR/测试不获得 `contents: write`。第三方 Action 固定完整提交号，发布只消费本次已验证产物。本地或远端 Actions 的实际执行记录都记在 TODO，未执行时保持未勾选。
 
+2026-12-24 对照上游 `llm/chatgpt` 的 [`bd495e8`](https://github.com/Teorainn/ordiva/commit/bd495e81d0f4ee726766afc93f4e8f074c83b7a5)：本机 `git fetch` 因 Windows 凭据错误未成功，改由 GitHub API 和该提交的原始文件只读核对。采用其中的任务书修订规则、固定版本 runner、最小工作流权限、不可变 Action 提交号，以及“标签仍指向本次已验证提交才发布”的边界；Go 多平台构建没有照搬到本分支，本分支仍使用 Python 锁文件与 Windows 打包脚本。
+
 ## 可分发的 Release 构建
 
 项目发布版本为 **v0.2.0-alpha.2**；紧随 prompt v1.2 的第一个项目版本是 **v0.2.0-alpha.1**（界面修补前），当前 alpha.2 包含该修补。规则版本仍为 v1.2，既有源码启动方式和游戏路径不变。Windows 独立版采用 PyInstaller 打包为绿色 ZIP；另有标准 Python wheel / sdist。生成物位于 `release/`（不纳入 Git），每次构建从锁文件重建。
