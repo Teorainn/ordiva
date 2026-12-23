@@ -365,7 +365,7 @@ def launch(*, host: str = "0.0.0.0", port: int = 8787, show: bool = True, reload
     svc.host_settings["_port"] = int(port)
     register_world_pages()
     svc.start_auto_thread()
-    print(f"[Ordiva] v0.2.0-alpha.2 Host console: http://127.0.0.1:{port}/world")
+    print(f"[Ordiva] v0.2.0-alpha.3 Host console: http://127.0.0.1:{port}/world")
     print(f"[Ordiva] LAN share becomes available from the Debug → 会话与网络 tab (port {port}).")
     print("[Ordiva] Host credentials live only in this terminal/browser memory, never in exports or saves.")
     # NiceGUI 4 creates a multiprocessing pool even though this console uses
@@ -374,7 +374,7 @@ def launch(*, host: str = "0.0.0.0", port: int = 8787, show: bool = True, reload
     # leaving that unused pool unset keeps the GUI entry usable there, while
     # all gameplay still runs in this one authoritative Host process.
     _nicegui_run.setup = lambda: None
-    ui.run(host=host, port=port, title="Ordiva v0.2.0-alpha.2 · 炉心与回响", dark=True,
+    ui.run(host=host, port=port, title="Ordiva v0.2.0-alpha.3 · 炉心与回响", dark=True,
            show=show, reload=reload, language="zh-CN", favicon="⚙")
 
 

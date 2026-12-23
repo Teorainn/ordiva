@@ -1,9 +1,10 @@
 """Smoke-test the final release ZIP as an end user would use it.
 
 This is deliberately standard-library only and runs the frozen EXE from an
-unpacked copy, outside the source tree. It uses an isolated LOCALAPPDATA and
-loopback port, advances the real tutorial through seven ticks, checks the
-known economy milestones, and runs the isolated in-app self-check.
+unpacked copy in a separate working directory. It uses an isolated
+LOCALAPPDATA and loopback port, advances the real tutorial through seven
+ticks, checks the known economy milestones, and runs the isolated in-app
+self-check.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ZIP = ROOT / "release" / "Ordiva-v0.2.0-alpha.2-win-x64.zip"
+DEFAULT_ZIP = ROOT / "release" / "Ordiva-v0.2.0-alpha.3-win-x64.zip"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -121,7 +122,7 @@ def verify(release_zip: Path, *, keep: bool = False) -> dict:
     version_result = subprocess.run([str(exe), "--version"], cwd=cwd,
                                     capture_output=True, text=True, encoding="utf-8",
                                     errors="replace", timeout=30, check=False)
-    if version_result.returncode != 0 or version_result.stdout.strip() != "Ordiva 0.2.0-alpha.2":
+    if version_result.returncode != 0 or version_result.stdout.strip() != "Ordiva 0.2.0-alpha.3":
         raise RuntimeError(f"Unexpected --version result: {version_result.returncode} {version_result.stdout!r} {version_result.stderr!r}")
 
     port = free_port()

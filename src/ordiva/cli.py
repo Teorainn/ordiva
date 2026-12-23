@@ -47,7 +47,7 @@ def _parser() -> argparse.ArgumentParser:
     colony.add_argument("--json", action="store_true", help="emit the snapshot and events as JSON")
     colony.set_defaults(handler=_run_colony)
 
-    gui = commands.add_parser("gui", help="打开 Ordiva v0.2.0-alpha.2 图形主机（教程、正式局、模型、联机与验收）")
+    gui = commands.add_parser("gui", help="打开 Ordiva v0.2.0-alpha.3 图形主机（教程、正式局、模型、联机与验收）")
     gui.add_argument("--host", default="0.0.0.0", help="监听地址（默认 0.0.0.0，同局域网可加入；仅本机可用 127.0.0.1）")
     gui.add_argument("--port", type=_port, default=8787, help="监听端口（默认 8787）")
     gui.add_argument("--no-open", action="store_true", help="启动后不自动打开浏览器（由图形桌面双击入口时会自动打开）")

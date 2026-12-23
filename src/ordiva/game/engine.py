@@ -132,6 +132,9 @@ class WorldEngine:
             raise GameError("bad-world", "不是 Ordiva v1.2 世界存档")
         self.world = world
         self.storage_path = Path(storage_path) if storage_path else None
+        # Read-only loader metadata.  It is never serialized into the world,
+        # but lets a caller persist a successful compatibility cleanup.
+        self.load_migrations: list[dict[str, Any]] = []
         # Deliberately runtime-only: a Host secret can never enter a save,
         # exported evidence, player view or LAN response.
         self.host_settings: dict[str, Any] = {
@@ -2208,6 +2211,11 @@ class WorldEngine:
             raise GameError("bad-save", "存档顶层必须是对象")
         if raw.get("rules_version") != RULES_VERSION:
             raise GameError("rules-version", "存档规则版本不是 ordiva-rules-v1.2，拒绝静默迁移")
+        # Before world_epoch existed, the tutorial still kept the rival
+        # room's ground stock and obstacle overrides after dropping the room
+        # itself.  Those records are unreachable, unlike a modern save with an
+        # out-of-room record (which must remain a hard corruption error).
+        legacy_tutorial = raw.get("mode") == "tutorial" and "world_epoch" not in raw
         # Older drafts of this same v1.2 build may lack additive convenience
         # keys.  They are defaulted, never silently reinterpreted.
         raw.setdefault("t3_accounts", {})
@@ -2237,8 +2245,76 @@ class WorldEngine:
             t.setdefault("defense_enabled", False)
             t.setdefault("defense_active", False)
         eng = cls(raw, storage_path=p)
+        if legacy_tutorial:
+            removed = eng._prune_legacy_tutorial_remnants()
+            if removed["inventory_cells"] or removed["var_cells"]:
+                # Prove that the remaining world is fully valid before the
+                # migration records its own revision and audit event.
+                eng._check_loaded_integrity()
+                eng.world["cache_epoch"] = int(eng.world["cache_epoch"]) + 1
+                eng.world["world_epoch"] = int(eng.world["world_epoch"]) + 1
+                eng.load_migrations.append(removed)
+                inv_count = len(removed["inventory_cells"])
+                var_count = sum(len(v) for v in removed["var_cells"].values())
+                eng._event(
+                    "legacy-tutorial-cleanup",
+                    f"兼容旧教程存档：移除 {inv_count} 个不可达地面库存格、"
+                    f"{var_count} 个房外变量单元覆盖；可达资产未改变",
+                    actor="T4", public=True, origin="legacy-tutorial-cleanup",
+                    removed_inventories=removed["inventory_cells"],
+                    removed_var_cells=removed["var_cells"],
+                )
         eng._check_loaded_integrity()
         return eng
+
+    def _prune_legacy_tutorial_remnants(self) -> dict[str, Any]:
+        """Drop only the two unreachable layer types left by old tutorials.
+
+        The caller limits this to a pre-epoch tutorial save.  Structural
+        checks stay conservative here; malformed containers are left for the
+        real integrity validator to reject with a stable GameError.
+        """
+        empty: dict[str, Any] = {"inventory_cells": [], "var_cells": {}}
+        rooms = self.world.get("rooms")
+        if not isinstance(rooms, list) or not rooms or any(
+            not isinstance(room, dict)
+            or any(not _valid_int(room.get(key)) for key in ("x", "y", "w", "h"))
+            for room in rooms
+        ):
+            return empty
+        removed_inventories: list[str] = []
+        inventories = self.world.get("inventories")
+        if isinstance(inventories, dict):
+            for key in list(inventories):
+                if not isinstance(key, str) or not key.startswith("cell:"):
+                    continue
+                try:
+                    x, y = _parse_cell_key(key[5:])
+                except (TypeError, ValueError):
+                    continue
+                if self.room_at(x, y) is None:
+                    removed_inventories.append(key)
+                    inventories.pop(key, None)
+        removed_cells: dict[str, list[str]] = {}
+        var_values = self.world.get("var_values")
+        if isinstance(var_values, dict):
+            for var_id, cells in var_values.items():
+                if not isinstance(cells, dict):
+                    continue
+                removed: list[str] = []
+                for cell in list(cells):
+                    if not isinstance(cell, str):
+                        continue
+                    try:
+                        x, y = _parse_cell_key(cell)
+                    except (TypeError, ValueError):
+                        continue
+                    if self.room_at(x, y) is None:
+                        removed.append(cell)
+                        cells.pop(cell, None)
+                if removed:
+                    removed_cells[str(var_id)] = sorted(removed)
+        return {"inventory_cells": sorted(removed_inventories), "var_cells": removed_cells}
 
     # ------------------------------------------------------ T3 policies & defense
     def _require_active_t3(self, t3_id: str) -> dict[str, Any]:

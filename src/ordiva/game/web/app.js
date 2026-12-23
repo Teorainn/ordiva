@@ -1,4 +1,4 @@
-/* Ordiva v0.2.0-alpha.2 interface — no build step, no external network dependencies. */
+/* Ordiva v0.2.0-alpha.3 interface — no build step, no external network dependencies. */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

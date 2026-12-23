@@ -15,13 +15,13 @@ VSVersionInfo(
         '080404b0',
         [
           StringStruct('CompanyName', 'Moonshine'),
-          StringStruct('FileDescription', 'Ordiva v0.2.0-alpha.2 · 炉心与回响'),
-          StringStruct('FileVersion', '0.2.0-alpha.2'),
+          StringStruct('FileDescription', 'Ordiva v0.2.0-alpha.3 · 炉心与回响'),
+          StringStruct('FileVersion', '0.2.0-alpha.3'),
           StringStruct('InternalName', 'Ordiva'),
           StringStruct('LegalCopyright', 'Copyright (c) 2026-present Moonshine'),
           StringStruct('OriginalFilename', 'Ordiva.exe'),
           StringStruct('ProductName', 'Ordiva'),
-          StringStruct('ProductVersion', '0.2.0-alpha.2')
+          StringStruct('ProductVersion', '0.2.0-alpha.3')
         ]
       )
     ]),

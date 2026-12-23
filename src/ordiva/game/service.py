@@ -91,6 +91,17 @@ class WorldService:
             # Same-version corruption is a hard error: do not replace the
             # Host's only authoritative world with a fresh one on startup.
             self.engine = WorldEngine.load_world(self.path)
+            if self.engine.load_migrations:
+                # Keep the original bytes for inspection/rollback, then make
+                # the bounded compatibility cleanup durable immediately so a
+                # launch-and-close does not have to repeat it next time.
+                stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+                shutil.copy2(
+                    self.path,
+                    self.root / "archives"
+                    / f"before-legacy-tutorial-cleanup-{stamp}-{secrets.token_hex(2)}.json",
+                )
+                self.engine.save(self.path)
             if self.engine.world.get("mode") not in ("tutorial", "formal", "blank"):
                 self.engine.world["mode"] = "formal"
             self.sessions["world_id"] = self.engine.world_id
