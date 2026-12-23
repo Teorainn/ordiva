@@ -152,7 +152,7 @@ func stage(i Intent) int {
 	switch i.Cmd.Op {
 	case "move":
 		return 0
-	case "attack", "break":
+	case "attack", "break", "dismantle":
 		return 1
 	case "invade":
 		return 2
@@ -227,7 +227,9 @@ func (w *World) resolve(intents []Intent) {
 		case "attack":
 			result = w.attack(i)
 		case "break":
-			result = w.breakRock(i)
+			result = w.clearObstacle(i)
+		case "dismantle":
+			result = w.dismantle(i)
 		case "invade":
 			result = w.invade(i)
 		case "defense":
@@ -247,7 +249,9 @@ func (w *World) resolve(intents []Intent) {
 			result = w.Reject(i, "未知动作")
 		}
 		if u.Order != nil {
-			if u.Order.Op == "navigate" && result.OK && u.At == u.Order.At || u.Order.Op == "break" && result.OK && c.Op == "break" && w.peek(c.At)[Rock] == 0 || c.Op == "invade" || c.Op == "attack" && w.Units[c.Target] == nil {
+			cleared := u.Order.Op == "break" && result.OK && c.Op == "break" && c.At == u.Order.At &&
+				!w.obstacle(u, u.Order.At, u.Order.Target)
+			if u.Order.Op == "navigate" && result.OK && u.At == u.Order.At || cleared || c.Op == "invade" || c.Op == "attack" && w.Units[c.Target] == nil {
 				u.Order = nil
 				u.Hold = true
 			}

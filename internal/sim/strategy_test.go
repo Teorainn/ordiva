@@ -111,7 +111,7 @@ func TestFriendlyFireAtSettlement(t *testing.T) {
 
 func TestTutorialProgressFromSettledGoals(t *testing.T) {
 	w := fixture(t, "tutorial")
-	if len(w.Lessons) != 9 || w.Lessons[0] || w.Lessons[1] {
+	if len(w.Lessons) != lessonCount || w.Lessons[0] || w.Lessons[1] {
 		t.Fatal("demo is not a completed goal", w.Lessons)
 	}
 	w.Advance(5, false)
@@ -127,11 +127,11 @@ func TestTutorialProgressFromSettledGoals(t *testing.T) {
 		t.Fatal("preset")
 	}
 	practice.Advance(6, false)
-	if practice.Lessons[8] {
+	if practice.Lessons[lessonPractice] {
 		t.Fatal("need two deliveries")
 	}
 	practice.Advance(14, false)
-	if !practice.Lessons[8] {
+	if !practice.Lessons[lessonPractice] {
 		t.Fatal("final lesson")
 	}
 }

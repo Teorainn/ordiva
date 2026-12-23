@@ -46,7 +46,23 @@ def building(c):
     assert not g["Cells"][cell_key(g, -3, -4)].get("障碍耐久", 0)
     assert any(e["Action"] == "攻击" and e["Actor"] == "u3" and e["Fee"] == 1 for e in g["Events"])
     assert any(e["Action"] == "破障" and e["Actor"] == "u4" and e["Fee"] == 1 for e in g["Events"])
-    print("Paid recipes, wall, tower, bank, scout, attack and obstacle removal passed")
+    c.click("定位实体")
+    c.click(re.compile("城墙"), c.dialog)
+    c.click("拆除城墙")
+    confirm = c.page.get_by_role("alertdialog")
+    c.click("取消", confirm)
+    c.click("切换到英语")
+    c.click("Dismantle wall")
+    expect(confirm).to_contain_text("Materials and stored goods will be lost")
+    c.click("Cancel", confirm)
+    c.click("Switch to Chinese")
+    c.click("拆除城墙")
+    assert c.action("确认", confirm)["Cost"] == 1
+    after = c.report("dismantled")["Game"]
+    assert "u1" not in after["Units"]
+    assert after["Units"]["h1"]["Bag"]["credit"] == g["Units"]["h1"]["Bag"]["credit"] - 1
+    assert not after["Units"]["h1"]["Bag"].get("木材")
+    print("Paid recipes, buildings, dismantling, scout, attack and obstacle removal passed")
 
 
 def defenses(c):
@@ -65,8 +81,17 @@ def defenses(c):
     c.action("启动本体投放训练")
     c.close_dialog()
     c.advance(12)
+    marker = c.page.locator(".training-unit")
+    expect(marker).to_have_accessible_name("投放训练机")
+    marker.click()
+    expect(c.page.locator(".inspector .machine-name")).to_contain_text("投放训练机")
+    c.photo("tutorial-enemy-on-core")
+    c.page.locator(".pin.core").click()
+    expect(c.page.locator(".inspector .machine-name")).to_contain_text("T3")
     g = c.report("breached")["Game"]
     assert g["Units"]["h1"]["Disabled"] and g["Units"]["h1"]["Invader"]
+    assert any(u["Owner"] == "training" and u["Level"] == "T2" and u["At"] == g["Units"]["h1"]["At"]
+               for u in g["Units"].values())
     c.click("生产")
     expect(c.dialog).to_contain_text("失能后不能自行恢复")
     c.close_dialog()

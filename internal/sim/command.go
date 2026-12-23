@@ -34,10 +34,12 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			e.Maintained = !c.Enable
 			return Yes("已应用隔离拦截设置")
 		case "train":
+			pad := w.trainingStart()
 			if w.Mode == "tutorial" || w.Mode == "practice" {
 				for _, id := range Keys(w.Units) {
 					u := w.Units[id]
 					if u.Owner == "training" && u.Kind == "target" {
+						pad = u.At
 						delete(w.Units, id)
 					}
 				}
@@ -57,10 +59,10 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			if w.Mode != "tutorial" && w.Mode != "practice" {
 				return No("请使用本体试验场景")
 			}
-			if w.Occupant(trainingPad) != nil {
+			if w.Occupant(pad) != nil || w.Block(pad) {
 				return No("训练位已占用")
 			}
-			u := w.addTarget(trainingPad, true)
+			u := w.addTarget(pad, true)
 			u.Hold = false
 			u.Order = &Command{Op: "invade", Target: w.Core(0).ID, At: w.Core(0).At}
 			return Yes("已启动本房攻防训练，训练机正在接近本体")
@@ -131,6 +133,17 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 	if !e.Owns(player) || !e.Active() {
 		return No("没有当前实体的行动权，或本体已失能")
 	}
+	if c.Op == "break" || c.Op == "assign" && c.Mode == "break" {
+		if !w.In(c.At) || !w.visibleAt(player, c.At) {
+			return No("请选择可见的岩石或敌方城墙")
+		}
+		if wall := w.Occupant(c.At); c.Target == "" && wall != nil && wall.Kind == "wall" {
+			c.Target = wall.ID
+		}
+		if !w.obstacle(e, c.At, c.Target) {
+			return No("请选择可见的岩石或敌方城墙")
+		}
+	}
 	i := Intent{Player: player, Cmd: c, Rule: "manual"}
 	if c.Target != "" && c.Op != "regulate" {
 		t := w.Units[c.Target]
@@ -146,7 +159,11 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 		if err := w.register(*c.Variable); err != nil {
 			return No(err.Error())
 		}
-		return w.logActor(Event{Actor: e.ID, Action: "注册", Rule: "T4", OK: true, Reason: c.Variable.Name + " 已登记，注册不发行货物"})
+		action := "注册"
+		if c.Variable.Scope == "stock" {
+			action = "注册资源"
+		}
+		return w.logActor(Event{Actor: e.ID, Action: action, Rule: "T4", OK: true, Reason: c.Variable.Name + " 已登记，注册不发行货物"})
 	case "registerRecipe":
 		if !e.Core() || c.Recipe == nil {
 			return No("通过 T3 提交配方")
@@ -200,9 +217,6 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 			if !w.Has(e, "route") || c.Mode == "break" && !w.Has(e, "break") || c.Mode == "attack" && !w.Has(e, "strike") || c.Mode == "invade" && !w.Has(e, "drop") {
 				return No("请装载寻路及相应行动卡")
 			}
-			if c.Mode == "break" && (!w.Vision(player)[w.Index(c.At)] || w.peek(c.At)[Rock] < 1) {
-				return No("请选择当前可见的自然障碍")
-			}
 			if c.Mode == "attack" || c.Mode == "invade" {
 				u := w.Units[c.Target]
 				if !u.Active() || u.Owner == player || c.Mode == "attack" && !enemyT2(e, u) || c.Mode == "invade" && !u.Core() && u.Level != "T4" {
@@ -236,7 +250,10 @@ func (w *World) Command(player string, c Command, admin bool) Result {
 		}
 		v, _ := w.Read(c.Name, w.predicted(c.At, w.Tick), w.Tick)
 		return Yes(fmt.Sprintf("%s = %d", c.Name, v))
-	case "move", "collect", "deposit", "withdraw", "produce", "craft", "attack", "break", "invade", "defense", "load", "unload", "regulate", "write":
+	case "move", "collect", "deposit", "withdraw", "produce", "craft", "attack", "break", "dismantle", "invade", "defense", "load", "unload", "regulate", "write":
+		if c.Op == "dismantle" && !w.canDismantle(player, e, w.Units[c.Target]) {
+			return No("只能由原生产点拆除本房己方城墙")
+		}
 		if c.Op == "attack" && !enemyT2(e, w.Units[c.Target]) {
 			return No("只能攻击敌方单位或建筑")
 		}

@@ -88,14 +88,29 @@ export const messages: Record<string, string> = {
   下达破障指令: 'Order demolition',
   建造一座固定设施: 'Build a fixed structure',
   建造与交接: 'Construction and transfers',
-  '在不同空格建造墙、塔与 credit 库。移动单位抵达相邻位置后，才可存取和补给。':
-    'Build walls, towers and vaults on separate empty tiles. Move next to a structure to deposit, withdraw or resupply.',
+  '用剩下的木材建墙，石材造塔，木板造库。靠近设施才能交接物资。选中己方城墙可让原生产点拆除。':
+    'Use the remaining timber for a wall, stone for a tower or a plank for a vault. Move next to a structure to transfer goods. Select your wall to dismantle it.',
   建造固定设施: 'Build structures',
   加工一份木板: 'Craft one plank',
   制造与再加工: 'Craft and refine',
-  '制造木材、石材，再将两份木材加工成一份木板。打开地图图层核对库存位置。':
-    'Make timber and stone. Combine two timber into a plank. Open the map layers to check where the stock is held.',
+  '先制造三份木材和一份石材，再用两份木材加工一份木板。留一份木材给下一课建墙。':
+    'Make three timber and one stone. Turn two timber into a plank. Save the last timber for a wall in the next lesson.',
   查看资源与配方: 'Resources and recipes',
+  注册一种新的实物资源: 'Register a new physical resource',
+  定义新资源: 'Define a new resource',
+  '选择「实物」，填写新名称和用途，例如铜矿和冶炼。保留正单价和零初始库存，提交给 T4 注册。':
+    'Select Stock and enter a new name and use, such as Copper ore and Smelting. Keep the price positive and initial stock at zero. Submit to T4.',
+  打开资源登记: 'Open resource registration',
+  '试着把「铜矿」登记为实物，用途填「冶炼」。保留默认数值。注册后可在地图图层中找到它。':
+    'Try registering Copper ore as a physical resource for Smelting. Keep the default values. Check the map layers after registration.',
+  拆除城墙: 'Dismantle wall',
+  拆除: 'Dismantle',
+  注册资源: 'Register resource',
+  只能由原生产点拆除本房己方城墙: 'Only the original factory can dismantle its own walls in this room',
+  '生产点拆除费不足，城墙保持原状': 'The factory cannot pay the dismantling fee. The wall is intact.',
+  '城墙已拆除，占位已释放': 'Wall dismantled. The tile is clear.',
+  请选择可见的岩石或敌方城墙: 'Select a visible rock or enemy wall',
+  需要相邻的岩石或敌方城墙和破障策略: 'Requires an adjacent rock or enemy wall and a clearing card',
   放行指定运输员: 'Allow a designated carrier',
   封锁与放行: 'Control access',
   '封锁生产点的外部写入，观察运输员停在哪里。只放行它的交付。布防后再发起投放训练。':
@@ -554,8 +569,8 @@ export const messages: Record<string, string> = {
   明确请求数量: 'Exact amount',
   '不选实体时卸到脚下。交接需抵达相邻位置。货物与手续费须同时足够，超量整笔取消。':
     'Leave the target blank to drop here. Transfers require adjacency and enough cargo and fees for the full amount.',
-  '需要寻路和破障策略。选择有耐久的岩石后，单位将移动至相邻位置并逐步破障。':
-    'Requires routing and obstacle clearing. Select a rock with HP. The unit will approach and clear it in stages.',
+  '需要寻路和破障策略。选择岩石或敌方城墙，单位会靠近并逐步破障。己方城墙可在检查器中拆除。':
+    'Requires routing and clearing. Choose a rock or enemy wall. The unit will approach and clear it in stages. Dismantle your own walls in the inspector.',
   '从负熵点中选定路线。换产点只影响此单位。':
     'Select a route to a source. This affects only the selected unit.',
   撤销护卫: 'Stop guarding',

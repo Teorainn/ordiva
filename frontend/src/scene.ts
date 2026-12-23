@@ -294,13 +294,23 @@ function amounts(c: Pen, img: Picture, tiles: Pos[]) {
   }
   c.restore()
 }
+export function trainingUnit(e: Entity) {
+  return e.Level === 'T2' && e.Owner === 'training'
+}
+
 function activity(c: Pen, img: Picture, tiles: Pos[], t: number, positions: Map<string, Dot>) {
   const { game: g, cam: v, hover, focus, actor, layer } = img,
     { s, to } = camera(g, v)
   c.clearRect(0, 0, v.w, v.h)
   overlay(c, img, tiles)
   if (v.world) roomEdges(c, g, v)
-  const team = Object.values(g.Units).sort((a, b) => a.At.X + a.At.Y - (b.At.X + b.At.Y))
+  // A training unit can approach from behind a tall core and occupy its tile.
+  const team = Object.values(g.Units).sort(
+    (a, b) =>
+      Number(trainingUnit(a)) - Number(trainingUnit(b)) ||
+      a.At.X + a.At.Y - (b.At.X + b.At.Y) ||
+      Number(b.Level === 'T3') - Number(a.Level === 'T3'),
+  )
   const route = actor?.Path
   if (route?.length && actor) {
     const path = [to(actor.At), ...route.map(to)]

@@ -54,7 +54,7 @@ type View struct {
 }
 
 func publicAction(s string) bool {
-	return slices.Contains([]string{"移动", "攻击", "破障", "失能", "损毁", "投放", "生产", "交付", "发行", "采集", "争格裁定", "拦截"}, s)
+	return slices.Contains([]string{"移动", "攻击", "破障", "拆除", "失能", "损毁", "投放", "生产", "交付", "发行", "采集", "争格裁定", "拦截"}, s)
 }
 func (w *World) visibleAt(player string, p Pos) bool {
 	for _, e := range w.Units {
@@ -129,7 +129,7 @@ func (w *World) View(v Viewer) View {
 	if me == nil {
 		return View{}
 	}
-	out := View{ID: w.ID, Name: w.Name, Mode: w.Mode, RuleVersion: w.RuleVersion, DSLVersion: w.DSLVersion, Side: Side, Min: w.Min(), Width: w.Width, Height: w.Height, Me: *me, View: v, Config: w.Config, Seats: map[string]string{}, Cells: map[int]Stock{}, Units: map[string]UnitView{}, Cards: map[string]Card{}, Globals: Stock{}, Defs: map[string]Variable{}, Recipes: map[string]Recipe{}, Plans: Blueprints(), Stats: Stock{}, Lessons: slices.Clone(w.Lessons), Sandbox: w.Sandbox()}
+	out := View{ID: w.ID, Name: w.Name, Mode: w.Mode, RuleVersion: w.RuleVersion, DSLVersion: w.DSLVersion, Side: Side, Min: w.Min(), Width: w.Width, Height: w.Height, Me: *me, View: v, Config: w.Config, Seats: map[string]string{}, Cells: map[int]Stock{}, Units: map[string]UnitView{}, Cards: map[string]Card{}, Globals: Stock{}, Defs: map[string]Variable{}, Recipes: map[string]Recipe{}, Plans: Blueprints(), Stats: Stock{}, Lessons: slices.Clone(w.lessonProgress()), Sandbox: w.Sandbox()}
 	if v.Debug {
 		s := w.Spec
 		out.Spec = &s
@@ -247,8 +247,12 @@ func (w *World) View(v Viewer) View {
 				}
 				if e.Order != nil {
 					dest = e.Order.At
-					if e.Order.Op == "break" {
+					radius = 0
+					switch e.Order.Op {
+					case "break":
 						radius = 1
+					case "attack":
+						radius = min(reach(e), w.Range(e))
 					}
 				}
 				if !e.Hold && (e.Order != nil || w.Has(e, "gather")) {

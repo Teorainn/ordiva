@@ -67,7 +67,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 			}
 			return walk(o.At, 0)
 		case "break":
-			if w.visibleAt(e.Owner, o.At) && w.peek(o.At)[Rock] == 0 {
+			if w.visibleAt(e.Owner, o.At) && !w.obstacle(e, o.At, o.Target) {
 				e.Order = nil
 				e.Hold = true
 				return wait("障碍已解除")
@@ -75,7 +75,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 			if e.At.Dist(o.At) > 1 {
 				return walk(o.At, 1)
 			}
-			return action("break", "break", o.At, "", 0)
+			return action("break", "break", o.At, o.Target, 0)
 		case "attack", "invade":
 			h := w.Units[o.Target]
 			if h == nil || !w.visibleAt(e.Owner, h.At) {
@@ -109,7 +109,7 @@ func (w *World) plan(e *Entity) (Intent, bool) {
 				if e.Fixed {
 					return wait("射程以外或视线受阻")
 				}
-				return walk(h.At, reach(e))
+				return walk(h.At, min(reach(e), w.Range(e)))
 			}
 			return action("attack", "strike", h.At, h.ID, 0)
 		}

@@ -29,7 +29,7 @@ import { IconButton, usePlay } from './context'
 import { at, idx, inside, roomId, center, tileValues, xy, posKey, pad, eq, dist } from './types'
 import type { Pos } from './types'
 import { A, type Dot } from './paint'
-import { camera, included, startScene, quantity } from './scene'
+import { camera, included, startScene, quantity, trainingUnit } from './scene'
 import type { Camera, Picture } from './scene'
 
 export default function MapView() {
@@ -127,6 +127,7 @@ export default function MapView() {
     const r = e.currentTarget.getBoundingClientRect()
     return from(e.clientX - r.left, e.clientY - r.top)
   }
+  const trainees = Object.values(g.Units).filter((e) => trainingUnit(e) && included(g, cam, e.At))
   const click = (p: Pos, id?: string) => {
     if (pick) {
       pick.cb(p)
@@ -138,7 +139,7 @@ export default function MapView() {
       setWorld(false)
       return
     }
-    select(p, id, true)
+    select(p, id ?? trainees.find((e) => eq(e.At, p))?.ID, true)
   }
   const pointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
     const d = drag.current
@@ -252,6 +253,21 @@ export default function MapView() {
                 </button>
               )
             })}
+          {trainees.map((e) => {
+            const [x, y] = to(e.At)
+            return (
+              <button
+                key={e.ID}
+                className="training-unit"
+                aria-label={e.Name}
+                title={e.Name}
+                style={{ left: x + 23 * s, top: y - 17 * s }}
+                onClick={() => click(e.At, e.ID)}
+              >
+                T2
+              </button>
+            )
+          })}
           {unit && unit.Level === 'T2' && included(g, cam, unit.At) && (
             <button
               className="pin machine"

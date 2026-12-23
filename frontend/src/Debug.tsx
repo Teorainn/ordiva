@@ -291,7 +291,7 @@ const initial: Variable = {
   Version: 1,
 }
 function Variables() {
-  const { g, home, unit, focus, run, setLayer, setInventory, open, working } = usePlay()
+  const { g, home, unit, focus, run, guide, setLayer, setInventory, open, working } = usePlay()
   const [section, tab] = useState('register')
   const [v, set] = useState<Variable>({ ...initial, Max: g.Config.Cap }),
     [result, report] = useState<Result>()
@@ -325,6 +325,9 @@ function Variables() {
       </div>
       {section === 'register' ? (
         <>
+          {guide === 7 && (g.Mode === 'tutorial' || g.Mode === 'practice') && (
+            <Tip>试着把「铜矿」登记为实物，用途填「冶炼」。保留默认数值。注册后可在地图图层中找到它。</Tip>
+          )}
           <Tip>注册只创建定义。实物初始为零，通过制造获得。定义通过 T4 校验后，图层会立即出现。</Tip>
           <div className="cols">
             <Field label="名称">

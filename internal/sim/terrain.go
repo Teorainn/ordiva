@@ -31,6 +31,17 @@ var (
 	trainingPad  = Pos{1, -5}
 )
 
+// Some seeds put a rock between the core and the usual target. The
+// opening column through the T3 is clear by construction. Never reveal
+// a target through fog or alter terrain when starting a drill.
+func (w *World) trainingStart() Pos {
+	h := w.Core(0)
+	if !w.Sees(h, trainingPad) {
+		return Pos{X: h.At.X, Y: trainingPad.Y}
+	}
+	return trainingPad
+}
+
 func (w *World) secondary(r int) Pos {
 	c := w.RoomCenter(r)
 	return c.Add(Pos{-6 + int(w.noise(c, 20)%3), 1 + int(w.noise(c, 93)%2)})

@@ -29,7 +29,7 @@ import { GameContext, IconButton, LanguageButton } from './context'
 import { eq, center, owned, pad, roomId, modes } from './types'
 import type { Snapshot, Pos } from './types'
 import MapView from './MapView'
-import Rail from './Rail'
+import Rail, { lessons } from './Rail'
 import './style.css'
 
 const Dialogs = lazy(() => import('./Dialogs'))
@@ -58,9 +58,12 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
     [whichLayer, setLayer] = useState(''),
     [inventory, setInventory] = useState(false)
   const [guide, lesson] = useState(() => {
-    const saved = sessionStorage.getItem('guide' + g.ID)
-    if (saved !== null && /^[0-9]$/.test(saved)) return Number(saved)
-    return g.Mode === 'practice' ? 8 : 0
+    const saved = sessionStorage.getItem('guide-v2:' + g.ID)
+    if (saved !== null && /^\d+$/.test(saved) && Number(saved) <= lessons.length) return Number(saved)
+    // Preserve the current lesson (including the end screen) in v0.1.0 sessions.
+    const old = sessionStorage.getItem('guide' + g.ID)
+    if (old !== null && /^[0-9]$/.test(old)) return [0, 1, 2, 3, 4, 6, 5, 8, 9, 10][Number(old)]
+    return g.Mode === 'practice' ? lessons.length - 1 : 0
   })
   const [menu, show] = useState(false)
   const unit = selection.id ? g.Units[selection.id] : undefined
@@ -82,7 +85,7 @@ function GameUI({ client, snap }: { client: Net; snap: Snapshot }) {
     select(h?.At ?? center(g, id), h?.ID, true)
   }
   useEffect(() => {
-    sessionStorage.setItem('guide' + g.ID, String(guide))
+    sessionStorage.setItem('guide-v2:' + g.ID, String(guide))
   }, [guide, g.ID])
   useEffect(() => {
     if (!layer && whichLayer) setLayer('')

@@ -108,7 +108,7 @@ def scout(c):
 
 def all_goals(c):
     # One ordinary practice world can satisfy every goal. Check that passing
-    # through lessons early did not count as progress, then finish all nine.
+    # through lessons early did not count as progress, then finish all ten.
     c.create("独立练习", initial=600)
     coach = c.page.locator(".coach")
     expect(c.button("完成本课", coach)).to_be_disabled()
@@ -133,12 +133,33 @@ def all_goals(c):
     assert c.action("用模拟数据生成")["Token"] == 3
     assert c.action(re.compile("^装载到"))["Chip"] == 2
     c.close_dialog()
-    c.click("制造")
-    for material in ["木材", "木材", "木材", "木板"]:
+    c.click("引导")
+    coach.locator(".steps button").nth(5).click()
+    expect(coach.locator("h1")).to_have_text("制造与再加工")
+    c.click("查看资源与配方", coach)
+    for material in ["木材", "木材", "木材", "石材", "木板"]:
         c.click(material, c.dialog)
         c.action("执行配方 · " + material)
     c.close_dialog()
-    create_unit(c, "城墙", "-2,-1", fixed=True)
+    c.click("完成本课", coach)
+    expect(coach.locator("h1")).to_have_text("建造与交接")
+    c.click("建造固定设施", coach)
+    c.field("建筑位置 · 五格内").select_option("-2,-1")
+    c.action("生产城墙")
+    c.close_dialog()
+    c.click("引导")
+    c.click("完成本课", coach)
+    expect(coach.locator("h1")).to_have_text("定义新资源")
+    expect(c.button("完成本课", coach)).to_be_disabled()
+    c.click("打开资源登记", coach)
+    c.field("名称").fill("铜矿")
+    c.field("用途").fill("冶炼")
+    c.action("提交给 T4 注册")
+    c.close_dialog()
+    expect(c.button("完成本课", coach)).to_be_enabled()
+    c.click("图层")
+    expect(c.page.locator(".layer-menu")).to_contain_text("铜矿")
+    c.click("图层")
     c.click("防御", c.page.locator(".dock"))
     c.action("封锁外部写入 · 2 芯片")
     c.action("放行交付 · 2 芯片")
@@ -148,18 +169,20 @@ def all_goals(c):
     c.page.reload()
     c.startup()
     state = c.report("practice-goals")["Game"]
-    assert state["Lessons"] == [True]*9, state["Lessons"]
+    assert state["Defs"]["铜矿"]["Scope"] == "stock"
+    assert not state["Units"]["h1"]["Bag"].get("铜矿")
+    assert state["Lessons"] == [True]*10, state["Lessons"]
     c.click("引导")
     coach.locator(".steps button").first.click()
-    for i in range(9):
+    for i in range(10):
         expect(coach.locator(".fraction b")).to_have_text(f"{i+1:02}")
         expect(c.button("完成本课", coach)).to_be_enabled()
         c.click("完成本课", coach)
-    expect(coach).to_contain_text("已达成 9 / 9")
+    expect(coach).to_contain_text("已达成 10 / 10")
     c.page.reload()
     c.startup()
-    expect(coach).to_contain_text("已达成 9 / 9")
-    print("Practice goals 9/9 completed through UI, with progress retained across reloads")
+    expect(coach).to_contain_text("已达成 10 / 10")
+    print("Practice goals 10/10 completed through UI, with progress retained across reloads")
 
 
 if __name__ == "__main__":

@@ -170,7 +170,7 @@ func New(id string, s Spec) (*World, error) {
 		}
 	}
 	if s.Mode == "tutorial" || s.Mode == "practice" {
-		w.addTarget(trainingPad, false)
+		w.addTarget(w.trainingStart(), false)
 	}
 	if s.Mode == "lab" {
 		if err := w.scenario(s.Scenario); err != nil {

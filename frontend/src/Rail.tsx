@@ -28,7 +28,7 @@ import {
   MousePointer2,
   Factory,
 } from './icons'
-import { RulePreview, IconButton, Pair, Tip, usePlay, XY, labelScope } from './context'
+import { ConfirmButton, RulePreview, IconButton, Pair, Tip, usePlay, XY, labelScope } from './context'
 import type { Panel } from './context'
 import type { Entity } from './types'
 import { eq, idx, owned, pad, tileValues, upper, explain, roomId, toLocal } from './types'
@@ -70,18 +70,25 @@ export const lessons: { goal: string; title: string; body: string; action: strin
     panel: 'send',
   },
   {
+    goal: '加工一份木板',
+    title: '制造与再加工',
+    body: '先制造三份木材和一份石材，再用两份木材加工一份木板。留一份木材给下一课建墙。',
+    action: '查看资源与配方',
+    panel: 'resources',
+  },
+  {
     goal: '建造一座固定设施',
     title: '建造与交接',
-    body: '在不同空格建造墙、塔与 credit 库。移动单位抵达相邻位置后，才可存取和补给。',
+    body: '用剩下的木材建墙，石材造塔，木板造库。靠近设施才能交接物资。选中己方城墙可让原生产点拆除。',
     action: '建造固定设施',
     panel: 'production',
   },
   {
-    goal: '加工一份木板',
-    title: '制造与再加工',
-    body: '制造木材、石材，再将两份木材加工成一份木板。打开地图图层核对库存位置。',
-    action: '查看资源与配方',
-    panel: 'resources',
+    goal: '注册一种新的实物资源',
+    title: '定义新资源',
+    body: '选择「实物」，填写新名称和用途，例如铜矿和冶炼。保留正单价和零初始库存，提交给 T4 注册。',
+    action: '打开资源登记',
+    panel: 'variables',
   },
   {
     goal: '放行指定运输员',
@@ -129,7 +136,7 @@ function Coach() {
     } else if (guide === 3 && first) {
       select(first.At, first.ID, false)
       open(l.panel)
-    } else if (guide === 8 && g.Mode === 'practice') {
+    } else if (guide === lessons.length - 1 && g.Mode === 'practice') {
       open('production')
     } else open(l.panel)
   }
@@ -145,7 +152,7 @@ function Coach() {
             <BookOpen /> {g.Mode === 'practice' ? '独立练习' : '单房间教程'} <ChevronDown />
           </button>
           <span className="fraction">
-            <b>{pad(guide + 1)}</b> / 09
+            <b>{pad(guide + 1)}</b> / {pad(lessons.length)}
           </span>
         </div>
         <div className="steps">
@@ -163,7 +170,7 @@ function Coach() {
         <div className="row lesson-goal">
           {achieved[guide] ? <Check /> : <Target />} {l.goal}
         </div>
-        {guide === 8 && g.Mode === 'practice' && (
+        {guide === lessons.length - 1 && g.Mode === 'practice' && (
           <p>
             自主交付 {trips} / 2 次 · 当前单位 {me.filter((u) => u.Level === 'T2').length}
           </p>
@@ -192,7 +199,7 @@ function Coach() {
                   {g.Tick ? '继续策略' : '运行默认策略'}
                 </>
               )
-            ) : guide === 8 && g.Mode === 'practice' ? (
+            ) : guide === lessons.length - 1 && g.Mode === 'practice' ? (
               '生产第一台'
             ) : (
               l.action
@@ -215,7 +222,7 @@ function Coach() {
   )
 }
 function Machine({ u }: { u: Entity }) {
-  const { g, open, select, run } = usePlay()
+  const { g, open, select, run, working } = usePlay()
   const me = u.Owner === g.Me.ID
   return (
     <div className="machine-card">
@@ -295,6 +302,18 @@ function Machine({ u }: { u: Entity }) {
           )}
           {me && !u.Disabled && u.Level !== 'T1' && (
             <div className="row compact-actions">
+              {u.Kind === 'wall' && (
+                <ConfirmButton
+                  disabled={working || !g.Units[u.Home] || g.Units[u.Home].Disabled}
+                  message={local(
+                    `原生产点将支付 ${g.Config.Fee} 信用币 拆除此墙。材料不返还，墙内库存会丢失。确认拆除？`,
+                    `The original factory will pay ${g.Config.Fee} Credit to dismantle this wall. Materials and stored goods will be lost. Continue?`,
+                  )}
+                  onConfirm={() => void run({ Op: 'dismantle', Actor: u.Home, Target: u.ID })}
+                >
+                  拆除城墙
+                </ConfirmButton>
+              )}
               {!u.Fixed && (
                 <button
                   onClick={() =>
@@ -321,7 +340,14 @@ function Machine({ u }: { u: Entity }) {
           )}
         </>
       ) : (
-        <Tip>只能观察外观，库存和规则未获授权。</Tip>
+        <>
+          {u.MaxHP > 0 && (
+            <Pair label="耐久">
+              {u.HP} / {u.MaxHP}
+            </Pair>
+          )}
+          <Tip>只能观察外观，库存和规则未获授权。</Tip>
+        </>
       )}
     </div>
   )

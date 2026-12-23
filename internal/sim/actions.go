@@ -118,14 +118,28 @@ func (w *World) move(i Intent) Result {
 	e.Bag[Money] -= w.Cost()
 	return w.paid(i, fmt.Sprintf("前进到 %s · 消耗 %d credit", e.At, w.Cost()), e, prev, nil, nil)
 }
-func (w *World) breakRock(i Intent) Result {
+
+// Pin the obstacle to its original identity. A replacement wall or an ally
+// occupying the old destination must never inherit an earlier order.
+func (w *World) obstacle(e *Entity, p Pos, target string) bool {
+	if target == "" {
+		return w.peek(p)[Rock] > 0
+	}
+	u := w.Units[target]
+	return enemyT2(e, u) && u.Kind == "wall" && u.At == p
+}
+
+func (w *World) clearObstacle(i Intent) Result {
 	e := w.Units[i.Cmd.Actor]
 	p := i.Cmd.At
-	if !e.T2() || e.Fixed || !w.Has(e, "break") || !w.In(p) || e.At.Dist(p) != 1 || w.peek(p)[Rock] <= 0 {
-		return w.Reject(i, "需要相邻的自然障碍和破障策略")
+	if !e.T2() || !e.Owns(i.Player) || e.Fixed || !w.Has(e, "break") || !w.In(p) || e.At.Dist(p) != 1 || !w.obstacle(e, p, i.Cmd.Target) {
+		return w.Reject(i, "需要相邻的岩石或敌方城墙和破障策略")
 	}
 	if e.Bag[Money] < w.Cost() {
 		return w.Reject(i, "破障费不足，耐久保持不变")
+	}
+	if i.Cmd.Target != "" {
+		return w.hit(i, e, w.Units[i.Cmd.Target])
 	}
 	c := w.cell(p)
 	prev, rock := e.Bag.Clone(), c.Values.Clone()
@@ -160,6 +174,14 @@ func (w *World) attack(i Intent) Result {
 	if e.Bag[Money] < w.Cost() {
 		return w.Reject(i, "攻击费不足，未造成伤害")
 	}
+	return w.hit(i, e, u)
+}
+
+// Both a strike and an engineer clearing an enemy wall settle here.
+func (w *World) hit(i Intent, e, u *Entity) Result {
+	if !e.Owns(i.Player) || !enemyT2(e, u) {
+		return w.Reject(i, "只能攻击敌方单位或建筑")
+	}
 	prev, hp := e.Bag.Clone(), u.HP
 	e.Bag[Money] -= w.Cost()
 	u.HP = max(0, u.HP-2)
@@ -172,6 +194,29 @@ func (w *World) attack(i Intent) Result {
 	}
 	return w.paid(i, msg, e, prev, Stock{"耐久": hp}, Stock{"耐久": u.HP})
 }
+func (w *World) canDismantle(player string, h, wall *Entity) bool {
+	return h.Core() && h.Active() && h.Owns(player) && w.Has(h, "base") &&
+		wall.T2() && wall.Kind == "wall" && wall.Fixed && wall.Owns(player) &&
+		wall.Home == h.ID && w.RoomID(h.At) == w.RoomID(wall.At)
+}
+
+// This is an explicit construction order from the original T3, never an attack.
+func (w *World) dismantle(i Intent) Result {
+	h, wall := w.Units[i.Cmd.Actor], w.Units[i.Cmd.Target]
+	if !w.canDismantle(i.Player, h, wall) {
+		return w.Reject(i, "只能由原生产点拆除本房己方城墙")
+	}
+	if h.Bag[Money] < w.Cost() {
+		return w.Reject(i, "生产点拆除费不足，城墙保持原状")
+	}
+	prev := h.Bag.Clone()
+	h.Bag[Money] -= w.Cost()
+	delete(w.Units, wall.ID)
+	return w.Log(Event{Actor: h.ID, Target: wall.ID, At: wall.At, Action: "拆除", Rule: i.Rule,
+		Request: i.Cmd.Request, OK: true, Reason: "城墙已拆除，占位已释放", Fee: w.Cost(),
+		Before: prev, After: h.Bag.Clone(), OtherBefore: wall.Bag.Clone()})
+}
+
 func (w *World) Protects(h *Entity) bool {
 	if !h.Active() {
 		return false

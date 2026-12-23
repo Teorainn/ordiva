@@ -12,11 +12,11 @@ from gui_support import Client, expect, host, suite
 def tutorial(c):
     c.photo("01-tutorial")
     coach = c.page.locator(".coach")
-    for i in range(9):
+    for i in range(10):
         expect(coach.locator(".fraction b")).to_have_text(f"{i+1:02}")
         expect(c.button("完成本课", coach)).to_be_disabled()
         c.click("跳过本课", coach)
-    expect(coach).to_contain_text("已达成 0 / 9")
+    expect(coach).to_contain_text("已达成 0 / 10")
     c.click("回顾课程")
     c.dialog.locator(".list-choice").first.click()
     c.click("世界")

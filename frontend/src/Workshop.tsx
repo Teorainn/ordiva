@@ -92,7 +92,7 @@ function Production() {
   const { g, guide, home, open, run, select, choose, working } = usePlay()
   const bases = owned(g).filter((e) => e.Level === 'T3' && !e.Disabled)
   const [base, setBase] = useState(home?.ID || '')
-  const [kind, change] = useState(guide === 5 ? 'wall' : guide === 4 ? 'worker' : 'courier')
+  const [kind, change] = useState(guide === 6 ? 'wall' : guide === 4 ? 'worker' : 'courier')
   const [custom, modify] = useState(guide === 2)
   const [chosen, setChosen] = useState<string[]>(() =>
     guide === 2 ? ['route', 'break'] : (g.Plans.find((p) => p.Kind === kind)?.Cards ?? []),
@@ -601,9 +601,17 @@ function Dispatch() {
         : ['T2', 'T3'].includes(u.Level)),
   )
   const filtered = mode === 'break' || mode === 'source'
+  const walls = new Map(
+    Object.values(g.Units)
+      .filter((u) => mode === 'break' && u.Kind === 'wall' && u.Owner && u.Owner !== g.Me.ID)
+      .map((u) => [idx(g, u.At), u]),
+  )
   const options = Object.keys(g.Cells)
     .map((k) => at(g, +k))
-    .filter((q) => !filtered || g.Cells[idx(g, q)][mode === 'break' ? '障碍耐久' : '负熵点'])
+    .filter(
+      (q) =>
+        !filtered || walls.has(idx(g, q)) || g.Cells[idx(g, q)][mode === 'break' ? '障碍耐久' : '负熵点'],
+    )
   const location = p || (filtered ? options[0] : undefined) || e.At
   const invalid = filtered && !options.some((q) => eq(q, location))
   const goods =
@@ -637,7 +645,7 @@ function Dispatch() {
           ? e.At
           : location,
       Name: item,
-      Target: target,
+      Target: walls.get(idx(g, location))?.ID || target,
       Item: item,
       Amount: amount,
     })
@@ -713,7 +721,7 @@ function Dispatch() {
               )}
               {options.map((q) => (
                 <option key={posKey(q)} value={posKey(q)}>
-                  {coordinates(g, q)}
+                  {coordinates(g, q)} {walls.get(idx(g, q))?.Name}
                 </option>
               ))}
             </select>
@@ -736,7 +744,7 @@ function Dispatch() {
         <Tip>不选实体时卸到脚下。交接需抵达相邻位置。货物与手续费须同时足够，超量整笔取消。</Tip>
       )}
       {mode === 'break' && (
-        <Tip>需要寻路和破障策略。选择有耐久的岩石后，单位将移动至相邻位置并逐步破障。</Tip>
+        <Tip>需要寻路和破障策略。选择岩石或敌方城墙，单位会靠近并逐步破障。己方城墙可在检查器中拆除。</Tip>
       )}
       {mode === 'source' && <Tip>从负熵点中选定路线。换产点只影响此单位。</Tip>}
       <Feedback value={result} />

@@ -52,9 +52,14 @@ def both(c, panel):
 def tour(c):
     page = c.page
     both(c, "start")
-    for i in range(9):
+    for i in range(10):
         page.locator(".steps button").nth(i).click()
         both(c, f"lesson {i + 1}")
+        if i == 7:
+            c.click("打开资源登记")
+            expect(c.field("作用域")).to_have_value("stock")
+            both(c, "new resource tutorial")
+            c.close_dialog()
     page.locator(".steps button").first.click()
     c.step_to(6)
     both(c, "delivery")

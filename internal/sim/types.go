@@ -324,7 +324,7 @@ func (w *World) Reject(i Intent, reason string) Result {
 	return w.logActor(Event{Owner: i.Player, Actor: i.Cmd.Actor, Target: i.Cmd.Target, Rule: i.Rule, Action: Verb(i.Cmd.Op), Request: i.Cmd.Request, Reason: reason})
 }
 
-var verbs = map[string]string{"move": "移动", "navigate": "寻路", "collect": "采集", "deposit": "交付", "withdraw": "取货", "attack": "攻击", "break": "破障", "invade": "投放", "produce": "生产", "craft": "制造", "load": "装载", "defense": "布防", "supply": "补给", "scan": "获取信息", "regulate": "房间指令", "harvest": "回运", "guard": "护卫", "assign": "指派", "register": "登记", "registerRecipe": "配方", "install": "装载", "generate": "生成", "import": "导入", "publish": "发布", "bind": "绑定", "write": "局部干预"}
+var verbs = map[string]string{"move": "移动", "navigate": "寻路", "collect": "采集", "deposit": "交付", "withdraw": "取货", "attack": "攻击", "break": "破障", "dismantle": "拆除", "invade": "投放", "produce": "生产", "craft": "制造", "load": "装载", "defense": "布防", "supply": "补给", "scan": "获取信息", "regulate": "房间指令", "harvest": "回运", "guard": "护卫", "assign": "指派", "register": "登记", "registerRecipe": "配方", "install": "装载", "generate": "生成", "import": "导入", "publish": "发布", "bind": "绑定", "write": "局部干预"}
 
 func Verb(op string) string {
 	if v := verbs[op]; v != "" {
