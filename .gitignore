@@ -13,3 +13,5 @@ release/
 # Temporary files created by the test suite
 .test-tmp-*/
 .tmp-test/
+pytest-cache-files-*/
+ordiva-audit-*/

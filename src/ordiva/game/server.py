@@ -100,7 +100,8 @@ def _version_problem(svc: WorldService, request: Request, body: dict[str, Any] |
                 or request.query_params.get("world_id", "")
                 or str(body.get("world_id", "")))
     raw_epoch = (request.headers.get("x-ordiva-epoch", "")
-                 or request.query_params.get("cache_epoch", ""))
+                 or request.query_params.get("cache_epoch", "")
+                 or str(body.get("world_epoch", "")))
     if not world_id or not raw_epoch:
         return JSONResponse({"ok": False, "code": "version-required",
                              "error": "写请求必须携带所依据的 world_id 与 world_epoch；未执行。"}, status_code=428)

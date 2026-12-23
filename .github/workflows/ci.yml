@@ -1,0 +1,173 @@
+name: Ordiva CI
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+      - 'llm/deepseek-v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.31'
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install Node.js for the browser script check
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Install the locked Python environment
+        run: uv sync --locked --group build
+
+      - name: Run all tests
+        run: uv run --no-sync python -m unittest discover -s tests -t . -q
+
+      - name: Compile Python sources
+        run: uv run --no-sync python -m compileall -q src main.py scripts
+
+      - name: Check browser script syntax
+        run: node --check src/ordiva/game/web/app.js
+
+  package:
+    name: Build Windows release assets
+    needs: test
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.project.outputs.version }}
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.31'
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Build and verify the Windows release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\.venv\Scripts\python.exe .\scripts\verify_release.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Read the built project version
+        id: project
+        shell: pwsh
+        run: |
+          $version = (& .\.venv\Scripts\python.exe -c "from ordiva import __version__; print(__version__)").Trim()
+          if (-not $version) { throw "The package did not report a version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Require a tagged version to match the built package
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $version = "${{ steps.project.outputs.version }}"
+          $allowed = @("v$version", "llm/deepseek-v$version")
+          if ($env:TAG_NAME -notin $allowed) {
+            throw "Tag $env:TAG_NAME does not match package version $version"
+          }
+
+      - name: Upload the verified release directory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ordiva-release
+          path: |
+            release/*.zip
+            release/*.whl
+            release/*.tar.gz
+            release/SHA256SUMS.txt
+            release/RELEASE_NOTES.md
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish a matched version tag
+    needs: package
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Only this job creates the GitHub Release.
+    steps:
+      - name: Download artifacts produced by the verified build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ordiva-release
+          path: artifacts
+          digest-mismatch: error
+
+      - name: Check tag, checksums, and publish only this directory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          expected="v${TARGET_VERSION}"
+          case "$GITHUB_REF_NAME" in
+            "$expected"|"llm/deepseek-$expected") ;;
+            *)
+              echo "::error::Tag $GITHUB_REF_NAME does not match package version $TARGET_VERSION"
+              exit 1
+              ;;
+          esac
+
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$commit" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag no longer points at the verified build commit"
+            exit 1
+          fi
+
+          cd artifacts
+          sha256sum --check SHA256SUMS.txt
+          shopt -s nullglob
+          assets=(*.zip *.whl *.tar.gz SHA256SUMS.txt RELEASE_NOTES.md)
+          if (( ${#assets[@]} != 5 )); then
+            echo "::error::Expected exactly five release assets"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Ordiva $expected" --notes-file RELEASE_NOTES.md "${assets[@]}"

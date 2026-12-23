@@ -77,9 +77,15 @@ Host 模型额度的生成费与装载费、真实请求授权、同目标缓存
 
 2026-12-21 的本机实跑结果：全仓 **60 tests OK**（56 个原有引擎/CLI/视图测试 + 4 个发布打包回归）；内置 `/api/selftest` 隔离检查 **7/7**（场景/规则版本、身份与导出边界、归属与幂等、模拟模型与真实请求授权、配方与 T4 网关、归档/导入/纪元、磁盘往返）；真实 Edge 无头浏览器点 `+1 tick` 两次共 15 tick 核对到上表数值，控制台/页面/HTTP≥400 错误为 0。随后点击“开始自动”到 tick 18，看到 tick 16 补款、tick 17–18 正常出勤，核心仍为活动状态。真实外部模型调用未纳入本次离线验证；未配置端点时它按设计保持未连接，不伪装成功。
 
-2026-12-23 审计修复后的自动回归结果见 [代码审计处置记录](docs/code-audit.md#6-修复处置记录--2026-12-23)：全仓 **87 tests OK**。这组用例覆盖生产/交易/攻入的原子回滚、纪元与请求去重、读档/重置失败恢复、私有投影、模型缓存与局部写；它不替代真实模型调用、两机联机或最终冻结包验收。
+2026-12-23 审计修复后的自动回归结果见 [代码审计处置记录](docs/code-audit.md#6-修复处置记录--2026-12-23)：全仓 **93 tests OK**，其中 5 个用例锁定交接文件、工作流权限及构建命令契约。这组用例覆盖生产/交易/攻入的原子回滚、纪元与请求去重、读档/重置失败恢复、私有投影、模型缓存与局部写；它不替代真实模型调用、两机联机或人工验收。
 
 实现说明：`src/ordiva/game/engine.py` 是唯一规则执行器；`dsl.py` 校验表达式与动作；`presets.py` 提供可运行基础卡与生成卡构造器；`llm.py` 负责解析、额度、缓存与授权调用；`service.py`/`server.py` 管理会话、并发写入、自动 tick、归档与导出；`views.py` 生成玩家视图；`web/` 是无额外前端构建步骤的界面。原任务书 (`ordiva-prompt-v1.2.md`) 与设计参考 (`ordiva-design-v1.2.html`) 原样保留。
+
+## 维护、交接与持续集成
+
+换窗口或换模型不等于保留聊天记忆；本仓库用文件交接。开工先读 [AGENTS.md](AGENTS.md)、[项目任务书](docs/specification.md)、本文、[CHANGELOG.md](CHANGELOG.md) 和 [TODO.md](TODO.md)。每次交付按 AGENTS 的清单，在同一个提交同步 CHANGELOG、TODO、必要的 README 更新以及完整构建与验证；未验证事项必须留成 TODO，不能写成已完成。参考 `llm/chatgpt` 前先拉取，再用 `FETCH_HEAD` 只读查看或放到隔离工作树；旧本地分支不能冒充最新上游。
+
+[CI 工作流](.github/workflows/ci.yml) 在 push、PR 与手动触发时对 Ubuntu/Windows 执行锁文件安装、全仓测试、Python 编译检查和前端脚本语法检查；通过后在该次运行的 Windows runner 上用同一个 `scripts/build_release.ps1` 与 `scripts/verify_release.py` 构建并冒烟验证，上传 ZIP、wheel、sdist、校验和与说明 14 天。只有 `v<版本>` 或 `llm/deepseek-v<版本>` 标签与包版本相符，且标签仍指向已验证提交时，才创建 GitHub Release；普通 PR/测试不获得 `contents: write`。第三方 Action 固定完整提交号，发布只消费本次已验证产物。本地或远端 Actions 的实际执行记录都记在 TODO，未执行时保持未勾选。
 
 ## 可分发的 Release 构建
 
@@ -108,7 +114,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1 
 - `ordiva-0.2.0a2.tar.gz`：源码分发。
 - `SHA256SUMS.txt` 与 `RELEASE_NOTES.md`：校验和及发布说明（也可看 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)）。ZIP 内另带 `README.txt` 快速上手与 `LICENSE`。
 
-`verify_release.py` 只使用标准库：核对 `SHA256SUMS.txt` 后把最终 ZIP 解到一个独立目录，从仓库外的工作目录启动里面的 `Ordiva.exe --version` 与 `gui --host 127.0.0.1 --port <空闲端口> --no-open`；使用隔离的 `LOCALAPPDATA` 验证默认存档目录，通过真实回环 HTTP 读取页面、JS、CSS、bootstrap 与 Host 调试态，推进 7 tick 后核对采集员钱包 2、核心地面 150，再调用打包进 EXE 的自检 7/7，并确认没有写进解压目录。默认放在 `build/release-verify` 的临时现场成功后会删除，加 `--keep` 可保留日志与数据供排查。
+`verify_release.py` 只使用标准库：核对 `SHA256SUMS.txt` 后把最终 ZIP 解到一个独立目录，从仓库外的工作目录启动里面的 `Ordiva.exe --version` 与 `gui --host 127.0.0.1 --port <空闲端口> --no-open`；使用隔离的 `LOCALAPPDATA` 验证默认存档目录，通过真实回环 HTTP 读取页面、JS、CSS、bootstrap 与 Host 调试态，按正文版本契约推进 7 tick 后核对采集员钱包 2、核心地面 150，再调用打包进 EXE 的自检 7/7，确认成功回执随世界原子保存，并确认没有写进解压目录。默认放在 `build/release-verify` 的临时现场成功后会删除，加 `--keep` 可保留日志与数据供排查。
 
 独立包是未签名的 Windows x64 构建，首次启动可能遇到 SmartScreen 提示；请先验哈希。真实模型的网络/授权规则与源码版完全一致，仍需用户配置与明确授权，发布验收不包含外部模型调用。`packaging/` 与 `scripts/build_icon.py` 只参与制作分发物，不是游戏运行路径的一部分。
 

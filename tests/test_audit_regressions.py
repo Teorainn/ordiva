@@ -295,14 +295,17 @@ class ServiceAuditTests(unittest.TestCase):
         self.svc.auto = False
         shutil.rmtree(self.root, ignore_errors=True)
 
-    def request(self, world: str, epoch: int) -> Request:
+    def request(self, world: str, epoch: int | None = None) -> Request:
+        headers = []
+        if world:
+            headers.append((b"x-ordiva-world", world.encode()))
+        if epoch is not None:
+            headers.append((b"x-ordiva-epoch", str(epoch).encode()))
         return Request({
             "type": "http", "method": "POST", "path": "/api/action",
             "query_string": b"", "client": ("127.0.0.1", 12345),
             "server": ("127.0.0.1", 8876), "scheme": "http",
-            "headers": [
-                (b"x-ordiva-world", world.encode()), (b"x-ordiva-epoch", str(epoch).encode()),
-            ],
+            "headers": headers,
         })
 
     def test_a03_reset_and_import_invalidate_old_page_epoch_and_tokens(self):
@@ -331,6 +334,23 @@ class ServiceAuditTests(unittest.TestCase):
         self.assertGreater(self.svc.world_epoch, before_epoch)
         self.assertIsNotNone(_version_problem(self.svc, self.request(old_world, old_epoch)))
         self.assertIsNotNone(_version_problem(self.svc, self.request(old_world, before_epoch)))
+
+    def test_a03_version_guard_accepts_body_epoch_and_rejects_a_stale_one(self):
+        # The documented JSON field is accepted just like the browser headers,
+        # so non-browser write clients do not have to know a private header.
+        self.assertIsNone(_version_problem(
+            self.svc, self.request(""),
+            {"world_id": self.svc.sessions["world_id"],
+             "world_epoch": self.svc.world_epoch}))
+        stale = _version_problem(
+            self.svc, self.request(""),
+            {"world_id": self.svc.sessions["world_id"],
+             "world_epoch": self.svc.world_epoch - 1})
+        self.assertIsNotNone(stale)
+        self.assertEqual(stale.status_code, 409)
+        missing = _version_problem(self.svc, self.request(""), {})
+        self.assertIsNotNone(missing)
+        self.assertEqual(missing.status_code, 428)
 
     def test_a04_request_id_is_scoped_by_seat_replayed_without_dispatch_and_conflict_rejected(self):
         self.svc.reset("formal")

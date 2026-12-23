@@ -168,8 +168,12 @@ def verify(release_zip: Path, *, keep: bool = False) -> dict:
         if status != 200 or not (state0.get("ok") and state0.get("admin") and state0["view"]["tick"] == 0):
             raise RuntimeError("Initial authorized debug state did not load")
 
+        tick_request_id = f"release-verify-{secrets.token_hex(4)}"
         status, receipt = request_json(base, "/api/tick", token=token,
-                                       payload={"count": 7, "request_id": f"release-verify-{secrets.token_hex(4)}"})
+                                       payload={"count": 7,
+                                                "request_id": tick_request_id,
+                                                "world_id": health["world_id"],
+                                                "world_epoch": health["world_epoch"]})
         if status != 200 or not receipt.get("ok"):
             raise RuntimeError(f"Tick request failed: {status} {receipt!r}")
         status, health_after = request_json(base, "/api/health")
@@ -189,9 +193,16 @@ def verify(release_zip: Path, *, keep: bool = False) -> dict:
             raise RuntimeError(f"Packaged in-app self-check failed: {status} {selfcheck!r}")
 
         data_dir = local / "Ordiva" / "worlds"
-        for name in ("current.json", "sessions.json", "receipts.json"):
+        for name in ("current.json", "sessions.json"):
             if not (data_dir / name).is_file():
                 raise RuntimeError(f"The frozen app did not save {name} under LOCALAPPDATA")
+        saved_world = json.loads((data_dir / "current.json").read_text(encoding="utf-8"))
+        receipts = saved_world.get("command_receipts", {})
+        if not any(str(key).endswith(":owner:" + tick_request_id)
+                   and record.get("receipt", {}).get("action") == "tick"
+                   and record.get("receipt", {}).get("ok") is True
+                   for key, record in receipts.items()):
+            raise RuntimeError("The frozen app did not commit its successful tick receipt with the world")
         if any(cwd.iterdir()):
             raise RuntimeError("The frozen app unexpectedly wrote into its working directory")
 
