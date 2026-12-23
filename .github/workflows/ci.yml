@@ -49,7 +49,9 @@ jobs:
 
         下载下方对应的游戏包，完整解压到可写目录。Windows 运行 `Ordiva.exe`，Linux 运行 `Ordiva`，需有默认浏览器和 `xdg-open`。Windows 程序未签名。
 
-        升级前请先保存退出，备份整个 `Ordiva-data`。旧世界请用原来的版本打开。单机可离线游玩，个人模型接口是可选功能。
+        教程先教制造木材，再教建墙。第八课可定义新资源。工程机能破坏敌墙，己方墙可从检查器拆除。训练敌人与生产点重叠时，点红色 T2 标记选中训练机。
+
+        升级前请先保存退出，备份整个 `Ordiva-data`。保留 v0.1.0 的课程进度。更早的世界请用原版本打开。
 
         [本版更新](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/CHANGELOG.md) · [玩家手册](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/docs/PLAY.md)
       assets: |

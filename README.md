@@ -4,7 +4,7 @@ A vibe-coded simulation sandbox exploring abstract, nested structures and emerge
 
 Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略卡，让它们从负熵点带回信用币，再把收入投入生产、运输和防守。每座生产点都有独立库存。即便两间房都归你管理，物资也得由单位实际运到。
 
-**[Ordiva v0.1.0](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0)**，面向 Windows 和 Linux x86-64 图形桌面。单机玩法可离线运行，可使用本地模拟策略，也可选择个人模型接口或导入外部生成的策略。跨设备局域网仍待实测。
+**[Ordiva v0.1.1](https://github.com/Teorainn/ordiva/releases/tag/v0.1.1)**，面向 Windows 和 Linux x86-64 图形桌面。单机玩法可离线运行，可使用本地模拟策略，也可选择个人模型接口或导入外部生成的策略。跨设备局域网仍待实测。
 
 [玩家手册](docs/PLAY.md) · [构建与验证](docs/BUILD.md) · [项目决策](docs/DECISIONS.md) · [验收报告](docs/ACCEPTANCE.md) · [更新日志](CHANGELOG.md) · [待办事项](TODO.md)
 
@@ -12,20 +12,20 @@ Ordiva 是一款持续运行的群岛策略游戏。你给采运机组合策略�
 
 点击顶部或弹窗右上角的地球图标，可随时在中文和英文之间切换。也可以打开「设置与退出 → 界面语言」。界面中的信用币、词元、芯片分别对应 Credit、Token、Chip。桌面和 iOS 启动器优先复用上次的本机端口，以便重新打开加密配置。启动游戏页面之前的错误提示使用系统语言。语言保存在当前浏览器来源，不改变其他玩家的界面或世界进度。游戏内的确认框和选文件按钮跟随界面语言，打开后的系统文件浏览器使用设备语言。调试预览可切换到原始 JSON，便于核对卡片。
 
-默认采运机会预留来回路线、采集、交付和下次取货的行动费。产量暂时过低时会等待发行。若满载也无法覆盖往返费，机器在取款前等待清障或换线。九课引导都可以在达到目标后完成，也可随时跳过或回顾。独立练习可在同一存档完成全部九课。
+默认采运机会预留来回路线、采集、交付和下次取货的行动费。产量暂时过低时会等待发行。若满载也无法覆盖往返费，机器在取款前等待清障或换线。十课引导都可以在达到目标后完成，也可随时跳过或回顾。独立练习可在同一存档完成全部十课。
 
 **每个 T3V 为 15 × 15 格**，整间房的 225 格都由同一个 T3 管理。T4 位于世界原点 `(0, 0)`，也是所在房间的局部原点。每个房间都以房心为局部 `(0, 0)`，两轴范围均为 `−7…7`。选中小格就能同时看到局部和世界坐标。T3 生产点相对所属房心的横纵偏移各不超过两格，房心保持固定。详见[坐标换算与跨房移动](docs/PLAY.md#看地图与查原因)。
 
-首次教程和新建世界都使用随机种子，填写 731 可复现手册中的坐标。本版采用 `orbit-3`。桌面存档为 `islands-orbit-3.sqlite`，网页版为 `ordiva.orbit-3`。旧存档不会自动迁移。请保留旧版程序和数据目录，使用[原版本](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2)继续旧世界。
+首次教程和新建世界都使用随机种子，填写 731 可复现手册中的坐标。本版采用 `orbit-3`。桌面存档为 `islands-orbit-3.sqlite`，网页版为 `ordiva.orbit-3`。可继续使用 v0.1.0 存档，九课进度按目标保留，新增的资源课需单独完成。更早版本的存档不会自动迁移。请保留旧版程序和数据目录，使用[原版本](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0-alpha.2)继续旧世界。
 
-## 下载 v0.1.0
+## 下载 v0.1.1
 
-从[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0)下载对应桌面包，完整解压到可写目录。压缩包内附 `快速开始.txt` 和离线手册，无需安装开发工具。GitHub 的 Source code 压缩包供开发者使用。
+从[发布页](https://github.com/Teorainn/ordiva/releases/tag/v0.1.1)下载对应桌面包，完整解压到可写目录。压缩包内附 `快速开始.txt` 和离线手册，无需安装开发工具。GitHub 的 Source code 压缩包供开发者使用。
 
 | 系统 | 游戏包 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Ordiva-windows-x86_64.zip](https://github.com/Teorainn/ordiva/releases/download/v0.1.0/Ordiva-windows-x86_64.zip) | 解压后双击 `Ordiva.exe`，使用系统默认浏览器。 |
-| Linux x86-64 | [Ordiva-linux-x86_64.tar.gz](https://github.com/Teorainn/ordiva/releases/download/v0.1.0/Ordiva-linux-x86_64.tar.gz) | 双击 `Ordiva`，需要默认浏览器和 `xdg-open`。必要时在文件属性里允许执行。 |
+| Windows x64 | [Ordiva-windows-x86_64.zip](https://github.com/Teorainn/ordiva/releases/download/v0.1.1/Ordiva-windows-x86_64.zip) | 解压后双击 `Ordiva.exe`，使用系统默认浏览器。 |
+| Linux x86-64 | [Ordiva-linux-x86_64.tar.gz](https://github.com/Teorainn/ordiva/releases/download/v0.1.1/Ordiva-linux-x86_64.tar.gz) | 双击 `Ordiva`，需要默认浏览器和 `xdg-open`。必要时在文件属性里允许执行。 |
 
 Windows 程序暂未签名。请先把文件的 SHA-256 与发布说明核对。Windows 可用 PowerShell 的 `Get-FileHash .\Ordiva-windows-x86_64.zip`，Linux 可用 `sha256sum Ordiva-linux-x86_64.tar.gz`。升级前先退出 Host 并备份整个 `Ordiva-data`。
 
@@ -44,11 +44,19 @@ Windows 程序暂未签名。请先把文件的 SHA-256 与发布说明核对。
 
 单位停住时，点它查看「下一步」，再打开「账本 → 仅拒绝」查看缺料、堵路、满仓或拦截原因。想从零组装第一台单位，可进入「世界与存档 → 新建世界 → 独立练习」。
 
+### 制造、建墙与定义资源
+
+第六课先制造三份木材和一份石材，把两份木材加工成木板。第七课可用剩余木材建墙。第八课点「打开资源登记」，选「实物」，填写新名称和用途，提交给 T4。注册成功后可从图层查看，初始库存为零。
+
+- 选中工程机，在「调整指令 → 破障」中选择可见的敌方城墙。也可以让有攻击能力的单位攻击敌墙。耐久归零后即可通行。
+- 拆自己的墙时，点城墙，在检查器中点「拆除城墙」并确认。原生产点支付一次行动费，材料和库存不返还。友方攻击仍会被拒绝。
+- 训练机与生产点重叠时，点红色 **T2** 标记选中训练机，点上方生产点标签选中 T3。
+
 ## 可玩的模式
 
 | 模式 | 适合做什么 |
 | --- | --- |
-| 单房教程、独立练习 | 跟随九课学习采运、造机、破障、建造与防守，再自己完成两轮交付。 |
+| 单房教程、独立练习 | 跟随十课学习采运、造机、破障、制造、建造、定义资源与防守，再自己完成两轮交付。 |
 | 正式世界 | 自选策略、分管多个房间，安排生产、运输和攻防。世界按统一时钟持续推进。 |
 | 多方推演、隔离试验 | 让模拟玩家交战，切换观察者，复制试验存档，对照策略和费用。 |
 | 局域网 | Host 显式开启联机，来宾通过浏览器和一次性席位码加入。只在可信局域网使用，连接为明文 HTTP。 |

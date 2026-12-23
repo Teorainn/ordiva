@@ -1,8 +1,15 @@
 # Ordiva 待办事项
 
-[v0.1.0](https://github.com/Teorainn/ordiva/releases/tag/v0.1.0) 使用 `orbit-3`，实测结果和旧版综合表在[验收报告](docs/ACCEPTANCE.md)分开记录。
+[v0.1.1](https://github.com/Teorainn/ordiva/releases/tag/v0.1.1) 使用 `orbit-3`，实测结果和旧版综合表在[验收报告](docs/ACCEPTANCE.md)分开记录。
 
 [项目首页](README.md) · [更新日志](CHANGELOG.md) · [玩家手册](docs/PLAY.md) · [试验参数与决策](docs/DECISIONS.md)
+
+## v0.1.1 教程与墙体回归
+
+- [x] 从 v0.1.0 实际存档恢复建造进度。先加工木板，再建墙，之后登记铜矿。确认重名、非实物和非法价格不能完成新课。
+- [x] 在独立练习逐课达成十个目标并重载，核对 10/10。全跳过时保持 0/10。
+- [x] 复查 200 个种子的开局训练靶与投放训练机可见性。训练机与 T3 同格时分别点选两者。
+- [x] 在同机两个独立浏览器席位完成造墙、敌方破障、摧毁和跨房通行。验证友方保护、拆除确认、扣费和库存处理。
 
 ## v0.1.0 回归
 
