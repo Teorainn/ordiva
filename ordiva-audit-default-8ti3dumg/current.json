@@ -1,0 +1,1891 @@
+{
+ "format": "ordiva.world.v1",
+ "rules_version": "ordiva-rules-v1.2",
+ "mode": "blank",
+ "world_id": "world.b3d32fae91",
+ "title": "OR D I V A · 空白注册实验",
+ "tick": 0,
+ "event_seq": 6,
+ "counter": 1,
+ "created_at": "2026-12-23 19:31:45",
+ "cache_epoch": 3,
+ "world_epoch": 3,
+ "command_receipts": {},
+ "grid": {
+  "w": 16,
+  "h": 10,
+  "tile": 52,
+  "name": "双庭世界 16×10"
+ },
+ "rooms": [
+  {
+   "id": "room.alpha",
+   "name": "炉心工坊",
+   "x": 1,
+   "y": 1,
+   "w": 7,
+   "h": 8,
+   "owner": "owner",
+   "tint": "#26372f"
+  },
+  {
+   "id": "room.beta",
+   "name": "回响庭院",
+   "x": 8,
+   "y": 1,
+   "w": 7,
+   "h": 8,
+   "owner": "rival",
+   "tint": "#302b3f"
+  }
+ ],
+ "hosts": {
+  "owner": {
+   "name": "玩家 A",
+   "title": "炉心工坊",
+   "color": "#e7b85b",
+   "quota": 9,
+   "max": 10,
+   "regen_amount": 2
+  },
+  "rival": {
+   "name": "玩家 B",
+   "title": "回响庭院",
+   "color": "#bca6ff",
+   "quota": 10,
+   "max": 10,
+   "regen_amount": 2
+  }
+ },
+ "load_fee": 1,
+ "t4": {
+  "id": "t4.body",
+  "name": "原住民 · T4 本体",
+  "x": 7,
+  "y": 4,
+  "active": true,
+  "defended": true,
+  "defense_level": 2,
+  "note": "正式防御仅在受控入口受理与 T4 本体同格的局部写入。"
+ },
+ "resources": {
+  "credit": {
+   "name": "credit",
+   "display": "信用点",
+   "unit_value": "1",
+   "usage": "行动费用、配方投入与计价单位",
+   "registered": true,
+   "lo": 0,
+   "hi": 100000,
+   "origin": "内置通用结算物",
+   "visible": true
+  },
+  "wood": {
+   "name": "wood",
+   "display": "木材",
+   "unit_value": "10",
+   "usage": "可加工成木板，也是建墙的材料",
+   "registered": true,
+   "lo": 0,
+   "hi": 100000,
+   "origin": "T4 初始注册",
+   "visible": true
+  },
+  "stone": {
+   "name": "stone",
+   "display": "石材",
+   "unit_value": "8",
+   "usage": "建塔与加固的材料",
+   "registered": true,
+   "lo": 0,
+   "hi": 100000,
+   "origin": "T4 初始注册",
+   "visible": true
+  },
+  "plank": {
+   "name": "plank",
+   "display": "木板",
+   "unit_value": "18",
+   "usage": "高级墙体与扩容的材料",
+   "registered": true,
+   "lo": 0,
+   "hi": 100000,
+   "origin": "T4 初始注册",
+   "visible": true
+  }
+ },
+ "recipes": {
+  "r.wood": {
+   "name": "信用点压制成木材",
+   "inputs": {
+    "credit": 11
+   },
+   "outputs": {
+    "wood": 1
+   },
+   "extra_loss": "0",
+   "fee": 1,
+   "description": "投入价值 11，产出登记价值 10；另付 1 credit 行动费。"
+  },
+  "r.stone": {
+   "name": "信用点烧结为石材",
+   "inputs": {
+    "credit": 9
+   },
+   "outputs": {
+    "stone": 1
+   },
+   "extra_loss": "0",
+   "fee": 1,
+   "description": "投入价值 9，产出登记价值 8；另付 1 credit 行动费。"
+  },
+  "r.plank": {
+   "name": "木材再加工为木板",
+   "inputs": {
+    "wood": 2
+   },
+   "outputs": {
+    "plank": 1
+   },
+   "extra_loss": "0",
+   "fee": 1,
+   "description": "两份木材登记价值 20，一块木板价值 18；另付 1 credit 行动费。"
+  },
+  "r.recycle_wood": {
+   "name": "回收木材（经 T4 核准）",
+   "inputs": {
+    "wood": 1
+   },
+   "outputs": {
+    "credit": 8
+   },
+   "extra_loss": "0",
+   "fee": 1,
+   "description": "回收上限低于登记价：木材 10 → 至多 8 credit，并付 1 行动费。",
+   "recovery": true
+  }
+ },
+ "cards": [],
+ "card_versions": {
+  "preset.gather": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.gather",
+    "name": "采集",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "只在来源格采集，不超过目标量、容量与来源余额；采集前必须留出费用。",
+    "params": {
+     "target_amount": 50,
+     "reserve": 1
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$source.at",
+        true
+       ],
+       [
+        "<",
+        "$self.carry",
+        "$target_amount"
+       ],
+       [
+        ">",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "collect",
+       "credit",
+       [
+        "min",
+        [
+         "-",
+         "$target_amount",
+         "$self.carry"
+        ],
+        [
+         "-",
+         "$self.capacity",
+         "$self.carry"
+        ],
+        "$source.available"
+       ]
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "只在来源格采集，不超过目标量、容量与来源余额；采集前必须留出费用。",
+    "owner": "public"
+   }
+  ],
+  "preset.transport": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.transport",
+    "name": "运输",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "达到携带阈值或来源枯竭且有货时返回核心；到达后交付，付费成功才重置意图。",
+    "params": {
+     "threshold": 50,
+     "empty_return": true,
+     "reserve": 1
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.at",
+        true
+       ],
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "deliver",
+       "credit",
+       "$self.carry"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        "or",
+        [
+         ">=",
+         "$self.carry",
+         "$threshold"
+        ],
+        [
+         "and",
+         [
+          "=",
+          "$empty_return",
+          true
+         ],
+         [
+          "<=",
+          "$source.available",
+          0
+         ]
+        ]
+       ]
+      ],
+      "then": [
+       "begin_return"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "core"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "达到携带阈值或来源枯竭且有货时返回核心；到达后交付，付费成功才重置意图。",
+    "owner": "public"
+   }
+  ],
+  "preset.path": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.path",
+    "name": "寻路",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "按当前意图沿合法路径走向来源或核心；每一格移动都另付 1 credit，堵路会重算。",
+    "params": {
+     "reserve": 1
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "!=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        "!=",
+        "$source.at",
+        true
+       ],
+       [
+        ">",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "source"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        "!=",
+        "$core.at",
+        true
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "core"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "按当前意图沿合法路径走向来源或核心；每一格移动都另付 1 credit，堵路会重算。",
+    "owner": "public"
+   }
+  ],
+  "preset.vision": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.vision",
+    "name": "视觉",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "启用 5 格真实视距；遮挡后不可见，不能借图层或隐藏值穿透。",
+    "params": {
+     "radius": 5
+    },
+    "rules": [
+     {
+      "when": true,
+      "then": [
+       "enable_vision",
+       5
+      ]
+     }
+    ],
+    "description": "启用 5 格真实视距；遮挡后不可见，不能借图层或隐藏值穿透。",
+    "owner": "public"
+   }
+  ],
+  "preset.attack": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.attack",
+    "name": "攻击",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "只追视野内的最近敌对 T2；进入射程才发起弹道攻击，缺费或缺遮挡时不会造成伤害。",
+    "params": {
+     "reserve": 0
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "=",
+        "$target.in_range",
+        true
+       ]
+      ],
+      "then": [
+       "attack",
+       "nearest_hostile"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "!=",
+        "$target.in_range",
+        true
+       ],
+       [
+        "!=",
+        "$self.intent",
+        "return"
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "target"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "只追视野内的最近敌对 T2；进入射程才发起弹道攻击，缺费或缺遮挡时不会造成伤害。",
+    "owner": "public"
+   }
+  ],
+  "preset.guard": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.guard",
+    "name": "防御",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "只有敌对目标靠近己方本体时才移动/攻击；护卫与塔同样受射程、遮挡、余额约束。",
+    "params": {
+     "guard_radius": 3
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.hostile_near",
+        true
+       ],
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "=",
+        "$target.in_range",
+        true
+       ]
+      ],
+      "then": [
+       "guard"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.hostile_near",
+        true
+       ],
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "!=",
+        "$target.in_range",
+        true
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "target"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "只有敌对目标靠近己方本体时才移动/攻击；护卫与塔同样受射程、遮挡、余额约束。",
+    "owner": "public"
+   }
+  ],
+  "preset.survey": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.survey",
+    "name": "获取信息",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "在可见范围内读取来源余量；区分数值 0、未定义、无权限拒绝，隐藏工具值不会被替换。",
+    "params": {
+     "cadence": 2
+    },
+    "rules": [
+     {
+      "when": true,
+      "then": [
+       "survey",
+       "$source.available"
+      ]
+     }
+    ],
+    "description": "在可见范围内读取来源余量；区分数值 0、未定义、无权限拒绝，隐藏工具值不会被替换。",
+    "owner": "public"
+   }
+  ],
+  "preset.collector.composite": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.collector.composite",
+    "name": "综合采集运输卡（默认）",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "从可见采购点采集；携带达到 50 就返回交付，来源为空时若有货也先返回。",
+    "params": {
+     "threshold": 50,
+     "empty_return": true,
+     "reserve": 0,
+     "min_wallet": 8
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.at",
+        true
+       ],
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "deliver",
+       "credit",
+       "$self.carry"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "core"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.at",
+        true
+       ],
+       [
+        "<",
+        "$self.wallet",
+        "$min_wallet"
+       ],
+       [
+        ">",
+        "$core.credit",
+        [
+         "-",
+         "$min_wallet",
+         "$self.wallet"
+        ]
+       ]
+      ],
+      "then": [
+       "replenish_wallet",
+       "$min_wallet"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        ">=",
+        "$self.carry",
+        "$threshold"
+       ]
+      ],
+      "then": [
+       "begin_return"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$empty_return",
+        true
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        "<=",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "begin_return"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "!=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        "<",
+        "$self.carry",
+        "$threshold"
+       ],
+       [
+        ">",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "gather_once"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "组合采集、运输与寻路行为；装载只需一次槽位与一次 L。",
+    "owner": "public"
+   }
+  ],
+  "preset.collector.thirty": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.collector.thirty",
+    "name": "回运采集卡（30 就回）",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "从可见采购点采集；携带达到 30 就返回交付，来源为空时若有货也先返回。",
+    "params": {
+     "threshold": 30,
+     "empty_return": true,
+     "reserve": 0,
+     "min_wallet": 8
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.at",
+        true
+       ],
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "deliver",
+       "credit",
+       "$self.carry"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "core"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.at",
+        true
+       ],
+       [
+        "<",
+        "$self.wallet",
+        "$min_wallet"
+       ],
+       [
+        ">",
+        "$core.credit",
+        [
+         "-",
+         "$min_wallet",
+         "$self.wallet"
+        ]
+       ]
+      ],
+      "then": [
+       "replenish_wallet",
+       "$min_wallet"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        ">=",
+        "$self.carry",
+        "$threshold"
+       ]
+      ],
+      "then": [
+       "begin_return"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$empty_return",
+        true
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        "<=",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "begin_return"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "!=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        "<",
+        "$self.carry",
+        "$threshold"
+       ],
+       [
+        ">",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "gather_once"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "采集→回运→交付全由校验后的规则触发。现金低于 min_wallet 时在核心同格从地面余额实际补给并付行动费 1；交付失败保留随身货。",
+    "owner": "public"
+   }
+  ],
+  "preset.t3.retain_produce": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.t3.retain_produce",
+    "name": "本体：保留余额再生产",
+    "version": 1,
+    "scope": "T3",
+    "source": "preset",
+    "nl": "每个决策节拍在余额足够时保留安全余额并生产一台采集员。",
+    "params": {
+     "retain": 35,
+     "cadence": 5,
+     "product": "collector"
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        ">=",
+        "$core.credit",
+        102
+       ],
+       [
+        "=",
+        [
+         "mod",
+         "$tick",
+         5
+        ],
+        0
+       ]
+      ],
+      "then": [
+       "produce",
+       "collector"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "每个决策节拍在余额足够时保留安全余额并生产一台采集员。",
+    "owner": "public"
+   }
+  ],
+  "preset.t3.lockdown": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.t3.lockdown",
+    "name": "本体：封锁库存",
+    "version": 1,
+    "scope": "T3",
+    "source": "preset",
+    "nl": "把核心格库存政策设为封锁；白名单仍可逐条放行。",
+    "params": {},
+    "rules": [
+     {
+      "when": true,
+      "then": [
+       "set_policy",
+       "blocked"
+      ]
+     }
+    ],
+    "description": "把核心格库存政策设为封锁；白名单仍可逐条放行。",
+    "owner": "public"
+   }
+  ],
+  "preset.t3.allow": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.t3.allow",
+    "name": "本体：开放交付",
+    "version": 1,
+    "scope": "T3",
+    "source": "preset",
+    "nl": "把核心格库存政策设为开放；仍只按实际相邻交付结算。",
+    "params": {},
+    "rules": [
+     {
+      "when": true,
+      "then": [
+       "set_policy",
+       "open"
+      ]
+     }
+    ],
+    "description": "把核心格库存政策设为开放；仍只按实际相邻交付结算。",
+    "owner": "public"
+   }
+  ],
+  "preset.t3.intercept": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.t3.intercept",
+    "name": "本体：预备拦截",
+    "version": 1,
+    "scope": "T3",
+    "source": "preset",
+    "nl": "维持本地防御专户，发现本体附近有敌对 T2 时摆出拦截姿态；真正拦截在攻入提交前收费。",
+    "params": {
+     "guard_radius": 2
+    },
+    "rules": [
+     {
+      "when": [
+       "=",
+       "$core.hostile_near",
+       true
+      ],
+      "then": [
+       "guard"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "维持本地防御专户，发现本体附近有敌对 T2 时摆出拦截姿态；真正拦截在攻入提交前收费。",
+    "owner": "public"
+   }
+  ],
+  "preset.building.wall": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.building.wall",
+    "name": "建筑：墙",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "承重墙体：不可移动，占据一格并真实阻挡。",
+    "params": {},
+    "rules": [
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "承重墙体：不可移动，占据一格并真实阻挡。",
+    "owner": "public"
+   }
+  ],
+  "preset.building.tower": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.building.tower",
+    "name": "建筑：塔",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "警戒射程内最近敌对 T2，先付攻击费再造成伤害；无目标就等待。",
+    "params": {},
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "=",
+        "$target.in_range",
+        true
+       ]
+      ],
+      "then": [
+       "attack",
+       "nearest_hostile"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "警戒射程内最近敌对 T2，先付攻击费再造成伤害；无目标就等待。",
+    "owner": "public"
+   }
+  ],
+  "preset.building.vault": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.building.vault",
+    "name": "建筑：信用库",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "接收相邻 T2 的交付并允许其实际提取；本身不行动。",
+    "params": {},
+    "rules": [
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "description": "接收相邻 T2 的交付并允许其实际提取；本身不行动。",
+    "owner": "public"
+   }
+  ],
+  "preset.tower.training": [
+   {
+    "format": "ordiva.card.v1",
+    "id": "preset.tower.training",
+    "name": "靶场防御塔（防御卡板）",
+    "version": 1,
+    "scope": "T2",
+    "source": "preset",
+    "nl": "自动发现并攻击可见的敌对 T2，只在本体附近警戒。",
+    "params": {},
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "=",
+        "$target.in_range",
+        true
+       ]
+      ],
+      "then": [
+       "attack",
+       "nearest_hostile"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "!=",
+        "$target.in_range",
+        true
+       ],
+       [
+        "!=",
+        "$self.intent",
+        "return"
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "target"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.hostile_near",
+        true
+       ],
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "=",
+        "$target.in_range",
+        true
+       ]
+      ],
+      "then": [
+       "guard"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.hostile_near",
+        true
+       ],
+       [
+        "=",
+        "$target.visible",
+        true
+       ],
+       [
+        "!=",
+        "$target.in_range",
+        true
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "target"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "composed_of": [
+     {
+      "id": "preset.attack",
+      "version": 1
+     },
+     {
+      "id": "preset.guard",
+      "version": 1
+     }
+    ],
+    "owner": "public"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "id": "source.alpha",
+   "name": "炉心负熵泉",
+   "x": 2,
+   "y": 2,
+   "period": 10,
+   "issue_amount": 2,
+   "initial_stock": 200,
+   "last_settled_tick": 0,
+   "cumulative_issued": 200,
+   "observers": [
+    "owner"
+   ]
+  },
+  {
+   "id": "source.beta",
+   "name": "回响负熵泉",
+   "x": 12,
+   "y": 2,
+   "period": 10,
+   "issue_amount": 2,
+   "initial_stock": 200,
+   "last_settled_tick": 0,
+   "cumulative_issued": 200,
+   "observers": [
+    "rival"
+   ]
+  }
+ ],
+ "inventories": {
+  "cell:2,2": {
+   "credit": 200
+  },
+  "cell:12,2": {
+   "credit": 200
+  },
+  "cell:2,4": {
+   "credit": 31
+  },
+  "cell:13,4": {
+   "credit": 100
+  }
+ },
+ "units": {
+  "u.1": {
+   "id": "u.1",
+   "owner": "owner",
+   "kind": "collector",
+   "name": "采集员",
+   "x": 2,
+   "y": 4,
+   "hp": 60,
+   "max_hp": 60,
+   "alive": true,
+   "wallet": 8,
+   "cargo": {},
+   "capacity": 500,
+   "vision": 3,
+   "attack": 6,
+   "range": 1,
+   "movable": true,
+   "intent": "gather",
+   "created_at_tick": 0,
+   "produced_price": 60,
+   "book_value": 50,
+   "card": {
+    "id": "preset.collector.composite",
+    "version": 1,
+    "name": "综合采集运输卡（默认）",
+    "scope": "T2",
+    "params": {
+     "threshold": 50,
+     "empty_return": true,
+     "reserve": 0,
+     "min_wallet": 8
+    },
+    "rules": [
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.at",
+        true
+       ],
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "deliver",
+       "credit",
+       "$self.carry"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ]
+      ],
+      "then": [
+       "step_toward",
+       "core"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$core.at",
+        true
+       ],
+       [
+        "<",
+        "$self.wallet",
+        "$min_wallet"
+       ],
+       [
+        ">",
+        "$core.credit",
+        [
+         "-",
+         "$min_wallet",
+         "$self.wallet"
+        ]
+       ]
+      ],
+      "then": [
+       "replenish_wallet",
+       "$min_wallet"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        ">=",
+        "$self.carry",
+        "$threshold"
+       ]
+      ],
+      "then": [
+       "begin_return"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "=",
+        "$empty_return",
+        true
+       ],
+       [
+        ">",
+        "$self.carry",
+        0
+       ],
+       [
+        "<=",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "begin_return"
+      ]
+     },
+     {
+      "when": [
+       "and",
+       [
+        "!=",
+        "$self.intent",
+        "return"
+       ],
+       [
+        "<",
+        "$self.carry",
+        "$threshold"
+       ],
+       [
+        ">",
+        "$source.available",
+        0
+       ]
+      ],
+      "then": [
+       "gather_once"
+      ]
+     },
+     {
+      "when": true,
+      "then": [
+       "wait"
+      ]
+     }
+    ],
+    "source": "preset",
+    "loaded_at": 0
+   },
+   "card_history": [
+    {
+     "id": "preset.collector.composite",
+     "version": 1,
+     "tick": 0
+    }
+   ]
+  }
+ },
+ "occ": {
+  "2,4": "u.1"
+ },
+ "t3s": {
+  "t3.alpha": {
+   "id": "t3.alpha",
+   "name": "炉心本体",
+   "owner": "owner",
+   "x": 2,
+   "y": 4,
+   "hp": 100,
+   "max_hp": 100,
+   "vision": 3,
+   "active": true,
+   "disabled": false,
+   "disabled_reason": "",
+   "defense_enabled": false,
+   "defense_active": false,
+   "invaded_by": null,
+   "invaded_at": null,
+   "control_slot": null,
+   "policy": {
+    "inventory": "open",
+    "whitelist": [],
+    "intercept_enabled": false
+   },
+   "inventory": "open"
+  },
+  "t3.beta": {
+   "id": "t3.beta",
+   "name": "回响本体",
+   "owner": "rival",
+   "x": 13,
+   "y": 4,
+   "hp": 100,
+   "max_hp": 100,
+   "vision": 3,
+   "active": true,
+   "disabled": false,
+   "disabled_reason": "",
+   "defense_enabled": false,
+   "defense_active": false,
+   "invaded_by": null,
+   "invaded_at": null,
+   "control_slot": null,
+   "policy": {
+    "inventory": "open",
+    "whitelist": [],
+    "intercept_enabled": false
+   },
+   "inventory": "open"
+  }
+ },
+ "t3_accounts": {
+  "t3.alpha": {
+   "credit": 0
+  },
+  "t3.beta": {
+   "credit": 0
+  }
+ },
+ "vars": [
+  {
+   "id": "var.tick",
+   "name": "tick",
+   "tier": "T1",
+   "scope": "global",
+   "value_kind": "int",
+   "default": 0,
+   "lo": 0,
+   "hi": 1000000000,
+   "owner": "T4",
+   "writable_by": "dev",
+   "description": "唯一底层只读时间；不落层、不可写、不可遮蔽",
+   "origin": "内置",
+   "layer": true
+  },
+  {
+   "id": "var.obstacle.durability",
+   "name": "obstacle.durability",
+   "tier": "T1",
+   "scope": "cell",
+   "value_kind": "int",
+   "default": 0,
+   "lo": 0,
+   "hi": 100,
+   "owner": "T4",
+   "writable_by": "dev",
+   "description": "自然障碍耐久；0 表示空；归零后解除阻挡与遮挡",
+   "origin": "内置",
+   "layer": true
+  },
+  {
+   "id": "var.t4.body_active",
+   "name": "t4.body_active",
+   "tier": "T4V",
+   "scope": "t4_body",
+   "value_kind": "bool",
+   "default": true,
+   "lo": 0,
+   "hi": 2,
+   "owner": "T4",
+   "writable_by": "local_t1_when_undefended",
+   "description": "T4 本体活性；正式防御下普通 T1 不可写",
+   "origin": "内置",
+   "layer": true
+  },
+  {
+   "id": "var.claim.signal",
+   "name": "claim.signal",
+   "tier": "T1",
+   "scope": "cell",
+   "value_kind": "int",
+   "default": 0,
+   "lo": 0,
+   "hi": 100,
+   "owner": "player",
+   "writable_by": "local_t1",
+   "description": "T1 本格地权信号，仅同格可写",
+   "origin": "内置",
+   "layer": true
+  },
+  {
+   "id": "var.claim.marked",
+   "name": "claim.marked",
+   "tier": "T1",
+   "scope": "cell",
+   "value_kind": "bool",
+   "default": false,
+   "lo": 0,
+   "hi": 2,
+   "owner": "player",
+   "writable_by": "local_t1",
+   "description": "本格是否已被占用标记",
+   "origin": "内置",
+   "layer": true
+  },
+  {
+   "id": "var.world.rumor",
+   "name": "world.rumor",
+   "tier": "T1",
+   "scope": "cell",
+   "value_kind": "int",
+   "default": 0,
+   "lo": 0,
+   "hi": 100,
+   "owner": "T4",
+   "writable_by": "dev",
+   "description": "环境传闻：普通读取不返回其真实值",
+   "origin": "内置",
+   "layer": true
+  }
+ ],
+ "var_values": {
+  "var.tick": {},
+  "var.obstacle.durability": {
+   "4,3": 42,
+   "4,4": 42,
+   "5,5": 42,
+   "10,5": 42,
+   "9,3": 42
+  },
+  "var.t4.body_active": {},
+  "var.claim.signal": {},
+  "var.claim.marked": {},
+  "var.world.rumor": {
+   "6,6": 3
+  }
+ },
+ "events": [
+  {
+   "seq": 1,
+   "tick": 0,
+   "kind": "world-grant",
+   "message": "T4 初始化 t3.alpha 核心地面余额 100（非采集或生产收入）",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "recipient": "owner",
+   "t3": "t3.alpha",
+   "resource": "credit",
+   "amount": 100,
+   "ground": {
+    "before": 0,
+    "after": 100
+   },
+   "origin": "t4-initial-setup"
+  },
+  {
+   "seq": 2,
+   "tick": 0,
+   "kind": "world-grant",
+   "message": "T4 初始化 t3.beta 核心地面余额 100（非采集或生产收入）",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "recipient": "rival",
+   "t3": "t3.beta",
+   "resource": "credit",
+   "amount": 100,
+   "ground": {
+    "before": 0,
+    "after": 100
+   },
+   "origin": "t4-initial-setup"
+  },
+  {
+   "seq": 3,
+   "tick": 0,
+   "kind": "issuance-initial",
+   "message": "T4 为 source.alpha 登记初始可采集库存 200；不是周期结算新增",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "source": "source.alpha",
+   "amount": 200,
+   "balance_after": 200,
+   "origin": "t4-initial-source-stock"
+  },
+  {
+   "seq": 4,
+   "tick": 0,
+   "kind": "issuance-initial",
+   "message": "T4 为 source.beta 登记初始可采集库存 200；不是周期结算新增",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "source": "source.beta",
+   "amount": 200,
+   "balance_after": 200,
+   "origin": "t4-initial-source-stock"
+  },
+  {
+   "seq": 5,
+   "tick": 0,
+   "kind": "world",
+   "message": "建立 v1.2 场景（blank）：空白练习，无预装工人和已装载卡。",
+   "actor": "T4",
+   "owner": null,
+   "public": true
+  },
+  {
+   "seq": 6,
+   "tick": 0,
+   "kind": "produce",
+   "message": "t3.alpha 生产并装载 u.1（采集员）在 (2,4)：价格 60 + 行动费 1 + 启动转账 8，地面 100→31；Host L 1",
+   "actor": "owner",
+   "owner": "owner",
+   "public": false,
+   "unit": "u.1",
+   "unit_kind": "collector",
+   "birth": [
+    2,
+    4
+   ],
+   "t3": "t3.alpha",
+   "card_id": "preset.collector.composite",
+   "card_version": 1,
+   "production_price": 60,
+   "embedded_value": 50,
+   "action_fee": 1,
+   "start_credit": 8,
+   "ground": {
+    "before": 100,
+    "after": 31
+   },
+   "host_fee_L": 1,
+   "host_quota_after": 9,
+   "request_id": ""
+  }
+ ],
+ "ledger": [
+  {
+   "seq": 1,
+   "tick": 0,
+   "kind": "world-grant",
+   "message": "T4 初始化 t3.alpha 核心地面余额 100（非采集或生产收入）",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "recipient": "owner",
+   "t3": "t3.alpha",
+   "resource": "credit",
+   "amount": 100,
+   "ground": {
+    "before": 0,
+    "after": 100
+   },
+   "origin": "t4-initial-setup"
+  },
+  {
+   "seq": 2,
+   "tick": 0,
+   "kind": "world-grant",
+   "message": "T4 初始化 t3.beta 核心地面余额 100（非采集或生产收入）",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "recipient": "rival",
+   "t3": "t3.beta",
+   "resource": "credit",
+   "amount": 100,
+   "ground": {
+    "before": 0,
+    "after": 100
+   },
+   "origin": "t4-initial-setup"
+  },
+  {
+   "seq": 3,
+   "tick": 0,
+   "kind": "issuance-initial",
+   "message": "T4 为 source.alpha 登记初始可采集库存 200；不是周期结算新增",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "source": "source.alpha",
+   "amount": 200,
+   "balance_after": 200,
+   "origin": "t4-initial-source-stock"
+  },
+  {
+   "seq": 4,
+   "tick": 0,
+   "kind": "issuance-initial",
+   "message": "T4 为 source.beta 登记初始可采集库存 200；不是周期结算新增",
+   "actor": "T4",
+   "owner": null,
+   "public": true,
+   "source": "source.beta",
+   "amount": 200,
+   "balance_after": 200,
+   "origin": "t4-initial-source-stock"
+  },
+  {
+   "seq": 5,
+   "tick": 0,
+   "kind": "world",
+   "message": "建立 v1.2 场景（blank）：空白练习，无预装工人和已装载卡。",
+   "actor": "T4",
+   "owner": null,
+   "public": true
+  },
+  {
+   "seq": 6,
+   "tick": 0,
+   "kind": "produce",
+   "message": "t3.alpha 生产并装载 u.1（采集员）在 (2,4)：价格 60 + 行动费 1 + 启动转账 8，地面 100→31；Host L 1",
+   "actor": "owner",
+   "owner": "owner",
+   "public": false,
+   "unit": "u.1",
+   "unit_kind": "collector",
+   "birth": [
+    2,
+    4
+   ],
+   "t3": "t3.alpha",
+   "card_id": "preset.collector.composite",
+   "card_version": 1,
+   "production_price": 60,
+   "embedded_value": 50,
+   "action_fee": 1,
+   "start_credit": 8,
+   "ground": {
+    "before": 100,
+    "after": 31
+   },
+   "host_fee_L": 1,
+   "host_quota_after": 9,
+   "request_id": ""
+  }
+ ],
+ "host_ledger": [
+  {
+   "tick": 0,
+   "player": "owner",
+   "kind": "load",
+   "delta": -1,
+   "balance": 9,
+   "card_id": "preset.collector.composite@v1",
+   "request_id": "",
+   "detail": "随 u.1 装载"
+  }
+ ],
+ "stats": {
+  "created_tick": 0,
+  "actions": 0,
+  "delivered": 0,
+  "destroyed": 0,
+  "produced": 0
+ },
+ "tutorial_reset_count": 0
+}

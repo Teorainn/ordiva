@@ -9,6 +9,7 @@ authorised DEBUG switch.
 from __future__ import annotations
 
 from copy import deepcopy
+import re
 from typing import Any
 
 from .defs import RULES_VERSION, TUTORIAL_STEPS
@@ -29,12 +30,36 @@ def _event_visible(ev: dict[str, Any], player: str) -> bool:
     return bool(ev.get("public")) or ev.get("owner") == player or ev.get("actor") == player
 
 
+_TICK_WORD = re.compile(
+    r"(?<![A-Za-z])ticks?(?![A-Za-z])(?:\s*(?:为|是|:|：|=)?\s*\d+)?"
+    r"|(?:时点|回合|轮次)(?:\s*(?:为|是|:|：|=)?\s*\d+)?|第\s*\d+\s*轮",
+    re.I,
+)
+
+
+def _mentions_tick(value: Any) -> bool:
+    """Whether a public record exposes the clock, including through DSL/prose."""
+    if isinstance(value, dict):
+        return any(_mentions_tick(k) or _mentions_tick(v) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return any(_mentions_tick(v) for v in value)
+    return isinstance(value, str) and _TICK_WORD.search(value) is not None
+
+
 def _strip_tick(value: Any) -> Any:
     """Recursively remove timing side-channels when the tick is forbidden."""
     if isinstance(value, dict):
-        return {k: _strip_tick(v) for k, v in value.items() if k not in ("tick", "loaded_at", "created_at_tick", "loaded_at_tick")}
+        return {
+            k: _strip_tick(v) for k, v in value.items()
+            if not (isinstance(k, str) and (
+                k == "tick" or k.endswith("_tick") or k.startswith("tick_")
+                or k in ("loaded_at", "loadedAt")
+            ))
+        }
     if isinstance(value, list):
         return [_strip_tick(v) for v in value]
+    if isinstance(value, str):
+        return _TICK_WORD.sub("", value)
     return value
 
 
@@ -139,7 +164,7 @@ def player_view(engine: Any, player: str = "owner", *, full_vision: bool = False
     for s in w.get("sources", []):
         seen = (s["x"], s["y"]) in visible
         item = {k: deepcopy(s.get(k)) for k in ("id", "name", "x", "y", "period", "issue_amount")}
-        item.update({"visible": seen, "observers": list(s.get("observers", [])),
+        item.update({"visible": seen, "observers": [player] if player in s.get("observers", []) else [],
                      "available": int(w.get("inventories", {}).get(f"cell:{_key(s['x'], s['y'])}", {}).get("credit", 0)) if seen else None,
                      "in_my_room": any(r["id"] == s.get("room") and r.get("owner") == player for r in w["rooms"])})
         if seen:
@@ -201,7 +226,24 @@ def player_view(engine: Any, player: str = "owner", *, full_vision: bool = False
         "blueprints": deepcopy(getattr(engine, "blueprints", {})),
     }
     if hide_tick:
+        # Some public messages embed a clock value or a scheduled tick in prose
+        # rather than a numeric field.  Cards and DSL can also make their timing
+        # observable.  Do not leave parallel clock records in the projection.
+        clock_kinds = {"tick", "issuance", "issuance-skipped"}
+        out["events"] = [ev for ev in out["events"]
+                         if ev.get("kind") not in clock_kinds and not _mentions_tick(ev)]
+        out["ledger"] = [ev for ev in out["ledger"]
+                         if ev.get("kind") not in clock_kinds and not _mentions_tick(ev)]
+        if isinstance(out.get("cards"), dict):
+            out["cards"] = {key: card for key, card in out["cards"].items()
+                            if not _mentions_tick(key) and not _mentions_tick(card)}
+        elif isinstance(out.get("cards"), list):
+            out["cards"] = [card for card in out["cards"] if not _mentions_tick(card)]
         out = _strip_tick(out)
+        # Relative schedules and wall-clock creation metadata are alternate
+        # ways to infer the hidden turn clock; they are not part of the view.
+        out.pop("source_schedules", None)
+        out.pop("created_at", None)
         # player_view is still usable by the UI as a document, but carries no
         # clock or historical time substitute.
         out["tick_hidden"] = True

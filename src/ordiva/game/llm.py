@@ -21,7 +21,7 @@ from urllib import request as urlrequest
 import uuid
 
 from . import dsl
-from .defs import RULES_VERSION
+from .defs import RULES_VERSION, T2_DEFS
 from .engine import GameError
 from .presets import collector_card
 
@@ -141,7 +141,7 @@ class HostModelClient:
                 "timeout": self._timeout, "credential": "configured-not-exported"}
 
     def _call(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-        url = self._endpoint + path if not self._endpoint.endswith(path) else self._endpoint
+        url = path if path.startswith(("http://", "https://")) else self._endpoint + path
         headers = {"Authorization": "Bearer " + self._api_key, "Content-Type": "application/json",
                    "Accept": "application/json", "User-Agent": "Ordiva-Host/1.2"}
         data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -164,10 +164,19 @@ class HostModelClient:
         base = self._endpoint
         if base.endswith("/chat/completions"):
             base = base[: -len("/chat/completions")]
+        # Pass one complete URL to _call.  Its contract is either a complete
+        # http(s) URL or a path relative to the configured endpoint.
         obj = self._call(base + "/models")
-        names = [x.get("id") for x in obj.get("data", []) if isinstance(x, dict)] if isinstance(obj, dict) else []
-        return {"connected": True, "models_seen": len(names), "configured_model_listed": self._model in names,
-                "checked_at": _now()}
+        data = obj.get("data", []) if isinstance(obj, dict) else []
+        if not isinstance(data, list):
+            raise GameError("model-bad-response", "真实模型端点的 /models 响应缺少 data 数组。")
+        names = [x.get("id") for x in data if isinstance(x, dict) and isinstance(x.get("id"), str)]
+        listed = self._model in names
+        # A successful model-list request proves only reachability and listing.
+        # It does not call the completion route and cannot verify generation.
+        return {"connected": listed, "endpoint_reachable": True, "model_listed": listed,
+                "configured_model_listed": listed, "generation_verified": False,
+                "models_seen": len(names), "checked_at": _now()}
 
     def complete(self, goal: str) -> dict[str, Any]:
         # Accept either a base URL (…/v1) or a full …/chat/completions endpoint.
@@ -203,9 +212,11 @@ class HostModelClient:
                 "response_model": str(obj.get("model", self._model))[:100], "raw_response": content}
 
 
-def model_plan_key(mode: str, model: str, goal: str) -> str:
+def model_plan_key(mode: str, model: str, goal: str, *, endpoint: str = "", player: str = "",
+                   capability: str = "gather") -> str:
     normalized = " ".join(goal.split())
-    material = "|".join([MODEL_PROMPT_VERSION, RULES_VERSION, dsl.DSL_VERSION, mode, model, normalized])
+    material = "|".join([MODEL_PROMPT_VERSION, RULES_VERSION, dsl.DSL_VERSION, mode, model,
+                         endpoint, player, capability, normalized])
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -228,10 +239,54 @@ def generate_and_load(engine: Any, *, goal: str, mode: str = "sim", client: Host
                               "model": SIMULATED_MODEL if mode == "sim" else client._model,  # noqa: SLF001
                               "source": "ordiva-rules-parser" if mode == "sim" else "host-configured",
                               "cached": False, "status": "started", "cost_host": 0, "execution": None}
-    cache_key = model_plan_key(mode, record["model"], goal)
+    endpoint = client._endpoint if mode == "real" and client is not None else "sim:rules"  # noqa: SLF001
+    record["endpoint_sha256"] = hashlib.sha256(endpoint.encode("utf-8")).hexdigest()[:16]
+    unit = engine.world.get("units", {}).get(entity_id)
+    t3 = engine.world.get("t3s", {}).get(entity_id)
+    target = unit or t3
+    # Resolve the actual subject before consulting the cache.  A cached
+    # collector program is useful only to a live, owned gathering T2; it must
+    # never turn a hit into permission to install it on a raider or wall.
+    if target is None or target.get("owner") != player or (unit is not None and not target.get("alive")):
+        record.update({"status": "rejected", "code": "model-bad-entity",
+                       "error": "生成前校验失败：只能把 T2 卡装到自己的存活单位。"})
+        _log(engine, record)
+        raise GameError("model-bad-entity", record["error"])
+    if t3 is not None and (not t3.get("active", True) or t3.get("disabled")):
+        record.update({"status": "rejected", "code": "t3-disabled",
+                       "error": "生成前校验失败：失能 T3 不能装载新卡。"})
+        _log(engine, record)
+        raise GameError("t3-disabled", record["error"])
+    if t3 is not None or not T2_DEFS.get(str(unit.get("kind", "")), {}).get("can_gather"):
+        record.update({"status": "rejected", "code": "model-no-gather",
+                       "error": "该目标不具备采集能力，不能生成或装载采集策略卡。"})
+        _log(engine, record)
+        raise GameError("model-no-gather", record["error"])
+    capability = "gather"
+    cache_key = model_plan_key(mode, record["model"], goal, endpoint=endpoint, player=player,
+                               capability=capability)
+    # Snapshot before even a cache lookup can create the cache dictionary.
+    before = deepcopy(engine.world)
     cache = engine.world.setdefault("llm_cache", {})
     cached = cache.get(cache_key)
-    if cached and cached.get("mode") == record["mode"] and cached.get("rules_version") == RULES_VERSION:
+    cache_ok = bool(
+        cached and cached.get("mode") == record["mode"]
+        and cached.get("rules_version") == RULES_VERSION
+        and cached.get("dsl_version") == dsl.DSL_VERSION
+        and cached.get("model") == record["model"]
+        and cached.get("endpoint") == endpoint
+        and cached.get("player") == player
+        and cached.get("capability") == capability
+        and isinstance(cached.get("card"), dict)
+    )
+    if cache_ok:
+        try:
+            cached_card = dsl.validate_card(deepcopy(cached["card"]))
+            cache_ok = (cached_card == cached["card"]
+                        and engine.get_card(cached["card"]["id"], cached["card"]["version"]) == cached["card"])
+        except (GameError, KeyError, TypeError, ValueError):
+            cache_ok = False
+    if cache_ok:
         record.update({"cached": True, "status": "cache-hit", "card_id": cached["card"]["id"],
                        "card_version": cached["card"]["version"], "usage": {"prompt_tokens": 0, "completion_tokens": 0}})
         try:
@@ -245,17 +300,6 @@ def generate_and_load(engine: Any, *, goal: str, mode: str = "sim", client: Host
         return {"record": deepcopy(record), "card": deepcopy(cached["card"]), "load": loaded, "cached": True}
 
     quota = int(engine.world["hosts"].get(player, {}).get("quota", 0))
-    unit = engine.world.get("units", {}).get(entity_id)
-    t3 = engine.world.get("t3s", {}).get(entity_id)
-    target = unit or t3
-    if target is None or target.get("owner") != player or (unit is not None and not target.get("alive")):
-        record.update({"status": "rejected", "code": "model-bad-entity", "error": "生成前校验失败：只能把 T2 卡装到自己的存活单位。"})
-        _log(engine, record)
-        raise GameError("model-bad-entity", record["error"])
-    if t3 is not None and (not t3.get("active", True) or t3.get("disabled")):
-        record.update({"status": "rejected", "code": "t3-disabled", "error": "生成前校验失败：失能 T3 不能装载新卡。"})
-        _log(engine, record)
-        raise GameError("t3-disabled", record["error"])
     # Both the generation and the immediately following load are paid up
     # front.  Checking their sum before any request is what prevents a paid
     # generation from getting stranded on a failed load.
@@ -264,6 +308,9 @@ def generate_and_load(engine: Any, *, goal: str, mode: str = "sim", client: Host
                        "error": f"Host 额度须同时覆盖生成 1 与装载 1；当前 {quota}，未调用模型。"})
         _log(engine, record)
         raise GameError("insufficient-host-quota", record["error"])
+    # Card issuance/storage, the generation charge, the cache entry and the
+    # following load are one paid transaction.  An error at any boundary must
+    # not leave a charged Host or an uninstalled private card behind.
     try:
         if mode == "sim":
             result = compile_simulated(engine, goal, player=player)
@@ -302,8 +349,10 @@ def generate_and_load(engine: Any, *, goal: str, mode: str = "sim", client: Host
         engine._spend_host(player, 1, "model-generation", card_id=stored["id"])  # noqa: SLF001
         record["cost_host"] = 1
         record.update({"status": "generated", "card_id": stored["id"], "card_version": stored["version"]})
-        cache[cache_key] = {"mode": record["mode"], "rules_version": RULES_VERSION, "model": record["model"],
-                            "goal": goal, "card": deepcopy(stored), "created_at": _now()}
+        cache[cache_key] = {"mode": record["mode"], "rules_version": RULES_VERSION,
+                            "dsl_version": dsl.DSL_VERSION, "model": record["model"],
+                             "endpoint": endpoint, "player": player, "capability": capability, "goal": goal,
+                            "card": deepcopy(stored), "created_at": _now()}
         # Persist the generated card id so the subsequent load is explicit.
         engine.world.setdefault("llm_generated", []).append({"id": record["id"], "card_id": stored["id"],
                                                              "card_version": stored["version"], "source": stored["source"]})
@@ -312,10 +361,12 @@ def generate_and_load(engine: Any, *, goal: str, mode: str = "sim", client: Host
         _log(engine, deepcopy(record))
         return {"record": deepcopy(record), "card": deepcopy(stored), "load": loaded, "cached": False}
     except GameError as exc:
+        engine.world = before
         record.update({"status": "failed", "code": exc.code, "error": exc.message})
         _log(engine, deepcopy(record))
         raise
     except Exception:
+        engine.world = before
         record.update({"status": "failed", "code": "model-unexpected", "error": "模型流程发生未预期错误；未静默切换模拟。"})
         _log(engine, deepcopy(record))
         raise GameError("model-unexpected", record["error"]) from None

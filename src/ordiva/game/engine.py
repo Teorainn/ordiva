@@ -16,6 +16,7 @@ import uuid
 from collections import deque
 from copy import deepcopy
 from fractions import Fraction
+from functools import wraps
 from pathlib import Path
 from typing import Any, Callable
 
@@ -32,6 +33,8 @@ DELIVER_FEE = 1
 ATTACK_FEE = 1
 BREAK_FEE = 1
 HANDOFF_FEE = 1
+TRANSFER_FEE = 1
+INVADE_FEE = 1
 PRODUCE_ACTION_FEE = 1
 T3_MAINTENANCE = 2
 T3_INTERCEPT_FEE = 3
@@ -61,13 +64,19 @@ def _json_default(value: Any) -> Any:
 
 
 class GameError(Exception):
-    """A rejected transaction.  No mutation happened for this action."""
+    """A rejected transaction, normally with no mutation.
 
-    def __init__(self, code: str, message: str, **details: Any):
+    ``committed`` is reserved for an independent defence that succeeded while
+    the attacking request was rejected (a paid pre-interception).  Callers
+    must persist that defence, but still report the attack as rejected.
+    """
+
+    def __init__(self, code: str, message: str, *, committed: bool = False, **details: Any):
         super().__init__(message)
         self.code = code
         self.message = message
         self.details = details
+        self.committed = bool(committed)
 
     def as_dict(self) -> dict[str, Any]:
         return {"code": self.code, "message": self.message, "details": self.details}
@@ -84,6 +93,33 @@ def _parse_cell_key(key: str) -> tuple[int, int]:
 
 def _valid_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _atomic(method: Callable[..., Any]) -> Callable[..., Any]:
+    """Roll back a rejected engine action, including nested DSL execution.
+
+    A successful paid pre-interception is an independent defensive action;
+    its GameError is explicitly marked ``committed`` so it is retained.
+    """
+    @wraps(method)
+    def wrapper(self: "WorldEngine", *args: Any, **kwargs: Any) -> Any:
+        before = deepcopy(self.world)
+        try:
+            result = method(self, *args, **kwargs)
+            # Bounds are not just an input check on the first write.  Fees,
+            # upkeep, deliveries and card programs can all take the last unit
+            # out of a bucket, so every successful public mutation is checked
+            # as a whole and rolled back if any bucket is illegal afterwards.
+            self._assert_stock_bounds()
+            return result
+        except GameError as exc:
+            if not exc.committed:
+                self.world = before
+            raise
+        except BaseException:
+            self.world = before
+            raise
+    return wrapper
 
 
 class WorldEngine:
@@ -110,11 +146,15 @@ class WorldEngine:
         self.world["counter"] = n
         return f"{prefix}.{n}"
 
-    def _event(self, kind: str, message: str, *, actor: str | None = None,
+    def _event(self, event_kind: str, message: str, *, actor: str | None = None,
                owner: str | None = None, public: bool = False, **data: Any) -> dict[str, Any]:
+        reserved = {"seq", "tick", "kind", "message", "actor", "owner", "public"}
+        conflict = reserved.intersection(data)
+        if conflict:
+            raise GameError("event-field-conflict", f"事件附加字段不能覆盖保留名：{', '.join(sorted(conflict))}")
         ev = {
             "seq": int(self.world.get("event_seq", 0)) + 1, "tick": int(self.world["tick"]),
-            "kind": kind, "message": message, "actor": actor, "owner": owner,
+            "kind": event_kind, "message": message, "actor": actor, "owner": owner,
             "public": bool(public), **deepcopy(data),
         }
         self.world["event_seq"] = ev["seq"]
@@ -128,9 +168,9 @@ class WorldEngine:
             self.world["ledger"] = self.world["ledger"][-MAX_EVENTS * 2:]
         return ev
 
-    def _host_log(self, player: str, kind: str, delta: int, balance: int, **data: Any) -> None:
+    def _host_log(self, player: str, event_kind: str, delta: int, balance: int, **data: Any) -> None:
         self.world["host_ledger"].append({
-            "tick": self.world["tick"], "player": player, "kind": kind,
+            "tick": self.world["tick"], "player": player, "kind": event_kind,
             "delta": int(delta), "balance": int(balance), **data,
         })
         if len(self.world["host_ledger"]) > MAX_HOST_LOG:
@@ -159,7 +199,11 @@ class WorldEngine:
             raise GameError("no-save-path", "未指定存档路径")
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_suffix(target.suffix + ".tmp")
-        tmp.write_text(json.dumps(self.world, ensure_ascii=False, indent=1, default=_json_default), encoding="utf-8")
+        payload = json.dumps(self.world, ensure_ascii=False, indent=1, default=_json_default)
+        with tmp.open("w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
         os.replace(tmp, target)
         self.storage_path = target
         return str(target)
@@ -406,6 +450,7 @@ class WorldEngine:
                 return deepcopy(c)
         raise GameError("no-version", f"卡片 {card_id} 没有版本 {version}")
 
+    @_atomic
     def store_card(self, raw: dict[str, Any], *, owner: str = "public", keep_version: int | None = None) -> dict[str, Any]:
         """Publish a validated version.  Old versions are never overwritten."""
 
@@ -482,14 +527,14 @@ class WorldEngine:
                 src["cumulative_issued"] += actual
                 self._event(
                     "issuance", f"负熵点 {src['id']} 在 tick {at} 实发 {actual}（拟发 {amount}，合法空位 {free}）",
-                    actor="T4", public=True, source=src["id"], scheduled_tick=at,
+                    actor="T4", public=False, source=src["id"], scheduled_tick=at,
                     proposed=amount, issued=actual, free=free, balance_after=cur + actual,
                     ground={"before": cur, "after": cur + actual},
                 )
             else:
                 self._event(
                     "issuance-skipped", f"负熵点 {src['id']} 在 tick {at} 已满，本期不发行",
-                    actor="T4", public=True, source=src["id"], scheduled_tick=at,
+                    actor="T4", public=False, source=src["id"], scheduled_tick=at,
                     proposed=amount, issued=0, free=free, balance_after=cur,
                 )
         src["last_settled_tick"] = upto
@@ -504,6 +549,7 @@ class WorldEngine:
             if obs and settle:
                 self._settle_source(s, self.tick)
 
+    @_atomic
     def wake_source(self, source_id: str) -> dict[str, Any]:
         """Explicit observation/wakeup for tests and the T4 inspector."""
 
@@ -664,7 +710,7 @@ class WorldEngine:
             "source": self._source_ctx(unit, src, reveal=reveal_source),
             "target": self._target_ctx(unit, target_obj, target_meta),
             "room": {"cells": len(self._observer_cells(unit["owner"])), "owner_id": core["id"]},
-            "world": {"tick_readable": False},
+            "world": {"tick_readable": True},
         }
         return ctx
 
@@ -726,6 +772,7 @@ class WorldEngine:
                 return None
         return self._next_step(unit, goal)
 
+    @_atomic
     def _move_unit(self, unit: dict[str, Any], nx: int, ny: int, *, reason: str = "move") -> dict[str, Any]:
         if not unit.get("movable", False):
             raise GameError("immovable", f"{unit['id']}（{T2_DEFS[unit['kind']]['name']}）是不可移动 T2，不能换卡、寻路或牵引。")
@@ -753,18 +800,247 @@ class WorldEngine:
 
     # -------------------------------------------------------------- persistence
     def _check_loaded_integrity(self) -> None:
-        # Rebuild occupancy defensively from the single authoritative entity
-        # position; a save can never smuggle two T2 into one slot.
+        """Validate the same-version structure, not merely the envelope.
+
+        Missing additive counters get defaults in load_world.  Anything that
+        would make command execution ambiguous (wrong types, malformed stocks,
+        invalid references or occupied/out-of-bounds state) fails closed.
+        """
+        def corrupt(message: str) -> None:
+            raise GameError("corrupt-save", message)
+
+        w = self.world
+        if not isinstance(w.get("world_id"), str) or not w["world_id"].strip():
+            corrupt("world_id 缺失或类型错误")
+        if not _valid_int(w.get("tick")) or w["tick"] < 0:
+            corrupt("tick 必须是非负整数")
+        if not _valid_int(w.get("world_epoch")) or w["world_epoch"] < 1:
+            corrupt("world_epoch 必须是正整数")
+        for key in ("hosts", "rooms", "units", "t3s", "t3_accounts", "inventories", "resources",
+                    "var_values", "cards", "sources", "recipes"):
+            if not isinstance(w.get(key), (dict, list)):
+                corrupt(f"{key} 容器类型错误")
+        for key in ("hosts", "units", "t3s", "t3_accounts", "inventories", "resources",
+                    "var_values", "recipes", "occ"):
+            if not isinstance(w.get(key), dict):
+                corrupt(f"{key} 必须是对象")
+        for key in ("rooms", "cards", "sources", "events", "ledger", "host_ledger"):
+            if not isinstance(w.get(key), list):
+                corrupt(f"{key} 必须是数组")
+        if not w["hosts"]:
+            corrupt("世界没有玩家")
+        for player, host in w["hosts"].items():
+            if not isinstance(player, str) or not player or not isinstance(host, dict):
+                corrupt("玩家表含空标识或非对象条目")
+            for key in ("quota", "max", "regen_amount"):
+                if not _valid_int(host.get(key)) or host[key] < 0:
+                    corrupt(f"玩家 {player} 的 {key} 非法")
+            if host["quota"] > host["max"] or host["max"] <= 0:
+                corrupt(f"玩家 {player} 的额度必须满足 0<=quota<=max")
+        host_ids = set(w["hosts"])
+        if w.get("mode") not in ("tutorial", "formal", "blank"):
+            corrupt("场景模式非法")
+        grid = w.get("grid")
+        if not isinstance(grid, dict) or any(not _valid_int(grid.get(k)) or grid[k] <= 0 for k in ("w", "h")):
+            corrupt("grid 尺寸非法")
+        room_ids: set[str] = set()
+        for room in w["rooms"]:
+            if not isinstance(room, dict) or not isinstance(room.get("id"), str) or room["id"] in room_ids:
+                corrupt("房间缺少唯一 id")
+            if any(not _valid_int(room.get(k)) for k in ("x", "y", "w", "h")) or room["w"] <= 0 or room["h"] <= 0:
+                corrupt(f"房间 {room.get('id')} 坐标/尺寸类型错误")
+            room_ids.add(room["id"])
+
+        def in_room(x: Any, y: Any) -> bool:
+            return _valid_int(x) and _valid_int(y) and self.room_at(x, y) is not None
+
+        t4 = w.get("t4")
+        if not isinstance(t4, dict) or not in_room(t4.get("x"), t4.get("y")):
+            corrupt("T4 本体缺失或位于未定义房间")
+
+        # Revalidate every stored card version, not just the newest head.  A
+        # loadable card carries executable rules, so accepting an unchecked
+        # snapshot here would turn a malformed save into a DSL execution path.
+        card_index: dict[tuple[str, int], dict[str, Any]] = {}
+        if not isinstance(w.get("card_versions"), dict):
+            corrupt("card_versions 必须是对象")
+        if not isinstance(w.get("llm_cache", {}), dict):
+            corrupt("llm_cache 必须是对象")
+        for cid, versions in w["card_versions"].items():
+            if not isinstance(cid, str) or not cid or not isinstance(versions, list) or not versions:
+                corrupt("卡片版本表含空版本链")
+            for card in versions:
+                if not isinstance(card, dict) or card.get("id") != cid:
+                    corrupt(f"卡片 {cid} 版本条目标识错误")
+                version = card.get("version")
+                if not _valid_int(version) or version <= 0 or (cid, version) in card_index:
+                    corrupt(f"卡片 {cid} 版本号非法或重复")
+                if card.get("owner", "public") not in (host_ids | {"public"}):
+                    corrupt(f"卡片 {cid} 的私人归属未知")
+                try:
+                    valid_card = dsl.validate_card(deepcopy(card))
+                except dsl.CardError as exc:
+                    corrupt(f"卡片 {cid} v{version} 规则无效：{exc}")
+                if valid_card != card:
+                    corrupt(f"卡片 {cid} v{version} 不是校验器接受的规范结构")
+                card_index[(cid, version)] = card
+
+        def check_installed(entity_id: str, entity: dict[str, Any], owner: str) -> None:
+            for history in entity.get("card_history", []):
+                if (not isinstance(history, dict) or not isinstance(history.get("id"), str)
+                        or not _valid_int(history.get("version")) or not _valid_int(history.get("tick"))):
+                    corrupt(f"实体 {entity_id} 的卡片历史结构非法")
+                card = card_index.get((history["id"], history["version"]))
+                if card is None or card.get("owner", "public") not in ("public", owner):
+                    corrupt(f"实体 {entity_id} 的历史引用未知或他人私卡")
+            installed = entity.get("card")
+            if installed is None:
+                return
+            if not isinstance(installed, dict):
+                corrupt(f"实体 {entity_id} 的已装卡不是对象")
+            key = (installed.get("id"), installed.get("version"))
+            card = card_index.get(key)
+            if card is None or card.get("owner", "public") not in ("public", owner):
+                corrupt(f"实体 {entity_id} 的已装卡引用未知或为他人私卡")
+            for field in ("id", "version", "name", "scope", "params", "rules", "source"):
+                if installed.get(field) != card.get(field):
+                    corrupt(f"实体 {entity_id} 的已装卡 {field} 与版本库不一致")
+            if not _valid_int(installed.get("loaded_at")) or installed["loaded_at"] < 0:
+                corrupt(f"实体 {entity_id} 的已装卡时间非法")
+            if not entity.get("card_history"):
+                corrupt(f"实体 {entity_id} 有已装卡却没有历史")
+
+        for uid, unit in w["units"].items():
+            if not isinstance(unit, dict) or unit.get("id") != uid or not isinstance(unit.get("owner"), str):
+                corrupt(f"单位 {uid} 标识或归属错误")
+            if unit["owner"] not in host_ids:
+                corrupt(f"单位 {uid} 的归属玩家不存在")
+            if unit.get("kind") not in T2_DEFS:
+                corrupt(f"单位 {uid} 的类型未知")
+            if not in_room(unit.get("x"), unit.get("y")):
+                corrupt(f"单位 {uid} 位于未定义房间")
+            cargo = unit.get("cargo", {})
+            if not isinstance(cargo, dict) or any(not isinstance(k, str) or not _valid_int(v) for k, v in cargo.items()):
+                corrupt(f"单位 {uid} 货物不是整数库存")
+            if any(name not in w["resources"] for name in cargo):
+                corrupt(f"单位 {uid} 携带未注册资源")
+            if not _valid_int(unit.get("capacity")) or unit["capacity"] < 0 or sum(cargo.values()) > unit["capacity"]:
+                corrupt(f"单位 {uid} 载量非法")
+            if not _valid_int(unit.get("wallet")) or unit["wallet"] < 0 or any(v < 0 for v in cargo.values()):
+                corrupt(f"单位 {uid} 钱包或货物为负")
+            if not _valid_int(unit.get("hp")) or not _valid_int(unit.get("max_hp")) or unit["hp"] < 0 or unit["max_hp"] <= 0 or unit["hp"] > unit["max_hp"]:
+                corrupt(f"单位 {uid} 耐久非法")
+            if not isinstance(unit.get("alive"), bool) or unit["alive"] != (unit["hp"] > 0):
+                corrupt(f"单位 {uid} 存活标记与耐久不一致")
+            check_installed(uid, unit, unit["owner"])
+        t3_rooms: set[str] = set()
+        for tid, t3 in w["t3s"].items():
+            if not isinstance(t3, dict) or t3.get("id") != tid or not isinstance(t3.get("owner"), str):
+                corrupt(f"本体 {tid} 标识或归属错误")
+            if t3["owner"] not in host_ids:
+                corrupt(f"本体 {tid} 的归属玩家不存在")
+            if not in_room(t3.get("x"), t3.get("y")):
+                corrupt(f"本体 {tid} 位于未定义房间")
+            room = self.room_at(t3["x"], t3["y"])
+            if room["id"] in t3_rooms:
+                corrupt(f"房间 {room['id']} 有多个 T3，违反每房一个核心")
+            t3_rooms.add(room["id"])
+            if tid not in w["t3_accounts"]:
+                corrupt(f"本体 {tid} 缺少防御专户")
+            acc = w["t3_accounts"][tid]
+            if not isinstance(acc, dict) or not _valid_int(acc.get("credit")) or acc["credit"] < 0:
+                corrupt(f"本体 {tid} 防御专户非法")
+            if not _valid_int(t3.get("hp")) or not _valid_int(t3.get("max_hp")) or t3["hp"] < 0 or t3["max_hp"] <= 0 or t3["hp"] > t3["max_hp"]:
+                corrupt(f"本体 {tid} 耐久非法")
+            policy = t3.get("policy")
+            if (not isinstance(policy, dict) or policy.get("inventory") not in ("open", "blocked")
+                    or not isinstance(policy.get("whitelist", []), list)):
+                corrupt(f"本体 {tid} 库存政策结构非法")
+            for entry in policy.get("whitelist", []):
+                if (not isinstance(entry, dict) or not isinstance(entry.get("actor"), str)
+                        or entry.get("action") != "deliver" or entry.get("target") != tid):
+                    corrupt(f"本体 {tid} 白名单条目非法")
+            check_installed(tid, t3, t3["owner"])
+        if set(w["t3_accounts"]) != set(w["t3s"]):
+            corrupt("防御专户与 T3 集合不一致")
+        for key, inv in w["inventories"].items():
+            if not isinstance(inv, dict) or not isinstance(key, str):
+                corrupt("地面库存容器非法")
+            if not key.startswith("cell:"):
+                corrupt(f"地面库存 {key} 不是格子地址")
+            try:
+                ix, iy = _parse_cell_key(key[5:])
+            except (TypeError, ValueError):
+                corrupt(f"地面库存 {key} 地址格式错误")
+            if not in_room(ix, iy):
+                corrupt(f"地面库存 {key} 位于未定义房间")
+            if any(not isinstance(k, str) or not _valid_int(v) or v < 0 for k, v in inv.items()):
+                corrupt(f"地面库存 {key} 含非整数或负库存")
+            if any(name not in w["resources"] for name in inv):
+                corrupt(f"地面库存 {key} 含未注册资源")
+        if not isinstance(w.get("sources"), list):
+            corrupt("sources 必须是数组")
+        source_ids: set[str] = set()
+        for src in w["sources"]:
+            if not isinstance(src, dict) or not isinstance(src.get("id"), str) or src["id"] in source_ids:
+                corrupt("来源缺少唯一标识")
+            source_ids.add(src["id"])
+            if not in_room(src.get("x"), src.get("y")):
+                corrupt(f"来源 {src['id']} 位于未定义房间")
+            for field in ("period", "issue_amount"):
+                if not _valid_int(src.get(field)) or src[field] <= 0:
+                    corrupt(f"来源 {src['id']} 的 {field} 必须为正整数")
+            for field in ("initial_stock", "last_settled_tick", "cumulative_issued"):
+                if not _valid_int(src.get(field)) or src[field] < 0:
+                    corrupt(f"来源 {src['id']} 的 {field} 非法")
+            if src["last_settled_tick"] > w["tick"]:
+                corrupt(f"来源 {src['id']} 的结算时间在未来")
+            observers = src.get("observers", [])
+            if not isinstance(observers, list) or any(not isinstance(p, str) or p not in host_ids for p in observers):
+                corrupt(f"来源 {src['id']} 的观察者引用非法")
+        for name, r in w["resources"].items():
+            if not isinstance(r, dict) or not _valid_int(r.get("lo")) or not _valid_int(r.get("hi")):
+                corrupt(f"资源 {name} 范围非法")
+            if r["lo"] < 0 or r["lo"] >= r["hi"]:
+                corrupt(f"资源 {name} 范围必须为 0<=lo<hi")
+            low, high = self._min_stock(name), self._max_stock(name)
+            if low < r["lo"] or high >= r["hi"]:
+                corrupt(f"资源 {name} 现有库存 [{low},{high}] 不符合范围 [{r['lo']},{r['hi']})")
+        for vid, values in w["var_values"].items():
+            definition = self._var_def(vid)
+            if definition is None or not isinstance(values, dict):
+                corrupt(f"变量值 {vid} 引用未知定义或不是对象")
+            # Runtime writes are sparse cell overrides.  A missing key (and an
+            # empty map) is the definition's default, never a materialized 0.
+            # Tick is reserved and has no layer entry; accepting a non-empty
+            # tick map would let a save shadow the non-shadowable clock.
+            if definition.get("name") == "tick":
+                if values:
+                    corrupt("只读 tick 不得有存储覆盖值")
+                continue
+            for ck, value in values.items():
+                try:
+                    vx, vy = _parse_cell_key(ck)
+                except (TypeError, ValueError):
+                    corrupt(f"变量 {vid} 含非法格子地址")
+                if not in_room(vx, vy):
+                    corrupt(f"变量 {vid} 含房外格子 {ck}")
+                self._validate_var_value(definition, value)
+        # Rebuild occupancy from the single authoritative entity position; a
+        # save can never smuggle two T2 into one slot.  Compare stored usage
+        # too so corrupt occupancy silently cannot become a legal move.
         occ: dict[str, str] = {}
-        for uid, u in self.world["units"].items():
+        for uid, u in w["units"].items():
             if u.get("alive"):
                 key = _cell_key(u["x"], u["y"])
                 if key in occ:
                     raise GameError("corrupt-save", f"存档中 {key} 同时被 {occ[key]} 与 {uid} 占用")
                 occ[key] = uid
-        self.world["occ"] = occ
+        if w.get("occ") != occ:
+            corrupt("占用索引与存活单位位置不一致")
 
     # ---------------------------------------------------------- cards & loading
+    @_atomic
     def load_card(self, entity_id: str, card_id: str, version: int | None = None,
                   *, replace: bool = True, request_id: str = "") -> dict[str, Any]:
         """Load a versioned card into a T2/T3; L is charged only after checks."""
@@ -817,6 +1093,7 @@ class WorldEngine:
         return {"ok": True, "entity": entity_id, "card_id": card["id"], "version": card["version"],
                 "fee_L": fee, "host_quota": self._host(owner)["quota"]}
 
+    @_atomic
     def compose_new_card(self, name: str, card_ids: list[tuple[str, int | None]], *, owner: str,
                          card_id: str | None = None, version: int | None = None) -> dict[str, Any]:
         """Combine validated segments without generation fee; loading still costs L."""
@@ -839,6 +1116,7 @@ class WorldEngine:
                     actor=owner, owner=owner, card_id=card["id"], version=card["version"])
         return card
 
+    @_atomic
     def patch_card(self, card_id: str, base_version: int, changes: dict[str, Any], *,
                    editor: str = "dev", owner: str = "public") -> dict[str, Any]:
         """DEBUG copy-on-write; malformed changes never touch existing versions."""
@@ -864,6 +1142,7 @@ class WorldEngine:
                     actor=editor, owner=owner, card_id=card_id, version=stored["version"])
         return stored
 
+    @_atomic
     def restore_card(self, card_id: str, version: int, *, actor: str = "dev") -> dict[str, Any]:
         old = self.get_card(card_id, version)
         self._event("card-restore", f"恢复旧版为当前：{card_id} v{version}", actor=actor, card_id=card_id, version=version)
@@ -947,6 +1226,7 @@ class WorldEngine:
         return {"ok": True, "delivered": amount, "fee": DELIVER_FEE, "wallet": unit["wallet"],
                 "carried": carried - amount, "ground": before + amount, "event": ev["seq"]}
 
+    @_atomic
     def _collect_from_ground(self, unit: dict[str, Any], amount: int, *, reserve_check: int = 0) -> dict[str, Any]:
         if not _valid_int(amount) or amount <= 0:
             raise GameError("bad-amount", "采集数量必须是正整数")
@@ -1021,6 +1301,7 @@ class WorldEngine:
         return res
 
     # ------------------------------------------------------ transfers & handoffs
+    @_atomic
     def unit_transfer_ground(self, unit_id: str, resource: str, amount: int, direction: str) -> dict[str, Any]:
         """T2V ground ↔ T2 carry (the two buckets are checked independently)."""
 
@@ -1029,30 +1310,49 @@ class WorldEngine:
             raise GameError("bad-amount", "数量必须是正整数")
         r = self._resource(resource)
         g = self._ground(unit["x"], unit["y"])
+        lo, hi = int(r["lo"]), int(r["hi"])
+        if int(unit.get("wallet", 0)) < TRANSFER_FEE:
+            raise GameError("insufficient-fee", f"取放需要 {TRANSFER_FEE} credit 行动费，钱包不足；未转移库存。",
+                            need=TRANSFER_FEE, have=int(unit.get("wallet", 0)))
+        wallet_after = int(unit["wallet"]) - TRANSFER_FEE
+        if resource == "credit" and wallet_after < lo:
+            raise GameError("inventory-bounds", "扣除取放费后钱包将低于 credit 下界；未转移库存")
         if direction == "pickup":
-            if int(g.get(resource, 0)) < amount:
+            gb = int(g.get(resource, 0))
+            if gb < amount:
                 raise GameError("insufficient-ground", f"地面 {resource} 不足")
+            if gb - amount < lo:
+                raise GameError("inventory-bounds", f"地面 {resource} 取后 {gb - amount} 将低于下界 {lo}；未转移库存")
             if self._cargo_total(unit) + amount > int(unit["capacity"]):
                 raise GameError("capacity", "随身容量不足")
+            if int(unit["cargo"].get(resource, 0)) + amount >= hi:
+                raise GameError("inventory-bounds", f"随身 {resource} 将越过上界 {hi}；未转移库存")
+            self._pay_wallet(unit, TRANSFER_FEE, "从地面取物")
             self._cargo_add(unit, resource, amount)
-            gb = int(g.get(resource, 0))
             g[resource] = gb - amount
             self._event("pickup", f"{unit_id} 从 ({unit['x']},{unit['y']}) 地面取 {amount} {resource}", actor=unit["owner"], owner=unit["owner"],
-                        unit=unit_id, resource=resource, amount=amount, ground={"before": gb, "after": gb - amount})
+                        unit=unit_id, resource=resource, amount=amount, fee=TRANSFER_FEE, wallet_after=unit["wallet"],
+                        ground={"before": gb, "after": gb - amount})
         elif direction == "drop":
-            if int(unit["cargo"].get(resource, 0)) < amount:
+            cb = int(unit["cargo"].get(resource, 0))
+            if cb < amount:
                 raise GameError("insufficient-cargo", f"随身 {resource} 不足")
-            self._wood_example_check = None
+            if cb - amount < lo:
+                raise GameError("inventory-bounds", f"随身 {resource} 交后 {cb - amount} 将低于下界 {lo}；未转移库存")
             old = int(g.get(resource, 0))
-            self._ground_add(unit["x"], unit["y"], resource, amount)  # check destination first
-            g[resource] = old  # _ground_add already committed; keep explicit for readability below
+            if old + amount >= hi:
+                raise GameError("inventory-bounds", f"地面 {resource} 将越过上界 {hi}；未转移库存")
+            self._pay_wallet(unit, TRANSFER_FEE, "向地面放物")
             self._cargo_add(unit, resource, -amount)
+            self._ground_add(unit["x"], unit["y"], resource, amount)
             self._event("ground-drop", f"{unit_id} 向 ({unit['x']},{unit['y']}) 地面交出 {amount} {resource}", actor=unit["owner"], owner=unit["owner"],
-                        unit=unit_id, resource=resource, amount=amount, ground={"before": old, "after": old + amount})
+                        unit=unit_id, resource=resource, amount=amount, fee=TRANSFER_FEE, wallet_after=unit["wallet"],
+                        ground={"before": old, "after": old + amount})
         else:
             raise GameError("bad-direction", "direction 只能是 pickup 或 drop")
         return {"ok": True, "unit": unit_id, "resource": resource, "amount": amount,
-                "cargo": deepcopy(unit["cargo"]), "ground": int(g.get(resource, 0))}
+                "fee": TRANSFER_FEE, "wallet": unit["wallet"], "cargo": deepcopy(unit["cargo"]),
+                "ground": int(g.get(resource, 0))}
 
     def _adjacent_t2(self, a: dict[str, Any], b: dict[str, Any]) -> None:
         d = abs(a["x"] - b["x"]) + abs(a["y"] - b["y"])
@@ -1061,6 +1361,7 @@ class WorldEngine:
         if not self.has_los(a["x"], a["y"], b["x"], b["y"]):
             raise GameError("handoff-obstructed", "交接路线被障碍或墙遮挡")
 
+    @_atomic
     def handoff_to_tower(self, unit_id: str, tower_id: str, amount: int) -> dict[str, Any]:
         unit, tower = self._unit(unit_id), self._unit(tower_id)
         if unit["owner"] != tower["owner"]:
@@ -1088,6 +1389,7 @@ class WorldEngine:
                     cargo_after=deepcopy(unit["cargo"]))
         return {"ok": True, "tower": tower_id, "amount": amount, "tower_wallet": tower["wallet"], "fee": HANDOFF_FEE}
 
+    @_atomic
     def vault_deposit(self, unit_id: str, vault_id: str, amount: int) -> dict[str, Any]:
         unit, vault = self._unit(unit_id), self._unit(vault_id)
         if vault["kind"] != "vault":
@@ -1117,6 +1419,7 @@ class WorldEngine:
                     vault_cargo={"before": vb, "after": vb + amount}, distance=1)
         return {"ok": True, "vault": vault_id, "deposited": amount, "vault_credit": vb + amount, "fee": HANDOFF_FEE}
 
+    @_atomic
     def vault_withdraw(self, unit_id: str, vault_id: str, amount: int) -> dict[str, Any]:
         unit, vault = self._unit(unit_id), self._unit(vault_id)
         if vault["kind"] != "vault":
@@ -1151,6 +1454,7 @@ class WorldEngine:
         return amount
 
     # ---------------------------------------------------------- obstacles/combat
+    @_atomic
     def break_obstacle(self, unit_id: str, x: int, y: int, *, request_id: str = "") -> dict[str, Any]:
         unit = self._unit(unit_id)
         if abs(unit["x"] - x) + abs(unit["y"] - y) != 1:
@@ -1172,7 +1476,7 @@ class WorldEngine:
         self.world["var_values"][v["id"]][_cell_key(x, y)] = new
         ev = self._event(
             "obstacle-break", f"{unit_id} 破坏 ({x},{y}) 的自然障碍耐久 {cur}→{new}（攻 {power}，扣费 {BREAK_FEE}）" + ("；阻挡与遮挡解除" if new == 0 else ""),
-            actor=unit["owner"], owner=unit["owner"], public=True, unit=unit_id, cell=[x, y], var_id=v["id"],
+            actor=unit["owner"], owner=unit["owner"], public=False, unit=unit_id, cell=[x, y], var_id=v["id"],
             durability={"before": cur, "after": new}, damage=power, fee=BREAK_FEE, wallet_after=unit["wallet"],
             cleared=(new == 0), unblocked=(new == 0), request_id=request_id,
         )
@@ -1185,9 +1489,10 @@ class WorldEngine:
         self.world["occ"].pop(_cell_key(target["x"], target["y"]), None)
         self._event(
             "unit-destroyed", f"{target['owner']} 的 {target['kind']} {target['id']} 在 ({target['x']},{target['y']}) 被摧毁",
-            actor=target["owner"], owner=target["owner"], public=True, unit=target["id"], cell=[target["x"], target["y"]], kind=target["kind"],
+            actor=target["owner"], owner=target["owner"], public=False, unit=target["id"], cell=[target["x"], target["y"]], unit_kind=target["kind"],
         )
 
+    @_atomic
     def _attack_t2(self, attacker: dict[str, Any], target: dict[str, Any], *, fee: int = ATTACK_FEE) -> dict[str, Any]:
         if target["id"] == attacker["id"]:
             raise GameError("self-target", "不能攻击自己")
@@ -1212,7 +1517,7 @@ class WorldEngine:
         target["hp"] = max(0, before - power)
         ev = self._event(
             "attack", f"{attacker['id']} 向 {target['id']} 发起弹道攻击：先付 {fee}，伤害 {power}，HP {before}→{target['hp']}",
-            actor=attacker["owner"], owner=attacker["owner"], public=True, unit=attacker["id"], target=target["id"],
+            actor=attacker["owner"], owner=attacker["owner"], public=False, unit=attacker["id"], target=target["id"],
             target_owner=target["owner"], fee=fee, damage=power, hp={"before": before, "after": target["hp"]},
             range=int(attacker.get("range", 1)), distance=abs(attacker["x"] - target["x"]) + abs(attacker["y"] - target["y"]),
         )
@@ -1225,6 +1530,7 @@ class WorldEngine:
         d = abs(attacker["x"] - target["x"]) + abs(attacker["y"] - target["y"])
         return 1 <= d <= int(attacker.get("range", 1))
 
+    @_atomic
     def attempt_invade(self, unit_id: str, t3_id: str) -> dict[str, Any]:
         unit = self._unit(unit_id)
         t3 = self._t3(t3_id)
@@ -1232,12 +1538,15 @@ class WorldEngine:
             raise GameError("friendly-target", "不能攻入自己的本体")
         if not t3.get("active", True) or t3.get("disabled"):
             raise GameError("already-disabled", f"{t3_id} 已经失能或失守，不能再投放")
-        if not self._ceil_in_attack_range(unit, {"x": t3["x"], "y": t3["y"]}):
-            raise GameError("out-of-range", "投放需要与目标本体相邻（距离 1）")
+        if (unit["x"], unit["y"]) != (t3["x"], t3["y"]):
+            raise GameError("out-of-range", "投放必须抵达目标本体所在格（距离 0）；邻格或远程不能投放")
         if not self._cell_visible(unit, t3["x"], t3["y"]):
             raise GameError("no-los", "看不到或没有清晰投放线路")
         if t3.get("control_slot") is not None:
             raise GameError("slot-occupied", f"{t3_id} 的 T1V 控制槽已被占，不能双占")
+        if int(unit.get("wallet", 0)) < INVADE_FEE:
+            raise GameError("insufficient-fee", f"投放需要 {INVADE_FEE} credit 行动费，钱包不足；未扣费、未占控制槽。",
+                            need=INVADE_FEE, have=int(unit.get("wallet", 0)))
         pol = t3.setdefault("policy", {"inventory": t3.get("inventory", "open"), "whitelist": []})
         if t3.get("defense_enabled") and t3.get("defense_active") and pol.get("intercept_enabled", True):
             acc = self.world["t3_accounts"][t3_id]
@@ -1247,10 +1556,11 @@ class WorldEngine:
                 acc["credit"] -= T3_INTERCEPT_FEE
                 ev = self._event(
                     "intercept", f"{t3_id} 的预拦截在攻入提交前启动：扣防御专户 {T3_INTERCEPT_FEE}，阻断 {unit_id} 的投放",
-                    actor=t3["owner"], owner=t3["owner"], public=True, t3=t3_id, attacker=unit_id,
+                    actor=t3["owner"], owner=t3["owner"], public=False, t3=t3_id, attacker=unit_id,
                     fee=T3_INTERCEPT_FEE, account_after=acc["credit"],
                 )
-                raise GameError("intercepted", f"{t3_id} 的 T3 预拦截成功：{unit_id} 的投放被阻断。", t3=t3_id, event=ev["seq"])
+                raise GameError("intercepted", f"{t3_id} 的 T3 预拦截成功：{unit_id} 的投放被阻断。", committed=True,
+                                t3=t3_id, event=ev["seq"], defender_fee=T3_INTERCEPT_FEE)
             # Enabled but cannot pay interception: the attempt passes, while
             # maintenance was attempted separately and is never frozen.
         # Commit control slot + disable T3 atomically.  It gets no rescue action
@@ -1260,13 +1570,17 @@ class WorldEngine:
         t3["invaded_at"] = self.tick
         t3["active"] = False
         t3["disabled"] = True
+        self._pay_wallet(unit, INVADE_FEE, "抵达本体并投放")
         ev = self._event(
             "invaded", f"{unit_id} 在 ({t3['x']},{t3['y']}) 将 {unit['owner']} 的投放写入空 T1V；{t3_id} 失能，所有主动能力在本阶段后不可用",
-            actor=t3["owner"], owner=t3["owner"], public=True, attacker_owner=unit["owner"], unit=unit_id, t3=t3_id,
-            control_slot={"before": None, "after": unit["owner"]}, active_after=False,
+            actor=t3["owner"], owner=t3["owner"], public=False, attacker_owner=unit["owner"], unit=unit_id, t3=t3_id,
+            control_slot={"before": None, "after": unit["owner"]}, active_after=False, fee=INVADE_FEE,
+            wallet_after=unit["wallet"],
         )
-        return {"ok": True, "t3": t3_id, "new_owner_of_control": unit["owner"], "disabled": True, "event": ev["seq"]}
+        return {"ok": True, "t3": t3_id, "new_owner_of_control": unit["owner"], "disabled": True,
+                "fee": INVADE_FEE, "wallet": unit["wallet"], "event": ev["seq"]}
 
+    @_atomic
     def _use_attack(self, unit: dict[str, Any], *, guard: bool = False, card: dict[str, Any] | None = None) -> dict[str, Any]:
         target_obj, meta = self._choose_target(unit)
         if target_obj is None or meta is None:
@@ -1282,6 +1596,7 @@ class WorldEngine:
         return self._attack_t2(unit, target_obj)
 
     # --------------------------------------------------------- production
+    @_atomic
     def produce_and_load(self, t3_id: str, kind: str, x: int, y: int, *, card_id: str | None = None,
                          card_version: int | None = None, start_credit: int = DEFAULT_START_CREDIT,
                          request_id: str = "") -> dict[str, Any]:
@@ -1295,6 +1610,8 @@ class WorldEngine:
         d = T2_DEFS[kind]
         if not _valid_int(x) or not _valid_int(y) or self.room_at(x, y) is None:
             raise GameError("bad-birth-cell", f"出生位 ({x},{y}) 不在房间内")
+        if self.room_at(x, y) is not self.room_at(t3["x"], t3["y"]):
+            raise GameError("birth-outside-room", "出生位必须与生产者本体处于同一房间；跨房请先移动或由本地产出。")
         try:
             self._require_in_room(x, y)
         except GameError as exc:
@@ -1354,7 +1671,7 @@ class WorldEngine:
                        request_id=request_id, detail=f"随 {uid} 装载")
         ev = self._event(
             "produce", f"{t3_id} 生产并装载 {uid}（{d['name']}）在 ({x},{y})：价格 {price} + 行动费 {PRODUCE_ACTION_FEE} + 启动转账 {start_credit}，地面 {before_ground}→{ground_after}；Host L {load_fee}",
-            actor=owner, owner=owner, unit=uid, kind=kind, birth=[x, y], t3=t3_id, card_id=card["id"], card_version=card["version"],
+            actor=owner, owner=owner, unit=uid, unit_kind=kind, birth=[x, y], t3=t3_id, card_id=card["id"], card_version=card["version"],
             production_price=price, embedded_value=int(d["initial_value"]), action_fee=PRODUCE_ACTION_FEE,
             start_credit=int(start_credit), ground={"before": before_ground, "after": ground_after},
             host_fee_L=load_fee, host_quota_after=owner_host["quota"], request_id=request_id,
@@ -1393,6 +1710,7 @@ class WorldEngine:
         })
         return out
 
+    @_atomic
     def register_recipe(self, recipe_id: str, name: str, inputs: dict[str, int], outputs: dict[str, int],
                         *, extra_loss: Any = "0", fee: int = 1, description: str = "",
                         recovery: bool = False, actor: str = "T4") -> dict[str, Any]:
@@ -1419,6 +1737,7 @@ class WorldEngine:
         self._event("recipe-registered", f"注册配方 {recipe_id}「{name}」；未执行任何制造或增发", actor=actor, public=True, recipe_id=recipe_id)
         return {"ok": True, "recipe_id": recipe_id, "preview": self.preview_recipe(recipe)}
 
+    @_atomic
     def set_resource_bounds(self, name: str, lo: int, hi: int, *, actor: str = "T4") -> dict[str, Any]:
         if actor not in ("T4", "dev"):
             raise GameError("unauthorized", "只有 T4/授权 DEBUG 可修改变量范围")
@@ -1430,8 +1749,10 @@ class WorldEngine:
         # Refuse a definition that would orphan existing stock; balancing is an
         # explicit business operation, never a silent clamp.
         high = self._max_stock(name)
-        if high >= hi or high < lo:
-            raise GameError("bounds-conflict", f"现有 {name} 库存最大值 {high} 不适应 [{lo},{hi})；先安排库存，不会静默截断。")
+        low = self._min_stock(name)
+        if high >= hi or low < lo:
+            raise GameError("bounds-conflict", f"现有 {name} 库存范围为 [{low},{high}]，不适应 [{lo},{hi})；先安排库存，不会静默截断。",
+                            observed_min=low, observed_max=high)
         r["lo"], r["hi"] = lo, hi
         self._event("resource-bounds", f"{name} 的 T4 范围改为 [{lo},{hi})", actor=actor, public=True,
                     resource=name, lo=lo, hi=hi)
@@ -1441,17 +1762,43 @@ class WorldEngine:
         return self.set_resource_bounds("credit", 0, hi, actor=actor)
 
     def _max_stock(self, name: str) -> int:
-        high = 0
+        values = self._stock_values(name)
+        return max(values) if values else 0
+
+    def _min_stock(self, name: str) -> int:
+        values = self._stock_values(name)
+        return min(values) if values else 0
+
+    def _stock_values(self, name: str) -> list[int]:
+        """Every materialized/missing stock bucket; missing is zero."""
+        values: list[int] = []
         for inv in self.world["inventories"].values():
-            high = max(high, int(inv.get(name, 0)))
+            values.append(int(inv.get(name, 0)))
         for u in self.world["units"].values():
-            high = max(high, int(u.get("cargo", {}).get(name, 0)))
+            values.append(int(u.get("cargo", {}).get(name, 0)))
             if name == "credit":
-                high = max(high, int(u.get("wallet", 0)))
+                values.append(int(u.get("wallet", 0)))
         for acc in self.world["t3_accounts"].values():
             if name == "credit":
-                high = max(high, int(acc.get("credit", 0)))
-        return high
+                values.append(int(acc.get("credit", 0)))
+        return values
+
+    def _assert_stock_bounds(self) -> None:
+        """Keep the range declaration true for every stock holder.
+
+        This is intentionally defined over the same buckets as the T4 range
+        editor.  A shared definition prevents approval of a rule that some
+        transaction paths do not honour.
+        """
+        for name, resource in self.world["resources"].items():
+            lo, hi = int(resource.get("lo", 0)), int(resource.get("hi", 0))
+            for value in self._stock_values(name):
+                if value < lo or value >= hi:
+                    raise GameError(
+                        "stock-bounds-violation",
+                        f"交易会使 {name} 库存变为 {value}，超出 [{lo},{hi})；整笔回滚。",
+                        resource=name, value=value, lo=lo, hi=hi,
+                    )
 
     def register_resource(self, name: str, display: str, unit_value: Any, usage: str,
                           *, lo: int = 0, hi: int = 100000, actor: str = "T4") -> dict[str, Any]:
@@ -1465,6 +1812,8 @@ class WorldEngine:
             raise GameError("resource-exists", f"资源 {name} 已注册；不能覆盖定义")
         if not _valid_int(lo) or not _valid_int(hi) or lo < 0 or lo >= hi:
             raise GameError("bad-bounds", "范围必须为整数 [lo,hi)，且 lo<hi")
+        if lo > 0:
+            raise GameError("bad-bounds", f"新资源尚无任何库存，缺省值 0 不满足下界 {lo}；请以 lo=0 登记后再存入。")
         if not isinstance(display, str) or not display.strip():
             raise GameError("bad-resource", "注册资源必须有显示名")
         try:
@@ -1537,9 +1886,11 @@ class WorldEngine:
         return {"ok": True, "recipe_id": recipe_id, "count": count, "inputs": inputs, "outputs": outputs,
                 "fee": fee, "vin": str(val["vin"]), "vout": str(val["vout"]), "ground": deepcopy(g), "event": ev["seq"]}
 
+    @_atomic
     def manufacture(self, recipe_id: str, t3_id: str, count: int = 1) -> dict[str, Any]:
         return self._recipe_txn(recipe_id, t3_id, count, recovery=False)
 
+    @_atomic
     def recycle(self, recipe_id: str, t3_id: str, count: int = 1) -> dict[str, Any]:
         return self._recipe_txn(recipe_id, t3_id, count, recovery=True)
 
@@ -1608,6 +1959,7 @@ class WorldEngine:
                     cell=[x, y], var_id=v["id"], name=v["name"], before=old, after=value)
         return {"ok": True, "var_id": v["id"], "name": v["name"], "cell": [x, y], "before": old, "after": value}
 
+    @_atomic
     def t4_set_cell_variable(self, var_id: str, x: int, y: int, value: Any, *, actor: str = "T4") -> dict[str, Any]:
         if actor not in ("T4", "dev"):
             raise GameError("forbidden-field", "普通 T3、T2 或卡不能直接修改 T4 的范围/变量；需由 T4 受控校验入口写入")
@@ -1623,9 +1975,15 @@ class WorldEngine:
         value = self._validate_var_value(v, value)
         return self._set_cell_value(v, x, y, value, "T4")
 
-    def write_local_t1(self, actor: str, var_id: str, x: int, y: int, value: Any) -> dict[str, Any]:
-        """A same-cell T1 write request.  T4-only body variables remain behind
-        the formal T4 defense; a normal T3 or a remote script cannot write them.
+    @_atomic
+    def write_local_t1(self, unit_id: str, var_id: str, x: int, y: int, value: Any, *,
+                       request_owner: str | None = None) -> dict[str, Any]:
+        """A same-cell T1 write request from a concrete, living unit.
+
+        The caller names a unit, never an actor string.  Its current position
+        and owner are authoritative, so a script cannot pretend to be a remote
+        ``local_t1@x,y`` or borrow another player's unit.  T4-only body
+        variables remain behind the formal T4 defense.
         """
 
         v = self._var_def(var_id) or self._var_def_by_name(var_id)
@@ -1633,12 +1991,16 @@ class WorldEngine:
             raise GameError("undefined-var", f"未定义变量 {var_id}")
         if v["name"] == "tick" or v["id"] == "var.tick":
             raise GameError("readonly-tick", "tick 对所有写入者只读；不能以局部副本遮蔽或冻结")
-        m = re.fullmatch(r"local_t1@(\d+),(\d+)", actor or "")
-        if not m:
-            raise GameError("forbidden-write", "只有同格 local_t1 或受保护的 T4 入口可写本体变量")
-        ax, ay = int(m.group(1)), int(m.group(2))
-        if (ax, ay) != (x, y):
+        unit = self.world["units"].get(unit_id)
+        if unit is None:
+            raise GameError("no-unit", f"实体 {unit_id} 不存在")
+        if request_owner is not None and unit.get("owner") != request_owner:
+            raise GameError("ownership", "只能让自己的单位执行局部写入。")
+        if not unit.get("alive"):
+            raise GameError("inactive-unit", "失能单位不能执行局部写入。")
+        if (int(unit["x"]), int(unit["y"])) != (x, y):
             raise GameError("remote-write", "远处 T1 不能写其他格的本体变量")
+        actor = f"local_t1@{x},{y}"
         if not self.world["t4"].get("defended", True) and x == self.world["t4"]["x"] and y == self.world["t4"]["y"]:
             if v.get("owner") == "T4" and v.get("writable_by") == "local_t1_when_undefended" and self.world["t4"].get("active", True):
                 value = self._validate_var_value(v, value)
@@ -1674,6 +2036,7 @@ class WorldEngine:
             "world_id": f"world.{uuid.uuid4().hex[:10]}",
             "title": {"tutorial": "OR D I V A · 炉心工坊练习", "formal": "OR D I V A · 双庭世界", "blank": "OR D I V A · 空白注册实验"}[mode],
             "tick": 0, "event_seq": 0, "counter": 0, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "cache_epoch": 1, "world_epoch": 1, "command_receipts": {},
             "grid": {"w": 16, "h": 10, "tile": 52, "name": "双庭世界 16×10"},
             "rooms": [
                 {"id": "room.alpha", "name": "炉心工坊", "x": 1, "y": 1, "w": 7, "h": 8, "owner": "owner", "tint": "#26372f"},
@@ -1810,6 +2173,24 @@ class WorldEngine:
             world["t3s"].pop("t3.beta", None)
             world["t3_accounts"].pop("t3.beta", None)
             world["sources"] = [s for s in world["sources"] if s["id"] == "source.alpha"]
+            for layer in ("inventories", "var_values"):
+                for layer_key in list(world[layer]):
+                    if layer == "inventories":
+                        if not str(layer_key).startswith("cell:"):
+                            continue
+                        sx, sy = _parse_cell_key(str(layer_key)[5:])
+                    else:
+                        # Non-cell variables keep their unset defaults; cell
+                        # overrides outside this single-room scene are removed.
+                        if layer_key != "var.world.rumor" and layer_key != "var.obstacle.durability":
+                            continue
+                        for ck in list(world[layer][layer_key]):
+                            cx, cy = _parse_cell_key(ck)
+                            if eng.room_at(cx, cy) is None:
+                                world[layer][layer_key].pop(ck, None)
+                        continue
+                    if eng.room_at(sx, sy) is None:
+                        world[layer].pop(layer_key, None)
         eng._refresh_source_observers()
         eng._event("world", f"建立 v1.2 场景（{mode}）：" + ("空白练习，无预装工人和已装载卡。" if blank else "预装一名采集员，规则仍由 DSL 执行。"), actor="T4", public=True)
         return eng
@@ -1823,6 +2204,8 @@ class WorldEngine:
             raw = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise GameError("bad-save", f"存档无法读取：{exc}") from exc
+        if not isinstance(raw, dict):
+            raise GameError("bad-save", "存档顶层必须是对象")
         if raw.get("rules_version") != RULES_VERSION:
             raise GameError("rules-version", "存档规则版本不是 ordiva-rules-v1.2，拒绝静默迁移")
         # Older drafts of this same v1.2 build may lack additive convenience
@@ -1830,10 +2213,27 @@ class WorldEngine:
         raw.setdefault("t3_accounts", {})
         raw.setdefault("ledger", [])
         raw.setdefault("host_ledger", [])
+        raw.setdefault("cache_epoch", 1)
+        raw.setdefault("world_epoch", 1)
+        raw.setdefault("command_receipts", {})
         raw.setdefault("stats", {"created_tick": raw.get("tick", 0), "actions": 0, "delivered": 0, "destroyed": 0, "produced": 0})
-        for t in raw.get("t3s", {}).values():
-            t.setdefault("policy", {"inventory": t.get("inventory", "open"), "whitelist": []})
-            t.setdefault("inventory", t["policy"].get("inventory", "open"))
+        # Only fill keys whose absence has one unambiguous historical default.
+        # Wrong-typed structures are left intact for the integrity validator,
+        # so malformed JSON produces GameError instead of AttributeError.
+        t3s = raw.get("t3s")
+        if isinstance(raw["t3_accounts"], dict) and isinstance(t3s, dict):
+            for tid in t3s:
+                raw["t3_accounts"].setdefault(tid, {"credit": 0})
+        for t in (t3s or {}).values() if isinstance(t3s, dict) else ():
+            if not isinstance(t, dict):
+                continue
+            policy = t.get("policy")
+            if "policy" not in t:
+                t["policy"] = {"inventory": t.get("inventory", "open"), "whitelist": []}
+            elif isinstance(policy, dict):
+                policy.setdefault("whitelist", [])
+            if "inventory" not in t and isinstance(policy, dict):
+                t["inventory"] = policy.get("inventory", "open")
             t.setdefault("defense_enabled", False)
             t.setdefault("defense_active", False)
         eng = cls(raw, storage_path=p)
@@ -1857,13 +2257,15 @@ class WorldEngine:
         t3.setdefault("policy", {"inventory": before, "whitelist": []})["inventory"] = mode
         t3["inventory"] = mode
         ev = self._event("inventory-policy", f"{t3['id']} 核心库存政策：{before}→{mode}；白名单按 exact(actor,action,target) 放行",
-                         actor=actor, owner=t3["owner"], t3=t3["id"], before=before, after=mode, public=True)
+                         actor=actor, owner=t3["owner"], t3=t3["id"], before=before, after=mode, public=False)
         return {"ok": True, "t3_id": t3["id"], "before": before, "after": mode, "event": ev["seq"]}
 
+    @_atomic
     def set_inventory_policy(self, t3_id: str, mode: str, *, actor: str | None = None) -> dict[str, Any]:
         t = self._require_active_t3(t3_id)
         return self._apply_policy(t, mode, actor=actor or t["owner"])
 
+    @_atomic
     def whitelist_add(self, t3_id: str, actor: str, target: str | None = None, action: str = "deliver", *,
                       operator: str | None = None) -> dict[str, Any]:
         t = self._require_active_t3(t3_id)
@@ -1880,6 +2282,7 @@ class WorldEngine:
                         actor=operator or t["owner"], owner=t["owner"], t3=t3_id, entry=deepcopy(entry))
         return {"ok": True, "t3_id": t3_id, "entry": entry, "whitelist": deepcopy(wl)}
 
+    @_atomic
     def whitelist_remove(self, t3_id: str, actor: str, target: str | None = None, action: str = "deliver", *,
                          operator: str | None = None) -> dict[str, Any]:
         t = self._require_active_t3(t3_id)
@@ -1893,6 +2296,7 @@ class WorldEngine:
                     actor=operator or t["owner"], owner=t["owner"], t3=t3_id, entry=entry)
         return {"ok": True, "t3_id": t3_id, "whitelist": deepcopy(wl)}
 
+    @_atomic
     def fund_defense(self, t3_id: str, amount: int, *, operator: str | None = None) -> dict[str, Any]:
         """Top up a T3 defense account from its core ground; never mints."""
 
@@ -1916,6 +2320,7 @@ class WorldEngine:
                          actor=operator or t["owner"], owner=t["owner"], t3=t3_id, amount=amount, before=before, after=acc["credit"], ground_after=g["credit"])
         return {"ok": True, "t3_id": t3_id, "account": acc["credit"], "ground": g["credit"], "event": ev["seq"]}
 
+    @_atomic
     def set_defense(self, t3_id: str, *, enabled: bool, intercept: bool | None = None, operator: str | None = None) -> dict[str, Any]:
         t = self._t3(t3_id)
         if t.get("invaded_by"):
@@ -1930,6 +2335,7 @@ class WorldEngine:
                          actor=operator or t["owner"], owner=t["owner"], t3=t3_id, enabled=bool(enabled), intercept=bool(t["policy"].get("intercept_enabled", False)), active=t["defense_active"])
         return {"ok": True, "t3_id": t3_id, "enabled": t["defense_enabled"], "active": t["defense_active"], "account": acc.get("credit", 0), "event": ev["seq"]}
 
+    @_atomic
     def fund_unit(self, unit_id: str, amount: int, *, t3_id: str | None = None) -> dict[str, Any]:
         """R38: replenish a nearby unit from core ground, paying action fee 1."""
 
@@ -2096,6 +2502,7 @@ class WorldEngine:
             if entry not in pol.get("whitelist", []):
                 raise GameError("inventory-blocked", f"{unit['id']} 不在 {core['id']} 的交付白名单中；库存政策 blocked，deliver 被拒，钱包/货物未变")
 
+    @_atomic
     def execute_unit(self, unit_id: str) -> dict[str, Any]:
         """Run the first matching rule of a unit's loaded card once."""
 
@@ -2148,6 +2555,7 @@ class WorldEngine:
         except dsl.CardError as exc:
             raise GameError(getattr(exc, "code", "invalid-card"), str(exc)) from exc
 
+    @_atomic
     def execute_t3(self, t3_id: str) -> dict[str, Any]:
         t3 = self._t3(t3_id)
         if not t3.get("active", True) or t3.get("disabled"):
@@ -2193,17 +2601,22 @@ class WorldEngine:
                 t["defense_active"] = True
                 t["defense_reason"] = ""
                 self._event("upkeep", f"{tid} 支付本期防御维护费 {T3_MAINTENANCE}，防御专户 {bal}→{acc['credit']}",
-                            actor="T4", owner=t["owner"], public=True, t3=tid, fee=T3_MAINTENANCE, before=bal, after=acc["credit"])
+                            actor="T4", owner=t["owner"], public=False, t3=tid, fee=T3_MAINTENANCE, before=bal, after=acc["credit"])
             else:
                 was_active = bool(t.get("defense_active"))
                 t["defense_active"] = False
                 t["defense_reason"] = "防御维护费不足，本期防御失效；T3 与已装 T2 仍可继续行动"
                 if was_active:
                     self._event("defense-starved", f"{tid} 未能支付本期防御维护费 {T3_MAINTENANCE}（专户余额 {bal}）；仅防御失效，T3 不失能，已装 T2 继续行动",
-                                actor="T4", owner=t["owner"], public=True, t3=tid, before=bal, need=T3_MAINTENANCE)
+                                actor="T4", owner=t["owner"], public=False, t3=tid, before=bal, need=T3_MAINTENANCE)
 
-    def advance_tick(self) -> dict[str, Any]:
-        """Advance exactly one tick; per-unit failures never block other units."""
+    @_atomic
+    def advance_tick(self, *, persist: bool = True) -> dict[str, Any]:
+        """Advance exactly one tick; per-unit failures never block other units.
+
+        ``persist=False`` lets a service include the tick and its receipt in a
+        single enclosing save.  Direct callers retain the convenient default.
+        """
 
         self.world["tick"] = int(self.world["tick"]) + 1
         t = self.tick
@@ -2243,7 +2656,10 @@ class WorldEngine:
         self._event("tick", f"tick {t} 完成：主机额度恢复、本体维护/失能判定、T2 先行动、T3 后行动；本 tick 拒绝 {len(rejections)} 笔。",
                     actor="T4", public=True, tick_completed=t, rejections=len(rejections))
         self._check_loaded_integrity()
-        if self.storage_path is not None:
+        # The decorator validates once more after return, but a save in this
+        # method must already be known to contain legal inventories/accounts.
+        self._assert_stock_bounds()
+        if persist and self.storage_path is not None:
             self.save()
         return {"ok": True, "tick": t, "rejections": rejections, "hosts": {k: self._host(k)["quota"] for k in self.world["hosts"]},
                 "sources": [{"id": s["id"], "observers": list(s.get("observers", [])), "cumulative_issued": int(s.get("cumulative_issued", 0))} for s in self.world["sources"]]}

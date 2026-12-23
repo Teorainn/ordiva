@@ -88,6 +88,33 @@ def _error(exc: Exception) -> dict[str, Any]:
     return {"ok": False, "code": "server-error", "error": "Host 操作未完成。查看终端日志；没有静默更改或重复扣款。"}
 
 
+def _version_problem(svc: WorldService, request: Request, body: dict[str, Any] | None = None) -> JSONResponse | None:
+    """Check a client's read version at the commit boundary, under svc.lock.
+
+    A token proves who the caller was.  It does not prove which incarnation of
+    the world they last saw.  The epoch also catches an imported save that has
+    deliberately been assigned a new identity.
+    """
+    body = body or {}
+    world_id = (request.headers.get("x-ordiva-world", "")
+                or request.query_params.get("world_id", "")
+                or str(body.get("world_id", "")))
+    raw_epoch = (request.headers.get("x-ordiva-epoch", "")
+                 or request.query_params.get("cache_epoch", ""))
+    if not world_id or not raw_epoch:
+        return JSONResponse({"ok": False, "code": "version-required",
+                             "error": "写请求必须携带所依据的 world_id 与 world_epoch；未执行。"}, status_code=428)
+    try:
+        epoch = int(raw_epoch)
+    except (TypeError, ValueError):
+        epoch = -1
+    if (world_id != svc.sessions["world_id"] or epoch != svc.world_epoch):
+        return JSONResponse({"ok": False, "code": "world-ended",
+                             "error": "Host 已重置或切换存档，这个旧页面不能再写入新世界。请重新载入当前邀请。"},
+                            status_code=409)
+    return None
+
+
 def register_world_pages() -> None:
     global _REGISTERED
     if _REGISTERED:
@@ -118,6 +145,7 @@ def register_world_pages() -> None:
     async def health() -> dict[str, Any]:
         svc = get_service()
         return {"ok": True, "service": "ordiva-v1.2", "world_id": svc.sessions["world_id"],
+                "world_epoch": svc.world_epoch,
                 "rules_version": svc.engine.world["rules_version"], "tick": svc.engine.tick}
 
     @app.get("/api/bootstrap")
@@ -144,6 +172,7 @@ def register_world_pages() -> None:
             view = svc.view(player, debug=want_debug and admin, observer=q.get("observer") or None,
                             full_vision=flag("full_vision"), full_intel=flag("full_intel"), hide_tick=flag("hide_tick"))
             return JSONResponse({"ok": True, "view": view, "admin": admin,
+                                 "world_epoch": svc.world_epoch,
                                  "model": svc.model_status() if admin and want_debug else None,
                                  "archives": svc.list_archives() if admin and want_debug else None})
         except Exception as exc:
@@ -169,7 +198,11 @@ def register_world_pages() -> None:
         body = await _json_body(request)
         rid = str(request.headers.get("x-request-id", "") or body.get("request_id", ""))
         try:
-            receipt = svc.command(player, body, request_id=rid)
+            with svc.lock:
+                stale = _version_problem(svc, request, body)
+                if stale:
+                    return stale
+                receipt = svc.command(player, body, request_id=rid)
             return JSONResponse(receipt, status_code=200 if receipt.get("ok") else 422)
         except Exception as exc:
             return JSONResponse(_error(exc), status_code=500)
@@ -182,7 +215,12 @@ def register_world_pages() -> None:
         if not admin:
             return JSONResponse({"ok": False, "code": "host-only", "error": "只有 Host 能推进世界时间。"}, status_code=403)
         body = await _json_body(request)
-        result = svc.command("owner", {"action": "tick", "count": int(body.get("count", 1))}, request_id=str(body.get("request_id", "")))
+        with svc.lock:
+            stale = _version_problem(svc, request, body)
+            if stale:
+                return stale
+            rid = str(request.headers.get("x-request-id", "") or body.get("request_id", ""))
+            result = svc.command("owner", {"action": "tick", "count": int(body.get("count", 1))}, request_id=rid)
         return JSONResponse(result, status_code=200 if result.get("ok") else 422)
 
     @app.post("/api/auto")
@@ -193,7 +231,11 @@ def register_world_pages() -> None:
         if not admin:
             return JSONResponse({"ok": False, "code": "host-only", "error": "只有 Host 能控制自动演化。"}, status_code=403)
         body = await _json_body(request)
-        out = svc.set_auto(bool(body.get("enabled")), body.get("interval"))
+        with svc.lock:
+            stale = _version_problem(svc, request, body)
+            if stale:
+                return stale
+            out = svc.set_auto(bool(body.get("enabled")), body.get("interval"))
         return JSONResponse({"ok": True, **out})
 
     @app.post("/api/reset")
@@ -205,7 +247,11 @@ def register_world_pages() -> None:
             return JSONResponse({"ok": False, "code": "host-only", "error": "只有 Host 能建立或重置世界。"}, status_code=403)
         body = await _json_body(request)
         try:
-            return JSONResponse(svc.reset(str(body.get("mode", "tutorial"))))
+            with svc.lock:
+                stale = _version_problem(svc, request, body)
+                if stale:
+                    return stale
+                return JSONResponse(svc.reset(str(body.get("mode", "tutorial"))))
         except Exception as exc:
             return JSONResponse(_error(exc), status_code=422)
 
@@ -216,7 +262,11 @@ def register_world_pages() -> None:
             return problem
         if not admin:
             return JSONResponse(_error(GameError("host-only", "只有 Host 能复制试验存档。")), status_code=403)
-        return JSONResponse(svc.archive_trial())
+        with svc.lock:
+            stale = _version_problem(svc, request)
+            if stale:
+                return stale
+            return JSONResponse(svc.archive_trial())
 
     @app.post("/api/import_archive")
     async def import_archive(request: Request) -> JSONResponse:
@@ -227,7 +277,11 @@ def register_world_pages() -> None:
             return JSONResponse(_error(GameError("host-only", "只有 Host 能恢复试验存档。")), status_code=403)
         body = await _json_body(request)
         try:
-            return JSONResponse(svc.import_archive(str(body.get("name", ""))))
+            with svc.lock:
+                stale = _version_problem(svc, request, body)
+                if stale:
+                    return stale
+                return JSONResponse(svc.import_archive(str(body.get("name", ""))))
         except Exception as exc:
             return JSONResponse(_error(exc), status_code=422)
 

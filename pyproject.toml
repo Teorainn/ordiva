@@ -1,7 +1,7 @@
 [project]
 name = "ordiva"
 version = "0.2.0-alpha.2"
-description = "A deterministic 16x16 Credit Colony simulation and console"
+description = "A deterministic Credit Colony simulation and Ordiva world engine"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

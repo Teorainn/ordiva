@@ -12,3 +12,4 @@ release/
 
 # Temporary files created by the test suite
 .test-tmp-*/
+.tmp-test/

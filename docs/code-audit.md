@@ -6,7 +6,7 @@
 | 审计人 | DeepSeek Harness 审计 Agent · OpenAI GPT-6.3 Astra（`gpt-6.3-astra`） |
 | 接收人 | DeepSeek 开发 Agent · 2026-12-23 |
 | 依据 | [任务书 v1.3.0](specification.md)、本分支原始设计与 R01–R60、源码、锁文件和现有测试 |
-| 意见 | **暂缓将当前版本认定为生产、战斗与联机闭环通过。** 2 项 P0、5 项 P1、5 项 P2，均待处理。本次未改程序。 |
+| 意见 | **暂缓将当前版本认定为生产、战斗与联机闭环通过。** 审计基线为 2 项 P0、5 项 P1、5 项 P2；原始发现保留于下文，修复处置见 §6。 |
 
 ## 1 范围、方法与测试证据
 
@@ -90,3 +90,24 @@ P0 表示正常主流程可出现资产丢失或失败后已提交；P1 表示�
 3. **最后复核 A08–A12 与发版路径**。每项登记修复提交、回归用例、实际结果、残余风险和复核者。完整测试、GUI、真实模型、两机局域网及最终分发包分别出具证据；缺条件的项目保持未验。
 
 本报告是该提交的审计快照，不是漏洞利用验证、全量设计验收或修复证明。后续关闭记录应保留原始编号与证据基线。
+
+## 6 修复处置记录 · 2026-12-23
+
+处置基线仍为上述 `c6803cd`；以下改动位于其后的工作树，**尚未提交，也未经过独立复核**，不改写原始审计结论。新增回归集中在 [tests/test_audit_regressions.py](../tests/test_audit_regressions.py)，使用真实引擎与服务，仅在故障注入点替换保存/事件边界。
+
+| 编号 | 工作树处置 | 自动回归证据与边界 |
+| --- | --- | --- |
+| A01 | `_event` 的事件种类与单位类型字段分开；公共交易统一由原子边界回滚，预拦截成功用 `committed` 明确表达；服务只保留一个提交点，`advance_tick(persist=False)` 供 tick 命令和自动线程与回执同次保存，直接引擎调用仍默认保存。 | `test_a01_default_production_debits_once_and_never_double_charges`、`test_a01_failed_event_or_save_rolls_back_every_asset`、`test_a07_event_failure_rolls_back_lethal_damage_and_fee`、`test_tick_command_has_a_single_commit_point`、`test_auto_tick_failure_rolls_back_world_and_cache_epoch_together`。覆盖费用、事件、占位、HP 与重载一致性。 |
+| A02 | `drop` 不再用旧地面值覆盖入库；每次 ground 交接扣 `TRANSFER_FEE` 并记账，失败整笔回滚。 | `test_a02_ground_handoff_debits_three_then_refunds_three_with_events`、`test_a02_noncredit_and_missing_fee_are_atomic`。覆盖 100→97→100、货舱 0→3→0、钱包 8→6 与拒绝时不变。 |
+| A03 | 所有改变世界的 HTTP 写入口在服务锁内要求所依据的 `world_id` 和 `world_epoch`；重置/导入同时轮换两席凭据和纪元；页面为写入发送版本，并在重置/导入成功后仅采用响应中新会话，不向新局重放旧动作。 | `test_a03_reset_and_import_invalidate_old_page_epoch_and_tokens` 与既有服务/HTTP回归。范围是自动测试和静态接口核对；未在两台真实浏览器或两机 LAN 上验收。 |
+| A04 | 回执按世界、席位和请求号隔离并核对命令指纹；成功回执随世界原子保存，另以追加且带哈希链的日志记录失败尝试；前端以会话存储稳定请求号，传输失败只对同号重试。 | `test_a04_request_id_is_scoped_by_seat_replayed_without_dispatch_and_conflict_rejected`、`test_a04_unsaved_or_failed_receipt_does_not_become_a_false_success`。覆盖跨席同号、同号异义、重启回执与保存失败。未宣称所有外部故障均能自动对账。 |
+| A05 | 读档失败不再被宽泛异常吞掉后重建教程；重置/导入在备份、保存、会话写入失败时恢复旧内存、世界 ID、纪元、凭据和原档字节；加载增加结构、时间、卡片与库存等完整性校验。 | `test_a05_bad_version_bad_json_and_failed_session_preserve_the_old_world`、`test_a05_backup_failure_never_reaches_world_replace` 与加载完整性回归。使用临时目录，不操作真实存档。 |
+| A06 | 敏感发行、维护、政策、攻防等事件改为私有并按席投影；来源只显示本人观察关系；隐藏时钟同时移除结构字段、历史事件、文字时点、卡内时点与来源相对日程，权威时钟继续推进。 | `test_a06_public_event_never_carries_a_private_ledger_view`、`test_a06_hidden_clock_removes_structural_and_prose_ticks_but_world_advances`、`test_a06_export_and_source_observer_are_scoped`、`test_hidden_tick_view_removes_chinese_clock_prose_and_source_schedules`。未执行真实 GUI 视觉走查。 |
+| A07 | 手动与自动生产复用同一 T3 房间约束；攻入要求与 T3 同格、恰成一次成功才扣费用，失败与已付费预拦截区分提交语义。 | `test_a07_invasion_requires_the_core_cell_and_charges_only_on_success`、`test_a07_failed_invasion_and_paid_interception_keep_distinct_commit_semantics` 与生产/自动生产回归。 |
+| A08 | 兼容 OpenAI 基址或完整补全地址，模型列表与补全路径只拼接一次；状态区分端点可达、模型在列与真实生成已成功，连通性测试不再冒充生成验证。 | `test_a08_client_accepts_v1_base_and_does_not_double_the_chat_path`、`test_a08_failed_load_rolls_back_generation_charge_cache_and_card`。使用受控本地服务，未调用真实模型、未产生真实费用。 |
+| A09 | 模型缓存键纳入席位、端点、模型及能力/目标与卡版本；命中后仍校验装入单位权限和实际装载能力。 | `test_a09_model_cache_is_scoped_to_seat_endpoint_model_and_capability`，覆盖双席首发/复用、换来源和不可装载单位。 |
+| A10 | 局部 T1 写绑定到存活 T2 主体、所有者、当前坐标与席位凭据，使用真实局部变量；时间变量只读，正式 T4 防守仍拒绝普通写入。 | `test_a10_local_write_is_bound_to_live_unit_seat_and_credentials`、`test_a10_tick_is_readonly_and_normal_t4_defenses_still_block`。 |
+| A11 | 教程新建/重置/重载清理孤立库存和障碍；直接调用、服务省略参数与 GUI 统一默认钱包 8；文档地图尺寸校正为引擎实际的 16 × 10。 | `test_a11_default_start_wallet_is_eight_everywhere` 与教程/重载一致性回归。历史 `ordiva-prompt-v1.2.md` 与旧 `sim/` 保留为历史/兼容边界，未冒充主线。 |
+| A12 | 范围修改对全部实际与缺省库存桶校验；交易和费用扣减前后使用同一下界/上界定义，非法存量拒绝整笔写入。 | `test_a12_limits_are_checked_for_all_holders_and_rejected_writes_roll_back`、`test_a12_bounds_setter_rejects_stale_stock_and_uses_exclusive_upper_bound`。 |
+
+**本轮执行记录**：在 Windows、项目 `.venv` 中运行 `python -B -m unittest discover -s tests -t . -q`，结果 **Ran 87 tests, OK**；另运行 `python -m compileall -q src`、`node --check src/ordiva/game/web/app.js`、`git diff --check`，均通过。两个预期失败注入会在标准错误输出异常堆栈，但测试断言通过。该记录证明自动回归，不替代独立安全复审、真实模型费用验证、人工浏览器/两机联机和最终打包验收。

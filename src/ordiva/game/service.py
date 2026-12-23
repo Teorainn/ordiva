@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,7 @@ import traceback
 from typing import Any
 
 from .defs import RULES_VERSION
-from .engine import GameError, WorldEngine
+from .engine import DEFAULT_START_CREDIT, GameError, WorldEngine
 from .llm import HostModelClient, compile_simulated, generate_and_load
 from .views import debug_view, player_view
 
@@ -39,22 +40,37 @@ class WorldService:
         self.path = self.root / "current.json"
         self.session_path = self.root / "sessions.json"
         self.receipt_path = self.root / "receipts.json"
+        self.receipt_log_path = self.root / "receipts.ndjson"
         self.sessions = self._load_json(self.session_path)
         if not (isinstance(self.sessions.get("tokens"), dict) and self.sessions["tokens"].get("owner")
                 and self.sessions["tokens"].get("rival") and self.sessions.get("world_id")):
             self.sessions = {"world_id": "", "tokens": {"owner": secrets.token_urlsafe(24),
                                                         "rival": secrets.token_urlsafe(24)},
                              "presence": {}}
-        self.receipts: dict[str, Any] = self._load_json(self.receipt_path)
+        self.receipts: dict[str, Any] = {}
+        self.receipt_fingerprints: dict[str, str] = {}
+        self._receipts_hash = "0" * 64
+        self._legacy_receipts_loaded = False
+        self.last_internal: str = ""
+        self.last_auto_error: str | None = None
+        self._load_receipt_journal()
         self.host_settings: dict[str, Any] = {}
         self.auto = False
         self.interval = 1.2
-        self.last_auto_error: str | None = None
-        self.last_internal: str = ""
         self.isolated = False
-        self.cache_epoch = 1
+        self.cache_epoch = 0
+        self.world_epoch = 1
         self.thread: threading.Thread | None = None
         self._load_or_create("tutorial")
+        self.cache_epoch = max(1, int(self.engine.world.get("cache_epoch", 1)))
+        self.world_epoch = max(1, int(self.engine.world.get("world_epoch", 1)))
+        self._merge_world_receipts()
+        if self._legacy_receipts_loaded:
+            # v1.1 receipts.json used to be read only on the first start.  A
+            # subsequent journal write made it invisible to the next process.
+            # Materialize the merged records once in the current journal so
+            # retry identity survives both restart and compaction.
+            self._rewrite_receipt_journal()
 
     @staticmethod
     def _load_json(path: Path) -> dict[str, Any]:
@@ -72,46 +88,169 @@ class WorldService:
 
     def _load_or_create(self, mode: str) -> None:
         if self.path.exists():
-            try:
-                self.engine = WorldEngine.load_world(self.path)
-                if self.engine.world.get("mode") not in ("tutorial", "formal", "blank"):
-                    self.engine.world["mode"] = "formal"
-                self.sessions["world_id"] = self.engine.world_id
-                self._save_sessions()
-                return
-            except Exception:
-                # Keep the unreadable archive for the Host; never silently
-                # reinterpret it under another rules version.
-                broken = self.root / f"unreadable-{int(time.time())}.json"
-                try:
-                    shutil.copy2(self.path, broken)
-                except OSError:
-                    pass
+            # Same-version corruption is a hard error: do not replace the
+            # Host's only authoritative world with a fresh one on startup.
+            self.engine = WorldEngine.load_world(self.path)
+            if self.engine.world.get("mode") not in ("tutorial", "formal", "blank"):
+                self.engine.world["mode"] = "formal"
+            self.sessions["world_id"] = self.engine.world_id
+            self._save_sessions()
+            return
         self._create(mode, archive_current=False)
 
     def _create(self, mode: str, *, archive_current: bool) -> None:
         if mode not in ("tutorial", "formal", "blank"):
             raise GameError("bad-mode", "场景只能是 tutorial / formal / blank。")
+        old_engine = getattr(self, "engine", None)
+        old_sessions = deepcopy(self.sessions)
+        old_cache_epoch = self.cache_epoch
+        old_world_epoch = self.world_epoch
+        old_auto = self.auto
+        old_current = self.path.read_bytes() if self.path.exists() else None
         if archive_current and self.path.exists():
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-            shutil.copy2(self.path, self.root / "archives" / f"before-reset-{stamp}.json")
-        self.auto = False
-        self.engine = WorldEngine.new_world(mode=mode)
-        self.engine.save(self.path)
-        self.sessions["world_id"] = self.engine.world_id
-        self.sessions["presence"] = {}
-        self._save_sessions()
+            shutil.copy2(self.path, self.root / "archives" / f"before-reset-{stamp}-{secrets.token_hex(2)}.json")
+        try:
+            self.auto = False
+            self.engine = WorldEngine.new_world(mode=mode)
+            self.cache_epoch += 1
+            self.engine.world["cache_epoch"] = self.cache_epoch
+            self.world_epoch = max(old_world_epoch + 1, int(self.engine.world.get("world_epoch", 0)) + 1)
+            self.engine.world["world_epoch"] = self.world_epoch
+            self.engine.save(self.path)
+            self.sessions["world_id"] = self.engine.world_id
+            # Invitations belong to one incarnation of a world.  Rotating both
+            # capabilities together with the write epoch prevents a stale page
+            # (not just its world_id check) from authenticating in the new game.
+            self.sessions["tokens"] = {
+                "owner": secrets.token_urlsafe(24),
+                "rival": secrets.token_urlsafe(24),
+            }
+            self.sessions["presence"] = {}
+            self._save_sessions()
+        except Exception:
+            # A failed session write must not leave the newly-created world
+            # installed under the old credentials.  The pre-reset archive is
+            # still retained; restore the exact previous bytes as well.
+            self.sessions = old_sessions
+            self.cache_epoch = old_cache_epoch
+            self.world_epoch = old_world_epoch
+            self.auto = old_auto
+            if old_engine is not None:
+                self.engine = old_engine
+            if old_current is None:
+                try:
+                    self.path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            else:
+                try:
+                    tmp = self.path.with_suffix(".json.restore-" + secrets.token_hex(3))
+                    tmp.write_bytes(old_current)
+                    os.replace(tmp, self.path)
+                except OSError as restore_exc:
+                    self.last_internal = f"reset-restore: {type(restore_exc).__name__}: {restore_exc}"
+            raise
+
+    def _new_session_fields(self) -> dict[str, Any]:
+        """Owner credentials returned only to an already-authorised resetter."""
+        fields = {"session_token": self.sessions["tokens"]["owner"]}
+        if "rival" in self.engine.world.get("hosts", {}):
+            fields["join_url"] = self.join_url(token=self.sessions["tokens"]["rival"])
+        return fields
 
     def _save_sessions(self) -> None:
         self._write_json(self.session_path, self.sessions)
 
-    def _save_receipts(self) -> None:
-        # Bound growth: receipts are recent retry protection, not gameplay
-        # evidence (events/ledger remain in the saved world).
-        if len(self.receipts) > 500:
-            for key in list(self.receipts)[:-400]:
-                self.receipts.pop(key, None)
-        self._write_json(self.receipt_path, self.receipts)
+    def _load_receipt_journal(self) -> None:
+        """Recover the append-only retry journal up to its first broken record."""
+        if not self.receipt_log_path.exists():
+            # One-time migration of pre-v1.2 service drafts.  Never write the
+            # legacy file again; the world and append-only journal are the
+            # two authorities for successful receipts.
+            legacy = self._load_json(self.receipt_path)
+            for key, receipt in legacy.items():
+                if isinstance(receipt, dict):
+                    self.receipts[str(key)] = deepcopy(receipt)
+            self._legacy_receipts_loaded = bool(legacy)
+            return
+        last = "0" * 64
+        try:
+            lines = self.receipt_log_path.read_text(encoding="utf-8").splitlines()
+        except OSError as exc:
+            self.last_internal = f"receipt-journal-read: {type(exc).__name__}: {exc}"
+            return
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                payload = {"key": row["key"], "fingerprint": row.get("fingerprint", ""),
+                           "receipt": row["receipt"]}
+                digest = hashlib.sha256((last + json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                                           separators=(",", ":"))).encode("utf-8")).hexdigest()
+                if row.get("prev") != last or row.get("hash") != digest or not isinstance(row["receipt"], dict):
+                    break
+                self.receipts[str(row["key"])] = deepcopy(row["receipt"])
+                self.receipt_fingerprints[str(row["key"])] = str(row.get("fingerprint", ""))
+                last = digest
+            except (KeyError, TypeError, ValueError):
+                break
+        self._receipts_hash = last
+
+    def _merge_world_receipts(self) -> None:
+        for key, record in self.engine.world.setdefault("command_receipts", {}).items():
+            if isinstance(record, dict) and isinstance(record.get("receipt"), dict):
+                # Successful receipts travel in the same atomic file replacement
+                # as the mutation they confirm.
+                self.receipts[str(key)] = deepcopy(record["receipt"])
+                self.receipt_fingerprints[str(key)] = str(record.get("fingerprint", ""))
+
+    def _append_receipt_journal(self, key: str, receipt: dict[str, Any], fingerprint: str) -> None:
+        payload = {"key": key, "fingerprint": fingerprint, "receipt": deepcopy(receipt)}
+        digest = hashlib.sha256((self._receipts_hash + json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                                                 separators=(",", ":"))).encode("utf-8")).hexdigest()
+        row = {**payload, "prev": self._receipts_hash, "hash": digest}
+        try:
+            with self.receipt_log_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+        except OSError as exc:
+            self.last_internal = f"receipt-journal-write: {type(exc).__name__}: {exc}"
+            return
+        self._receipts_hash = digest
+        if len(self.receipts) > 1000:
+            # Bound retry memory without making a successful command depend on
+            # journal housekeeping.  The saved world still has current receipts.
+            for old in list(self.receipts)[:-800]:
+                self.receipts.pop(old, None)
+                self.receipt_fingerprints.pop(old, None)
+            self._rewrite_receipt_journal()
+
+    def _rewrite_receipt_journal(self) -> None:
+        tmp = self.receipt_log_path.with_suffix(".json.tmp-" + secrets.token_hex(3))
+        last = "0" * 64
+        try:
+            with tmp.open("w", encoding="utf-8") as fh:
+                for key, receipt in self.receipts.items():
+                    fp = self.receipt_fingerprints.get(key, "")
+                    payload = {"key": key, "fingerprint": fp, "receipt": receipt}
+                    digest = hashlib.sha256((last + json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                                               separators=(",", ":"))).encode("utf-8")).hexdigest()
+                    fh.write(json.dumps({**payload, "prev": last, "hash": digest}, ensure_ascii=False,
+                                        separators=(",", ":")) + "\n")
+                    last = digest
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, self.receipt_log_path)
+            self._receipts_hash = last
+        except OSError as exc:
+            self.last_internal = f"receipt-journal-compact: {type(exc).__name__}: {exc}"
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     # ----- identity / presence -------------------------------------------
     def identity_for_token(self, token: str | None) -> str | None:
@@ -139,7 +278,8 @@ class WorldService:
                     "rules_version": RULES_VERSION, "mode": self.engine.world.get("mode"),
                     "host": self.engine.world["hosts"][player],
                     "session": {"local": bool(loopback), "server_time": _now(), "auto": self.auto,
-                                "interval": self.interval, "cache_epoch": self.cache_epoch},
+                                "interval": self.interval, "cache_epoch": self.cache_epoch,
+                                "world_epoch": self.world_epoch},
                     "players": [{"id": k, "name": h["name"], "title": h["title"], "color": h["color"],
                                  "joined": bool(self.sessions.get("presence", {}).get(k, {}).get("seen"))}
                                 for k, h in self.engine.world["hosts"].items()],
@@ -183,6 +323,7 @@ class WorldService:
                 out["debug"] = False
             out["server"] = {"now": _now(), "auto": self.auto, "interval": self.interval,
                              "world_id": self.sessions["world_id"], "cache_epoch": self.cache_epoch,
+                             "world_epoch": self.world_epoch,
                              "presence": self.presence(), "players": [
                                  {"id": k, "name": h.get("name"), "color": h.get("color"), "title": h.get("title")}
                                  for k, h in self.engine.world["hosts"].items()]}
@@ -195,41 +336,148 @@ class WorldService:
             return out
 
     # ----- retry-safe command gateway ------------------------------------
+    @staticmethod
+    def _fingerprint(player: str, kind: str, payload: dict[str, Any]) -> str:
+        return hashlib.sha256(json.dumps({"player": player, "action": kind, "payload": payload}, ensure_ascii=False,
+                                         sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")).hexdigest()
+
+    def _known_receipt(self, key: str) -> tuple[dict[str, Any], str] | None:
+        # The world and the receipt have one atomic commit point.  The journal
+        # additionally preserves rejected attempts across process restarts.
+        saved = self.engine.world.setdefault("command_receipts", {}).get(key)
+        if isinstance(saved, dict) and isinstance(saved.get("receipt"), dict):
+            return deepcopy(saved["receipt"]), str(saved.get("fingerprint", ""))
+        if key in self.receipts:
+            return deepcopy(self.receipts[key]), self.receipt_fingerprints.get(key, "")
+        return None
+
+    def _remember_receipt(self, key: str, receipt: dict[str, Any], fingerprint: str,
+                           *, in_world: bool) -> None:
+        self.receipts[key] = deepcopy(receipt)
+        self.receipt_fingerprints[key] = fingerprint
+        if in_world:
+            self._stage_receipt(key, receipt, fingerprint)
+
+    def _stage_receipt(self, key: str, receipt: dict[str, Any], fingerprint: str) -> None:
+        """Stage a receipt for the one save that commits it with the world."""
+        self.engine.world.setdefault("command_receipts", {})[key] = {
+            "fingerprint": fingerprint, "receipt": deepcopy(receipt), "saved_at": _now(),
+        }
+
+    def _append_receipt_journal_best_effort(self, key: str, receipt: dict[str, Any],
+                                             fingerprint: str) -> None:
+        """A rejection journal is recovery evidence, not a second commit point.
+
+        The API still returns its structured rejection if the auxiliary
+        journal is unwritable.  Success receipts are already in the saved
+        world, so they never depend on this append succeeding.
+        """
+        try:
+            self._append_receipt_journal(key, receipt, fingerprint)
+        except OSError as exc:
+            self.last_internal = f"receipt-journal: {type(exc).__name__}: {exc}"
+
     def command(self, player: str, payload: dict[str, Any], *, request_id: str = "") -> dict[str, Any]:
         with self.lock:
-            rid = str(request_id or "").strip()
-            if rid:
-                key = self.sessions["world_id"] + ":" + rid
-                if key in self.receipts:
-                    replayed = deepcopy(self.receipts[key])
-                    replayed["replayed"] = True
-                    return replayed
+            rid = str(request_id or payload.get("request_id") or "").strip()
+            if len(rid) > 200:
+                return {"ok": False, "action": str(payload.get("action", "")), "request_id": rid[:200],
+                        "tick": self.engine.tick, "code": "bad-request-id", "error": "请求标识过长。",
+                        "replayed": False}
             kind = str(payload.get("action", "")).strip()
+            fingerprint = self._fingerprint(player, kind, payload)
+            key = ""
+            if rid:
+                # A request id is chosen by a client, not allocated by the
+                # world.  Two seats may independently pick the same value, so
+                # the seat is part of the identity of a receipt.
+                key = self.sessions["world_id"] + ":" + player + ":" + rid
+                known = self._known_receipt(key)
+                if known is not None:
+                    prior, prior_fingerprint = known
+                    if prior_fingerprint != fingerprint:
+                        return {"ok": False, "action": kind, "request_id": rid, "tick": self.engine.tick,
+                                "code": "request-id-conflict", "replayed": False,
+                                "error": "该请求标识已用于另一条命令；未执行，请换新的请求标识。"}
+                    prior["replayed"] = True
+                    return prior
+            before = deepcopy(self.engine.world)
+            before_cache_epoch = self.cache_epoch
             try:
                 result = self._dispatch(player, kind, payload)
                 receipt = {"ok": True, "action": kind, "request_id": rid, "tick": self.engine.tick,
                            "result": deepcopy(result), "replayed": False}
+                if rid:
+                    # Stage inside the world before the save, but keep the
+                    # process cache untouched until that save succeeds.
+                    self._stage_receipt(key, receipt, fingerprint)
                 self._after_change()
             except GameError as exc:
+                if not exc.committed:
+                    self.engine.world = before
+                    self.cache_epoch = before_cache_epoch
                 receipt = {"ok": False, "action": kind, "request_id": rid, "tick": self.engine.tick,
                            "code": exc.code, "error": exc.message, "details": deepcopy(exc.details), "replayed": False}
-                # A rejected command changed nothing, but its audit trail is
-                # still saved so both clients can inspect the failure.
-                self._after_change(save_receipt=False)
+                if exc.committed:
+                    # A paid pre-interception is an independent successful
+                    # defence whose attack is still reported as rejected.
+                    if rid:
+                        self._stage_receipt(key, receipt, fingerprint)
+                    try:
+                        self._after_change()
+                    except OSError as save_exc:
+                        self.engine.world = before
+                        self.cache_epoch = before_cache_epoch
+                        self.last_internal = f"{type(save_exc).__name__}: {save_exc}"
+                        failed = {"ok": False, "action": kind, "request_id": rid, "tick": self.engine.tick,
+                                  "code": "persistence-error", "error": "操作未持久化，不能确认成功。", "replayed": False}
+                        if rid:
+                            self._remember_receipt(key, failed, fingerprint, in_world=False)
+                            # Keep the ambiguous id closed even if the process
+                            # restarts after a failed commit; it must not turn
+                            # into a second, silently successful charge.
+                            self._append_receipt_journal_best_effort(key, failed, fingerprint)
+                        return failed
+                if rid:
+                    self._append_receipt_journal_best_effort(key, receipt, fingerprint)
             except Exception as exc:  # defensive boundary: don't take down LAN server
+                self.engine.world = before
+                self.cache_epoch = before_cache_epoch
                 self.last_internal = f"{type(exc).__name__}: {exc}"
                 traceback.print_exc()
                 receipt = {"ok": False, "action": kind, "request_id": rid, "tick": self.engine.tick,
                            "code": "internal-error", "error": "操作未完成：服务内部错误。请查看 Host 终端；不会扣除额度。",
                            "replayed": False}
-                self._after_change(save_receipt=False)
+                if rid:
+                    self._append_receipt_journal_best_effort(key, receipt, fingerprint)
             if rid:
-                self.receipts[key] = receipt
-                self._save_receipts()
+                self._remember_receipt(key, receipt, fingerprint, in_world=False)
             return receipt
 
     def _after_change(self, *, save_receipt: bool = True) -> None:
+        self.cache_epoch = max(self.cache_epoch + 1, int(self.engine.world.get("cache_epoch", 0)) + 1)
+        self.engine.world["cache_epoch"] = self.cache_epoch
         self.engine.save(self.path)
+
+    def _auto_step(self) -> bool:
+        """Commit one scheduled tick, restoring both world and cache version on failure."""
+
+        with self.lock:
+            if not self.auto:
+                return False
+            before = deepcopy(self.engine.world)
+            before_cache_epoch = self.cache_epoch
+            try:
+                # The enclosing _after_change below is the sole commit point:
+                # saving inside advance_tick would leave the file ahead of a
+                # rolled-back in-memory world if the second save failed.
+                self.engine.advance_tick(persist=False)
+                self._after_change()
+            except Exception:
+                self.engine.world = before
+                self.cache_epoch = before_cache_epoch
+                raise
+            return True
 
     def _owner_unit(self, player: str, unit_id: str) -> dict[str, Any]:
         u = self.engine.world.get("units", {}).get(unit_id)
@@ -259,7 +507,7 @@ class WorldService:
                 raise GameError("bad-count", "每次可推进 1–50 tick。")
             last = None
             for _ in range(n):
-                last = e.advance_tick()
+                last = e.advance_tick(persist=False)
             return {"advanced": n, "tick": e.tick, "last": last}
         if kind == "fund_unit":
             self._owner_unit(player, str(p.get("unit_id", "")))
@@ -291,7 +539,8 @@ class WorldService:
             return e.produce_and_load(str(p["t3_id"]), str(p.get("kind", "collector")), int(p["x"]), int(p["y"]),
                                       card_id=p.get("card_id") or None,
                                       card_version=(int(p["card_version"]) if p.get("card_version") not in (None, "") else None),
-                                      start_credit=int(p.get("start_credit", 18)), request_id=str(p.get("request_id", "")))
+                                      start_credit=int(p.get("start_credit", DEFAULT_START_CREDIT)),
+                                      request_id=str(p.get("request_id", "")))
         if kind == "load":
             eid = str(p.get("entity_id", ""))
             if eid in e.world["units"]:
@@ -388,7 +637,8 @@ class WorldService:
             return e.t4_set_cell_variable(str(p.get("var_id", "")), int(p["x"]), int(p["y"]), p.get("value"), actor="T4")
         if kind == "t1_write":
             unit = self._owner_unit(player, str(p.get("unit_id", "")))
-            return e.write_local_t1(str(p["unit_id"]), str(p.get("var_id", "")), int(unit["x"]), int(unit["y"]), p.get("value"))
+            return e.write_local_t1(str(p["unit_id"]), str(p.get("var_id", "")), int(unit["x"]),
+                                    int(unit["y"]), p.get("value"), request_owner=player)
         if kind == "wake_source":
             if not admin:
                 raise GameError("debug-unauthorized", "只有 T4 授权的 Host DEBUG 可以唤醒来源。")
@@ -433,10 +683,7 @@ class WorldService:
                 try:
                     if self.auto and time.monotonic() - last >= self.interval:
                         last = time.monotonic()
-                        with self.lock:
-                            if self.auto:
-                                self.engine.advance_tick()
-                                self.engine.save(self.path)
+                        self._auto_step()
                 except Exception as exc:  # keep UI alive, surface reason
                     self.last_auto_error = f"{type(exc).__name__}: {exc}"
                     self.auto = False
@@ -448,7 +695,7 @@ class WorldService:
             self._create(str(mode), archive_current=True)
             self.host_settings.pop("_connected", None)
             return {"ok": True, "mode": self.engine.world["mode"], "world_id": self.sessions["world_id"],
-                    "tick": self.engine.tick}
+                    "tick": self.engine.tick, "world_epoch": self.world_epoch, **self._new_session_fields()}
 
     def archive_trial(self) -> dict[str, Any]:
         with self.lock:
@@ -468,18 +715,50 @@ class WorldService:
             loaded = WorldEngine.load_world(src)
             if loaded.world.get("rules_version") != RULES_VERSION:
                 raise GameError("rules-version", "试验存档规则版本不符。")
-            shutil.copy2(self.path, self.root / "archives" / f"before-import-{int(time.time())}.json")
-            self.engine = loaded
-            # A restored attempt gets its own epoch.  Pages opened for the
-            # world that was replaced must not silently resume writing into
-            # the imported copy, even though the old file happens to carry
-            # the same historical world identifier.
-            self.engine.world["world_id"] = "world." + secrets.token_hex(5)
-            self.engine.save(self.path)
-            self.sessions["world_id"] = self.engine.world_id
-            self._save_sessions()
-            self.auto = False
-            return {"ok": True, "tick": self.engine.tick, "world_id": self.sessions["world_id"]}
+            shutil.copy2(self.path, self.root / "archives" /
+                         f"before-import-{int(time.time())}-{secrets.token_hex(2)}.json")
+            old_engine = self.engine
+            old_sessions = deepcopy(self.sessions)
+            old_cache_epoch = self.cache_epoch
+            old_world_epoch = self.world_epoch
+            old_auto = self.auto
+            old_current = self.path.read_bytes()
+            try:
+                self.engine = loaded
+                # A restored attempt gets its own epoch.  Pages opened for the
+                # world that was replaced must not silently resume writing into
+                # the imported copy, even though the old file happens to carry
+                # the same historical world identifier.
+                self.engine.world["world_id"] = "world." + secrets.token_hex(5)
+                self.cache_epoch = max(self.cache_epoch + 1, int(self.engine.world.get("cache_epoch", 0)) + 1)
+                self.engine.world["cache_epoch"] = self.cache_epoch
+                self.world_epoch = max(self.world_epoch + 1, int(self.engine.world.get("world_epoch", 0)) + 1)
+                self.engine.world["world_epoch"] = self.world_epoch
+                self.engine.save(self.path)
+                self.sessions["world_id"] = self.engine.world_id
+                self.sessions["tokens"] = {
+                    "owner": secrets.token_urlsafe(24),
+                    "rival": secrets.token_urlsafe(24),
+                }
+                self.sessions["presence"] = {}
+                self._save_sessions()
+                self.auto = False
+            except Exception:
+                self.engine = old_engine
+                self.sessions = old_sessions
+                self.cache_epoch = old_cache_epoch
+                self.world_epoch = old_world_epoch
+                self.auto = old_auto
+                try:
+                    tmp = self.path.with_suffix(".json.restore-" + secrets.token_hex(3))
+                    tmp.write_bytes(old_current)
+                    os.replace(tmp, self.path)
+                except OSError as restore_exc:
+                    self.last_internal = f"import-restore: {type(restore_exc).__name__}: {restore_exc}"
+                raise
+            return {"ok": True, "tick": self.engine.tick, "world_id": self.sessions["world_id"],
+                    "world_epoch": self.world_epoch,
+                    **self._new_session_fields()}
 
     def list_archives(self) -> list[dict[str, Any]]:
         with self.lock:
@@ -509,14 +788,29 @@ class WorldService:
             self.host_settings.update({"endpoint": endpoint, "model": model, "timeout": timeout})
             if api_key:
                 self.host_settings["api_key"] = api_key
-            self.host_settings.pop("_connected", None)
+            for key in ("_connected", "_endpoint_reachable", "_model_listed", "_checked"):
+                self.host_settings.pop(key, None)
             return self.model_status()
 
     def model_status(self) -> dict[str, Any]:
         s = self.host_settings
+        endpoint = str(s.get("endpoint", ""))
+        selected_model = str(s.get("model", ""))
+        endpoint_id = hashlib.sha256(endpoint.encode("utf-8")).hexdigest()[:16] if endpoint else ""
+        generation_verified = any(
+            rec.get("mode") == "host-llm"
+            and rec.get("status") == "generated"
+            and rec.get("model") == selected_model
+            and rec.get("endpoint_sha256") == endpoint_id
+            for rec in self.engine.world.get("llm_records", [])
+            if isinstance(rec, dict)
+        )
         return {"endpoint": s.get("endpoint", ""), "model": s.get("model", ""),
                 "api_key_configured": bool(s.get("api_key")), "timeout": s.get("timeout", 15.0),
                 "checked": bool(s.get("_checked")), "connected": bool(s.get("_connected")),
+                "endpoint_reachable": bool(s.get("_endpoint_reachable")),
+                "model_listed": bool(s.get("_model_listed")),
+                "generation_verified": generation_verified,
                 "last_check": s.get("_last_check", ""), "last_error": s.get("_last_error", ""),
                 "generation_fee_L": 1, "load_fee_L": int(self.engine.world.get("load_fee", 1)),
                 "ledger": [deepcopy(x) for x in self.engine.world.get("host_ledger", []) if x.get("player") == "owner"][-40:],
@@ -539,15 +833,23 @@ class WorldService:
         with self.lock:
             try:
                 result = self._client_for_request().check()
-                self.host_settings.update({"_checked": True, "_connected": True, "_last_check": _now(), "_last_error": ""})
+                self.host_settings.update({
+                    "_checked": True, "_connected": bool(result.get("connected")),
+                    "_endpoint_reachable": bool(result.get("endpoint_reachable")),
+                    "_model_listed": bool(result.get("model_listed")),
+                    "_last_check": _now(),
+                    "_last_error": "" if result.get("connected") else "端点可达，但配置的模型未出现在 /models 列表中。",
+                })
                 return {"ok": True, **result}
             except GameError as exc:
-                self.host_settings.update({"_checked": True, "_connected": False, "_last_check": _now(), "_last_error": exc.message})
+                self.host_settings.update({"_checked": True, "_connected": False, "_endpoint_reachable": False,
+                                           "_model_listed": False, "_last_check": _now(), "_last_error": exc.message})
                 return {"ok": False, "code": exc.code, "error": exc.message}
             except Exception as exc:
                 # No exception string may echo an Authorization header; the
                 # client only raises sanitized GameError for network failures.
-                self.host_settings.update({"_checked": True, "_connected": False, "_last_check": _now(), "_last_error": "连接检查失败"})
+                self.host_settings.update({"_checked": True, "_connected": False, "_endpoint_reachable": False,
+                                           "_model_listed": False, "_last_check": _now(), "_last_error": "连接检查失败"})
                 return {"ok": False, "code": "model-check-failed", "error": "连接检查失败；未保存或显示密钥。"}
 
     # ----- exports and maintenance ---------------------------------------

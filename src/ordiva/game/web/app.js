@@ -31,18 +31,53 @@ function openModal(html) { const m = $('#modal'); m.innerHTML = `<div class="mod
 function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
 
+function newRequestId() {
+  if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+}
+function pendingRequestKey(path, body) {
+  if (!S.session || !['/api/action', '/api/tick'].includes(path)) return '';
+  let h = 2166136261;
+  const text = JSON.stringify(body ?? {});
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return 'ordiva.pending:' + S.session.world_id + ':' + S.session.player + ':' + path + ':' + (h >>> 0);
+}
 async function api(path, opts = {}) {
   const headers = {};
   if (S.session?.token) headers['x-ordiva-token'] = S.session.token;
+  if ((opts.method || 'GET').toUpperCase() !== 'GET' && S.session) {
+    // A write is bound to the world incarnation and revision the page has
+    // actually read.  The server checks these again under its commit lock.
+    headers['x-ordiva-world'] = S.session.world_id || '';
+    headers['x-ordiva-epoch'] = String(S.session.epoch ?? '');
+  }
   let init = {method:opts.method || 'GET', headers};
   if (opts.body !== undefined) { headers['content-type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
-  try {
-    const res = await fetch(path, init);
-    const data = await res.json().catch(() => ({ok:false, code:'bad-response', error:'服务端未返回 JSON（HTTP ' + res.status + '）'}));
-    return {status:res.status, data};
-  } catch (e) {
-    return {status:0, data:{ok:false, code:'network', error:'无法连接本机 Ordiva 服务：' + e.message}};
+  const isWrite = init.method.toUpperCase() !== 'GET';
+  const pendingKey = isWrite ? pendingRequestKey(path, opts.body) : '';
+  let rid = '';
+  if (pendingKey) {
+    try { rid = sessionStorage.getItem(pendingKey) || ''; } catch (_) {}
+    if (!rid) { rid = newRequestId(); try { sessionStorage.setItem(pendingKey, rid); } catch (_) {} }
+    headers['x-request-id'] = rid;
   }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(path, init);
+      const data = await res.json().catch(() => ({ok:false, code:'bad-response', error:'服务端未返回 JSON（HTTP ' + res.status + '）'}));
+      // A parsed response is a final answer for this user action. Keep the
+      // pending id only when the server may have committed but we could not
+      // observe its receipt (transport error or a server-side failure).
+      if (pendingKey && res.status < 500 && data.code !== 'bad-response') {
+        try { sessionStorage.removeItem(pendingKey); } catch (_) {}
+      }
+      return {status:res.status, data};
+    } catch (e) {
+      if (pendingKey && attempt === 0) continue; // same rid, same request; never mint a fresh one
+      return {status:0, data:{ok:false, code:'network', error:'无法连接本机 Ordiva 服务：' + e.message}};
+    }
+  }
+  return {status:0, data:{ok:false, code:'network', error:'无法连接本机 Ordiva 服务'}};
 }
 
 async function init() {
@@ -56,7 +91,8 @@ async function init() {
   setInterval(poll, 1100);
 }
 function adoptSession(d) {
-  S.session = {token:d.token, player:d.player, name:d.name, admin:!!d.admin, world_id:d.world_id, join_url:d.join_url};
+  S.session = {token:d.token, player:d.player, name:d.name, admin:!!d.admin, world_id:d.world_id,
+    epoch:d.world_epoch ?? d.session?.world_epoch, join_url:d.join_url};
   S.admin = !!d.admin; S.debug.observer = d.player;
 }
 function showLanding(err, token) {
@@ -87,6 +123,7 @@ async function refresh(renderNow = false) {
   if (r.status === 409) return endWorld(r.data);
   if (!r.data.ok) { $('#conn').textContent = '连接失败：' + (r.data.error || r.status); return; }
   S.view = r.data.view; S.admin = !!r.data.admin;
+  if (r.data.world_epoch !== undefined) S.session.epoch = r.data.world_epoch;
   if (S.admin) {
     if (r.data.model) { S.model = r.data.model; S.modelLoaded = true; }
     if (r.data.archives) S.archives = r.data.archives;
@@ -314,7 +351,7 @@ function renderUnitInspector(v, u) {
     ${own ? `<div class="section-label">随身货物（独立于地面库存）</div><div class="chips">${cargoChips(u.cargo)}</div>` : ''}${errorBlock(u.last_error || (own ? S.view.events.slice(-1)[0]?.error : ''))}`;
   if (own) {
     html += `<div class="action-box"><div class="ab-title">运行这张卡的一步</div><div class="row"><button class="btn primary sm" data-act="step_unit" data-id="${esc(u.id)}">运行一步</button><button class="btn sm" data-tab="cards">去装配 / 换策略 →</button></div>
-      <div class="hint">只执行一次当前匹配规则；成功动作按规则扣钱包 1 credit。本 tick 新装载的卡会拒绝运行，先推进 tick。不推进世界时间，也不会重复扣费。</div>${u.id === 'u.1' && v.mode === 'tutorial' ? '<div class="hint">教程提示：首次须推进 tick 或开始自动运行；观察钱包 18→17、采集 2 后回程 3 格，到核心交付后持续循环。实际数值以当前状态为准。</div>' : ''}</div>`;
+      <div class="hint">只执行一次当前匹配规则；成功动作按规则扣钱包 1 credit。本 tick 新装载的卡会拒绝运行，先推进 tick。不推进世界时间，也不会重复扣费。</div>${u.id === 'u.1' && v.mode === 'tutorial' ? '<div class="hint">教程提示：首次须推进 tick 或开始自动运行；观察钱包 8→7、采集 2 后回程 3 格，到核心交付后持续循环。实际数值以当前状态为准。</div>' : ''}</div>`;
     html += `<div class="action-box"><div class="ab-title">从 T3 核心地面库存续款</div><div class="row"><input type="number" min="1" step="1" style="width:90px" data-model="fund.${esc(u.id)}" value="${esc(value('fund.' + u.id, 5))}" aria-label="续款金额"><button class="btn sm" data-act="fund_unit" data-id="${esc(u.id)}">转入行动钱包</button></div><div class="hint">从同格/相邻 T3 的核心地面真实转账到该 T2；另扣 1 行动费，不足会整笔拒绝。防御专户与此余额分离。</div></div>`;
     html += `<div class="action-box"><div class="ab-title">地面 ⇄ 随身</div><div class="formgrid three"><label class="field">资源<input type="text" list="resList" data-model="pick.${esc(u.id)}.resource" value="${esc(value('pick.' + u.id + '.resource', 'credit'))}"></label><label class="field">数量<input type="number" min="1" data-model="pick.${esc(u.id)}.amount" value="${esc(value('pick.' + u.id + '.amount', 1))}"></label><label class="field">方向<select data-model="pick.${esc(u.id)}.dir"><option value="pickup"${value('pick.' + u.id + '.dir', 'pickup') === 'pickup' ? ' selected' : ''}>从当前地面拿起</option><option value="drop"${value('pick.' + u.id + '.dir') === 'drop' ? ' selected' : ''}>放到当前地面</option></select></label></div>
       <div class="row" style="margin-top:6px"><button class="btn sm" data-act="transfer_ground" data-id="${esc(u.id)}">执行库存转移</button></div><div class="hint">可转移已登记资源（credit、wood、stone、plank 及运行时登记的资源）。成功扣 1 credit 行动费；地面/随身与容量逐项校验失败则现场不变。交付至 T3 的 credit 请用上一步自动卡。</div>${stepDatalist()}</div>`;
@@ -399,7 +436,8 @@ function renderModelPanel() {
   if (!S.admin) return `<section class="panel"><h2>模型连接</h2><p class="muted small" style="margin-top:8px">你是受邀玩家。可以使用确定性的模拟模型，以及公开／自己的卡牌；真实模型由 Host 管理凭据，不会向玩家页或存档下发 API key。</p></section>`;
   const m = S.model;
   if (!m) return `<section class="panel"><h2>Host 模型连接</h2><p class="muted small">正在读取脱敏状态…</p></section>`;
-  return `<section class="panel"><div class="panel-head"><h2>Host 模型连接 <span class="badge ${m.connected ? 'good' : m.checked ? 'bad' : ''}">${m.connected ? '最近试连成功' : m.checked ? '最近试连失败' : '未试连'}</span></h2><button class="btn sm ghost" data-act="model_refresh">刷新</button></div>
+  const modelBadge = m.generation_verified ? '真实生成已成功' : m.endpoint_reachable ? (m.model_listed ? '端点可达 · 模型在列' : '端点可达 · 模型未在列') : m.checked ? '最近试连失败' : '未试连';
+  return `<section class="panel"><div class="panel-head"><h2>Host 模型连接 <span class="badge ${m.endpoint_reachable && m.model_listed ? 'good' : m.checked ? 'bad' : ''}">${modelBadge}</span></h2><button class="btn sm ghost" data-act="model_refresh">刷新</button></div>
     <div class="formgrid"><label class="field">OpenAI 兼容端点<input type="url" data-model="m_endpoint" value="${esc(value('m_endpoint', m.endpoint || 'http://127.0.0.1:8000/v1'))}" placeholder="https://host/v1"></label><label class="field">模型 ID<input type="text" data-model="m_model" value="${esc(value('m_model', m.model || ''))}" placeholder="由端点提供的模型名"></label><label class="field">API Key（仅本次运行内存）<input type="password" autocomplete="off" data-model="m_key" placeholder="${m.api_key_configured ? '已配置 · 留空保持不变' : '未配置 · 输入以设置'}" value=""></label><label class="field">超时（秒）<input type="number" min="1" max="300" data-model="m_timeout" value="${esc(value('m_timeout', m.timeout || 30))}"></label></div>
     <div class="row" style="margin-top:9px"><button class="btn primary sm" data-act="model_config">保存连接</button><button class="btn teal sm" data-act="model_test">连通性测试</button><span class="muted small">${m.api_key_configured ? '凭据已加载（不回显）' : '尚未配置凭据'} · 生成费率 G=${m.generation_fee_L ?? 1} · 装载 L=${m.load_fee_L ?? 1}</span></div>
     ${m.last_error ? `<div class="error-text">${esc(m.last_error)}</div>` : ''}${m.last_check ? `<p class="muted small" style="margin-top:6px">最近试连：${esc(m.last_check)}</p>` : ''}
@@ -572,7 +610,7 @@ async function runAction(act, d) {
       }
       case 'model_config': case 'model_test': case 'model_refresh': {
         if (act === 'model_refresh') { await refreshModel(); toast('模型状态已刷新'); return; }
-        if (act === 'model_test') { const r = await api('/api/model/test', {method:'POST', body:{}}); await refreshModel(); if (r.data.ok) { toast('连接正常：模型已响应'); return; } return handleReceipt(r.data); }
+        if (act === 'model_test') { const r = await api('/api/model/test', {method:'POST', body:{}}); await refreshModel(); if (r.data.endpoint_reachable) { toast(r.data.model_listed ? '端点可达，配置模型在列；尚未验证真实生成' : '端点可达，但配置模型未出现在列表中'); return; } return handleReceipt(r.data); }
         const body = {endpoint:value('m_endpoint', ''), model:value('m_model', ''), timeout:readNumber('m_timeout', 30, 1)};
         if (value('m_key', '')) body.api_key = value('m_key', ''); F.m_key = ''; F.m_timeout = undefined;
         const r = await api('/api/model/config', {method:'POST', body}); if (r.data.ok) { await refreshModel(); return handleReceipt(r.data, '模型连接已保存到本次 Host 运行内存'); } return handleReceipt(r.data);
@@ -611,11 +649,11 @@ async function runAction(act, d) {
       case 'close_modal': closeModal(); return;
       case 'archive': { const r = await api('/api/archive', {method:'POST', body:{}}); await refreshDiag(); return handleReceipt(r.data, '当前演练已归档'); }
       case 'resetPrompt': openModal(`<h2>重置演练？</h2><p>当前世界会先写入本机归档，然后用新的 world_id 建立所选场景。旧页面将因 409 停止写入，玩家需重新进入邀请链接。</p><div class="row end"><button class="btn ghost" data-act="close_modal">取消</button>${[['tutorial','重建教程演练'],['blank','空白练习'],['formal','正式双人对局']].map(([m,l]) => `<button class="btn ${m === 'blank' ? 'primary' : ''}" data-act="reset_mode" data-mode="${m}">${l}</button>`).join('')}</div>`); return;
-      case 'reset_mode': { const r = await api('/api/reset', {method:'POST', body:{mode:d.mode}}); if (!r.data.ok) return handleReceipt(r.data); closeModal(); await reenter(); toast('已归档旧档并建立新世界：' + modeName(d.mode)); return; }
+      case 'reset_mode': { const r = await api('/api/reset', {method:'POST', body:{mode:d.mode}}); if (!r.data.ok) return handleReceipt(r.data); closeModal(); adoptSession({token:r.data.session_token, player:'owner', name:S.session?.name || 'Host', admin:true, world_id:r.data.world_id, world_epoch:r.data.world_epoch, join_url:r.data.join_url}); await reenter(); toast('已归档旧档并建立新世界：' + modeName(d.mode)); return; }
       case 'import_archive': {
         const name = value('importName', S.archives[0]?.name || S.archives[0]?.filename || S.archives[0] || '');
         if (!name) throw new Error('尚无归档可导入。'); if (!confirm('载入归档会先归档当前世界，然后替换为所选存档。继续吗？')) return;
-        const r = await api('/api/import_archive', {method:'POST', body:{name}}); if (!r.data.ok) return handleReceipt(r.data); await reenter(); toast('归档已载入为当前演练。'); return;
+        const r = await api('/api/import_archive', {method:'POST', body:{name}}); if (!r.data.ok) return handleReceipt(r.data); adoptSession({token:r.data.session_token, player:'owner', name:S.session?.name || 'Host', admin:true, world_id:r.data.world_id, world_epoch:r.data.world_epoch, join_url:r.data.join_url}); await reenter(); toast('归档已载入为当前演练。'); return;
       }
       case 'export': {
         const r = await fetch('/api/export?world_id=' + encodeURIComponent(S.session.world_id), {headers:S.session.token ? {'x-ordiva-token':S.session.token} : {}});
